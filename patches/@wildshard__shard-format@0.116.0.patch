@@ -642,13 +642,25 @@ index 68b4c2c4..2d4ae3d0 100644
    ...WEATHER_DEPRECATIONS,
    ...POPULATION_DEPRECATIONS,
 diff --git a/src/format/eliteFeature.ts b/src/format/eliteFeature.ts
-index d65b2b8f..2b9f0cc0 100644
+index d65b2b8f..1d5058dd 100644
 --- a/src/format/eliteFeature.ts
 +++ b/src/format/eliteFeature.ts
-@@ -14,6 +14,21 @@ const definition: v.GenericSchema<RawRowsInput['fights'][number]['def'], RawRows
+@@ -14,6 +14,37 @@ const definition: v.GenericSchema<RawRowsInput['fights'][number]['def'], RawRows
    once: v.exactOptional(v.boolean()), signature: text, phase2: text,
    drop: v.strictObject({ skin: v.nullable(id), skinName: text, weapon: id, blurb: text, trophyName: v.exactOptional(text) }),
  });
++const observation = v.strictObject({ field: id, source: v.picklist([
++  'engaged', 'leashing', 'phase2', 'clock', 'god', 'dusk', 'night',
++]) });
++/** What a fight's body observes, and its modes (a brain memory slot names them, by index). */
++const modes = v.pipe(v.array(id), v.minLength(1), v.maxLength(32)), observations = v.pipe(v.array(observation), v.maxLength(16));
++/** A fight's save mapping: its historical slots, rivals, phase and lanes. */
++const fightLegacy: v.GenericSchema<RawRowsInput['fights'][number]['legacy'], RawRows['fights'][number]['legacy']> = v.strictObject({
++  fields: v.pipe(v.array(v.strictObject({ field: id, slot: id, kind: v.picklist(['number', 'boolean']),
++    never: v.exactOptional(finite) })), v.maxLength(16)),
++  rivals: v.pipe(v.array(v.strictObject({ slot: id, field: id, charge: id })), v.maxLength(4)),
++  actorPrefix: id, phase: id, hidden: v.exactOptional(id), lanes: v.array(v.strictObject({ slot: id, strike: id })), rivalMode: finite,
++});
 +/**
 + * HOST-AUDIT HA18 (format 0.118): an elite fight's own rows on its `combat/encounters` row (its `elite` piece), so a
 + * fight whose law is a brain needs no `actors/elites` row: its definition (name, lair, radii, rule, respawn, drop), what
@@ -656,30 +668,153 @@ index d65b2b8f..2b9f0cc0 100644
 + * modes (the brain memory slot `mode` names them, by index).
 + */
 +type EliteRowKeys = 'def' | 'kind' | 'variant' | 'observations' | 'forces' | 'defaultForce' | 'modes' | 'mode';
-+/** An encounter row's `elite` piece (HA18 0.118): an `actors/elites` fight's own rows. */
-+export type EncounterElite = Pick<RawRows['fights'][number], EliteRowKeys>;
-+export const EncounterEliteSchema: v.GenericSchema<Pick<RawRowsInput['fights'][number], EliteRowKeys>, EncounterElite> = v.strictObject({
++/** HA18 (0.119, lane pine-elites-5): the fight's program (its spawn-script rows, no module) and its save mapping. Its
++ *  `main` and `spawn` are derived: the program's first spawn of the fight's kind and variant, and that spawn's site's slot. */
++type EliteHomeKeys = 'program' | 'legacy';
++/** An encounter row's `elite` piece (HA18 0.118): an `actors/elites` fight's own rows; whole (0.119) with the shard's
++ *  `elites` row, a fight needs no `actors/elites` file. */
++type EncounterElite = Pick<RawRows['fights'][number], EliteRowKeys> & Partial<Pick<RawRows['fights'][number], EliteHomeKeys>>;
++type EncounterEliteInput = Pick<RawRowsInput['fights'][number], EliteRowKeys> & Partial<Pick<RawRowsInput['fights'][number], EliteHomeKeys>>;
++const EncounterEliteSchema: v.GenericSchema<EncounterEliteInput, EncounterElite> = v.strictObject({
 +  def: definition, kind: id, variant: id,
-+  observations: v.pipe(v.array(v.strictObject({ field: id, source: v.picklist(['engaged', 'leashing', 'phase2', 'clock', 'god', 'dusk', 'night']) })), v.maxLength(16)),
-+  forces: v.record(id, finite), defaultForce: finite,
-+  modes: v.pipe(v.array(id), v.minLength(1), v.maxLength(32)), mode: id,
++  observations, forces: v.record(id, finite), defaultForce: finite, modes, mode: id,
++  program: v.exactOptional(v.record(id, v.unknown())), legacy: v.exactOptional(fightLegacy),
 +});
  /** Entered elite pickup and score presentation; rewards and bodies retain their callers. */
  export const EliteEnteredPresentationSchema: v.GenericSchema<EliteEnteredPresentationInput, EliteEnteredPresentation> = v.record(id, v.strictObject({
    prompt: text, toast: text, hum: v.boolean(),
+@@ -21,12 +52,10 @@ export const EliteEnteredPresentationSchema: v.GenericSchema<EliteEnteredPresent
+     kill: v.picklist(['pickup', 'death', 'chunk', 'dawn']) }),
+ }));
+ 
+-const observation = v.strictObject({ field: id, source: v.picklist([
+-  'engaged', 'leashing', 'phase2', 'clock', 'god', 'dusk', 'night',
+-]) });
+-export const EliteFeatureSchema: v.StrictObjectSchema<{ readonly step: v.GenericSchema<RawRowsInput['step'], RawRows['step']>; readonly version: v.GenericSchema<RawRowsInput['version'], RawRows['version']>; readonly bounds: v.GenericSchema<RawRowsInput['bounds'], RawRows['bounds']>; readonly streams: v.GenericSchema<RawRowsInput['streams'], RawRows['streams']>; readonly ordinary: v.GenericSchema<RawRowsInput['ordinary'], RawRows['ordinary']>; readonly legacy: v.ExactOptionalSchema<v.GenericSchema<Exclude<RawRowsInput['legacy'], undefined>, Exclude<RawRows['legacy'], undefined>>, undefined>; readonly view: v.ExactOptionalSchema<v.GenericSchema<Exclude<RawRowsInput['view'], undefined>, Exclude<RawRows['view'], undefined>>, undefined>; readonly fights: v.GenericSchema<RawRowsInput['fights'], RawRows['fights']> & { readonly pipe: readonly [v.ArraySchema<v.GenericSchema<RawRowsInput['fights'][number], RawRows['fights'][number]> & { readonly entries: { readonly def: typeof definition } }, undefined>, ...unknown[]] }; }, undefined> = v.strictObject({
++export const EliteFeatureSchema: v.StrictObjectSchema<{ readonly step: v.GenericSchema<RawRowsInput['step'], RawRows['step']>; readonly version: v.GenericSchema<RawRowsInput['version'], RawRows['version']>; readonly bounds: v.ExactOptionalSchema<v.GenericSchema<Exclude<RawRowsInput['bounds'], undefined>, Exclude<RawRows['bounds'], undefined>>, undefined>; readonly streams: v.GenericSchema<RawRowsInput['streams'], RawRows['streams']>; readonly ordinary: v.GenericSchema<RawRowsInput['ordinary'], RawRows['ordinary']>; readonly legacy: v.ExactOptionalSchema<v.GenericSchema<Exclude<RawRowsInput['legacy'], undefined>, Exclude<RawRows['legacy'], undefined>>, undefined>; readonly view: v.ExactOptionalSchema<v.GenericSchema<Exclude<RawRowsInput['view'], undefined>, Exclude<RawRows['view'], undefined>>, undefined>; readonly fights: v.GenericSchema<RawRowsInput['fights'], RawRows['fights']> & { readonly pipe: readonly [v.ArraySchema<v.GenericSchema<RawRowsInput['fights'][number], RawRows['fights'][number]> & { readonly entries: { readonly def: typeof definition } }, undefined>, ...unknown[]] }; }, undefined> = v.strictObject({
+   step: id, version: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+-  bounds: v.tuple([finite, finite, finite, finite]),
++  // HA18 (0.119, lane pine-elites-5): no reader reads it; the shard's `elites` row has none
++  bounds: v.exactOptional(v.tuple([finite, finite, finite, finite])),
+   streams: v.strictObject({ spawn: id, fight: id, pickup: id }),
+   ordinary: v.record(id, v.pipe(v.array(id), v.minLength(1), v.maxLength(64))),
+   legacy: v.exactOptional(v.strictObject({ versions: v.array(v.pipe(v.number(), v.safeInteger(), v.minValue(1))), scripts: id, stun: id, upgrades: v.array(v.strictObject({ version: v.pipe(v.number(), v.integer()), bindInstalled: v.boolean(), clearStun: v.boolean(), remove: v.array(id), defaults: v.record(id, v.record(id, v.union([finite, v.boolean(), v.null()]))) })) })),
+@@ -43,16 +72,11 @@ export const EliteFeatureSchema: v.StrictObjectSchema<{ readonly step: v.Generic
+   })),
+   fights: v.pipe(v.array(v.strictObject({
+     def: definition, kind: id, variant: id, main: id, spawn: id, program: v.unknown(),
+-    observations: v.pipe(v.array(observation), v.maxLength(16)),
++    observations,
+     forces: v.record(id, finite), defaultForce: finite,
+-    modes: v.pipe(v.array(id), v.minLength(1), v.maxLength(32)),
++    modes,
+     mode: id,
+-    legacy: v.strictObject({
+-      fields: v.pipe(v.array(v.strictObject({ field: id, slot: id, kind: v.picklist(['number', 'boolean']),
+-        never: v.exactOptional(finite) })), v.maxLength(16)),
+-      rivals: v.pipe(v.array(v.strictObject({ slot: id, field: id, charge: id })), v.maxLength(4)),
+-      actorPrefix: id, phase: id, hidden: v.exactOptional(id), lanes: v.array(v.strictObject({ slot: id, strike: id })), rivalMode: finite,
+-    }),
++    legacy: fightLegacy,
+   })), v.minLength(1), v.maxLength(8)),
+ });
+ 
+@@ -64,11 +88,11 @@ export type EliteFeatureRows = Omit<RawRows, 'fights'> & {
+ export function parseEliteFeature(input: unknown): EliteFeatureRows {
+   if (!isJsonData(input)) throw new Error('Elite feature must be plain JSON');
+   const rows = v.parse(EliteFeatureSchema, input);
+-  if (rows.bounds[0] >= rows.bounds[1] || rows.bounds[2] >= rows.bounds[3]
++  if ((rows.bounds !== undefined && (rows.bounds[0] >= rows.bounds[1] || rows.bounds[2] >= rows.bounds[3]))
+     || new Set(rows.fights.map(row => row.def.id)).size !== rows.fights.length) throw new Error('Invalid elite feature bounds or identity');
+   const fights = rows.fights.map(fight => {
+-    const program = parseSpawnScript(fight.program), recipe = program.spawns.find(row => row.id === fight.spawn);
+-    const site = program.sites.find(row => row.id === recipe?.site), species = program.species.find(row => row.id === recipe?.species);
++    const program = parseSpawnScript(fight.program), recipe = program.spawns.find((row: Readonly<SpawnScriptRows['spawns'][number]>): boolean => row.id === fight.spawn);
++    const site = program.sites.find((row: Readonly<SpawnScriptRows['sites'][number]>): boolean => row.id === recipe?.site), species = program.species.find(row => row.id === recipe?.species);
+     if (site?.slot !== fight.main || species?.kind !== fight.kind || species.variant !== fight.variant
+       || new Set(fight.modes).size !== fight.modes.length) throw new Error('Invalid elite main identity');
+     if (!program.slots.some(slot => slot.id === fight.main) || !program.spawns.some(spawn => spawn.id === fight.spawn)
+@@ -81,6 +105,37 @@ export function parseEliteFeature(input: unknown): EliteFeatureRows {
+   return { ...rows, fights };
+ }
+ 
++/** HA18 (0.119, lane pine-elites-5): the rows an `actors/elites` file shares across its fights, as one shard-level row. */
++type EliteSharedKeys = 'step' | 'version' | 'streams' | 'ordinary' | 'legacy' | 'view';
++type EliteShared = Pick<RawRows, EliteSharedKeys>;
++const shared = EliteFeatureSchema.entries;
++const EliteSharedSchema: v.GenericSchema<Pick<RawRowsInput, EliteSharedKeys>, EliteShared> = v.strictObject({
++  step: shared.step, version: shared.version, streams: shared.streams, ordinary: shared.ordinary, legacy: shared.legacy, view: shared.view });
++/** A whole piece's main body: the program's first body of the fight's kind and variant, its first spawn, and that
++ *  spawn's site's slot. */
++function mainBody(program: unknown, kind: string, variant: string): readonly [string, string] {
++  const rows = parseSpawnScript(program);
++  const body = rows.species.find((row: Readonly<{ kind: string; variant: string }>): boolean => row.kind === kind && row.variant === variant);
++  const spawn = rows.spawns.find((row: Readonly<{ species: string }>): boolean => row.species === body?.id);
++  const main = rows.sites.find((row: Readonly<{ id: string }>): boolean => row.id === spawn?.site)?.slot;
++  if (spawn === undefined || main === undefined) { throw new Error(`An elite program has no main body of kind ${kind}, variant ${variant}`); }
++  return [spawn.id, main];
++}
++/** A shard's elite rows from their 0.119 home: its `elites` row and each encounter's whole `elite` piece, in the
++ *  encounters' order. None without the row (the `actors/elites` file, if any, is the home). */
++function eliteFeatureOf(shard: Readonly<{ elites?: EliteShared | undefined; encounters: readonly Readonly<{ elite?: EncounterElite | undefined }>[] }>): RawRows | undefined {
++  if (shard.elites === undefined) { return undefined; }
++  const fights: RawRows['fights'] = [];
++  for (const { elite } of shard.encounters) {
++    if (elite?.program !== undefined && elite.legacy !== undefined) {
++      const [spawn, main] = mainBody(elite.program, elite.kind, elite.variant);
++      fights.push({ def: elite.def, kind: elite.kind, variant: elite.variant, main, spawn, program: elite.program, observations: elite.observations,
++        forces: elite.forces, defaultForce: elite.defaultForce, modes: elite.modes, mode: elite.mode, legacy: elite.legacy });
++    } else if (elite !== undefined) { throw new Error(`Elite ${elite.def.id} needs its program and legacy rows beside the shard's elites row`); }
++  }
++  return { ...shard.elites, fights };
++}
++
+ const externalCommon = { def: definition, tell: v.tuple([finite, finite, finite]), step: id, ready: text, damage: text, broken: text,
+   cues: v.record(id, v.strictObject({ signature: v.exactOptional(v.boolean()), voice: v.exactOptional(id), feed: v.exactOptional(text) })),
+   adopted: v.strictObject({ scale: v.pipe(finite, v.minValue(.01), v.maxValue(10)), kind: text, variant: text, feed: text }), states: v.record(id, finite) };
+@@ -100,8 +155,8 @@ export function parseExternalElite(input: unknown): ExternalEliteData { return v
+  * (`eliteViewTell`) from them; nothing returns to the encounter.
+  */
+ export const ELITE_VIEW_FIELDS = ['strike', 'sx0', 'sz0', 'sx1', 'sz1', 'sw', 'laneT', 'fx', 'fz', 'tx', 'tz'] as const;
+-export const eliteViewSource = (elite: string): string => `elite.${elite}`;
+-export const eliteViewTell = (elite: string): string => `elite.${elite}.lane`;
++const eliteViewSource = (elite: string): string => `elite.${elite}`;
++const eliteViewTell = (elite: string): string => `elite.${elite}.lane`;
+ 
+ const outputId = v.pipe(finite, v.integer(), v.minValue(1), v.maxValue(65535));
+ const outputSlot = v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(63));
+@@ -221,7 +276,7 @@ export type RawRowsInput = RawRows;
+ interface RawRowsFields {
+     step: string;
+     version: number;
+-    bounds: [
++    bounds?: [
+         number,
+         number,
+         number,
+@@ -603,3 +658,6 @@ export type EliteOutputActionsRows = ((Omit<{
+     foals: number;
+     stallion: boolean;
+ }))[];
++
++export type { EliteShared, EncounterElite };
++export { EliteSharedSchema, EncounterEliteSchema, eliteFeatureOf, eliteViewSource, eliteViewTell };
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index 7fb9279d..967f8798 100644
+index 7fb9279d..5d8f2952 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
-@@ -42,6 +42,7 @@ import {
+@@ -42,8 +42,10 @@ import {
    union,
  } from 'valibot'
  
-+import { EncounterEliteSchema, type EncounterElite } from './eliteFeature.ts'
++import { EncounterEliteSchema } from './eliteFeature.ts'
  import { returnProjectionV2Layout } from './returnProjectionV2.ts'
  
++import type { EncounterElite } from './eliteFeature.ts'
  import type { ReturnProjectionV2Batch } from './returnProjectionV2.ts'
-@@ -133,6 +134,7 @@ type Brain = {
+ import type { ExactOptionalSchema, GenericSchema } from 'valibot'
+ 
+@@ -133,6 +135,7 @@ type Brain = {
    wind?: true
    elite?: true
    howler?: true
@@ -687,7 +822,7 @@ index 7fb9279d..967f8798 100644
    arrows?: BrainArrows
    variants?: string[]
  }
-@@ -179,7 +181,13 @@ type BrainShares = {
+@@ -179,7 +182,13 @@ type BrainShares = {
    batch?: ReturnProjectionV2Batch
  }
  /** What an encounter row gains. */
@@ -702,7 +837,7 @@ index 7fb9279d..967f8798 100644
  
  type Optional<Value> = ExactOptionalSchema<GenericSchema<Value>, undefined>
  type BrainFightEntries = {
-@@ -401,6 +409,27 @@ function clockFields(brain: Readonly<Brain>): string[] {
+@@ -401,6 +410,27 @@ function clockFields(brain: Readonly<Brain>): string[] {
    ]
  }
  
@@ -730,7 +865,7 @@ index 7fb9279d..967f8798 100644
  /** HA18 (0.114): the fields a brain's pieces add, after the add slots, so a brain without them keeps its frame. */
  function pieceFields(brain: Readonly<Brain>): string[] {
    const tracked = Array.from(
-@@ -418,6 +447,7 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+@@ -418,6 +448,7 @@ function pieceFields(brain: Readonly<Brain>): string[] {
      ]),
      ...presenceFields(brain),
      ...clockFields(brain),
@@ -738,7 +873,7 @@ index 7fb9279d..967f8798 100644
    ]
  }
  
-@@ -576,6 +606,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -576,6 +607,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
      elite: exactOptional(literal(true)),
      // HA18 (0.116): a howler elite (Nalati's Kokbori) reads its target's look, crouch and grass, and its last hit
      howler: exactOptional(literal(true)),
@@ -750,7 +885,7 @@ index 7fb9279d..967f8798 100644
      // HA18 (0.115): arrows its adds loose (`loose`, the `shot` entry, `aim`), flown by the host from its rows
      arrows: exactOptional(strictObject({ rows: ref })),
      // HA18 (0.115): the spawn variants its `add` verb stands, by spot (a patrol's rider and its captain); unsaid, an
-@@ -622,6 +657,8 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -622,6 +658,8 @@ const BrainSchema: GenericSchema<Brain> = pipe(
  const BRAIN_FIGHT_ENTRIES: BrainFightEntries = {
    brain: exactOptional(BrainSchema),
    floor: exactOptional(FloorSchema),
@@ -759,7 +894,7 @@ index 7fb9279d..967f8798 100644
  }
  
  /**
-@@ -920,13 +957,21 @@ function brainProgramErrors(
+@@ -920,13 +958,21 @@ function brainProgramErrors(
      : [`${where} brain program is compiled to its brain's frame`]
  }
  
@@ -783,7 +918,7 @@ index 7fb9279d..967f8798 100644
      return []
    }
    return brain.strikes
-@@ -946,6 +991,7 @@ export {
+@@ -946,6 +992,7 @@ export {
    brainFrame,
    brainProgramErrors,
    brainStrikeErrors,
@@ -791,7 +926,7 @@ index 7fb9279d..967f8798 100644
  }
  export type {
    Brain,
-@@ -955,6 +1001,7 @@ export type {
+@@ -955,6 +1002,7 @@ export type {
    BrainFight,
    BrainProgram,
    BrainRows,
@@ -2608,10 +2743,10 @@ index 3d34b205..027dd907 100644
      variant: string;
      tint: number;
 diff --git a/src/format/nativeAssembly.ts b/src/format/nativeAssembly.ts
-index 0c85d3f1..4d4d2fc6 100644
+index 0c85d3f1..fa97f027 100644
 --- a/src/format/nativeAssembly.ts
 +++ b/src/format/nativeAssembly.ts
-@@ -20,6 +20,8 @@ export type NativeAssemblyFeature =
+@@ -20,12 +20,14 @@ export type NativeAssemblyFeature =
    | { host: 'item.ranged'; kind: 'bolt' | 'cycle' | 'bow'; weapon: string } | { host: 'item.swept'; policy: NativeAssemblyRead }
    | { host: 'ammunition'; step: string; refill: string } | { host: 'boss.ground'; encounter: NativeAssemblyRead; binding: unknown }
    | { host: 'quest.composition'; rows: NativeAssemblyRead; spots: NativeAssemblyRead; counters: NativeAssemblyRead; document?: NativeAssemblyRead; table?: NativeAssemblyRead;
@@ -2620,6 +2755,13 @@ index 0c85d3f1..4d4d2fc6 100644
      contracts?: NativeAssemblyRead; props?: NativeAssemblyRead; readSpots?: boolean; placed?: boolean; nativeFeats?: boolean; barter?: boolean; director?: boolean | string; restoring?: boolean }
    | { host: 'quest.chapter'; id: string; rows: NativeAssemblyRead; reward: unknown; population?: string }
    | { host: 'quest.kill-steps'; rows: NativeAssemblyRead; counters: NativeAssemblyRead }
+   | { host: 'weather.program'; program: NativeAssemblyRead } | { host: 'weather.native'; program: NativeAssemblyRead; shelters: NativeAssemblyRead; rows: NativeAssemblyRead }
+   | { host: 'population.environment' | 'population.roster' | 'riding.groups'; rows: NativeAssemblyRead }
+-  | { host: 'population.elites'; file: string }
++  | { host: 'population.elites'; file?: string }
+   | { host: 'population.spawn-script'; id: string }
+   | { host: 'riding.roster' } | { host: 'riding.trample'; id: string; radius: number; strength: number; speedLimit: number }
+   | { host: 'riding.environment'; wind: { x: number; z: number; strength: number }; flatten: number }
 @@ -73,6 +75,27 @@ export interface NativeAssemblyPlan {
    boot?: NativeAssemblyRead;
    /** A native riding world's field and its named masks. */
@@ -2657,7 +2799,17 @@ index 0c85d3f1..4d4d2fc6 100644
      readSpots: flag, nativeFeats: flag, barter: flag, restoring: flag,
      // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
      placed: flag,
-@@ -135,6 +158,8 @@ const collisionSchema = v.strictObject({ resolution: number, provenance: v.exact
+@@ -112,7 +135,8 @@ const feature = v.variant('host', [
+   ...QUEST_HOST_ROWS,
+   v.strictObject({ host: v.literal('weather.program'), program: read }), v.strictObject({ host: v.literal('weather.native'), program: read, shelters: read, rows: read }),
+   v.strictObject({ host: v.picklist(['population.environment', 'population.roster', 'riding.groups']), rows: read }),
+-  v.strictObject({ host: v.literal('population.elites'), file: key }),
++  // HA15 (0.119, lane pine-elites-5): with the shard's elites row the elites name no file (their file's delete)
++  v.strictObject({ host: v.literal('population.elites'), file: v.exactOptional(key) }),
+   v.strictObject({ host: v.literal('population.spawn-script'), id: key }),
+   v.strictObject({ host: v.literal('riding.roster') }), v.strictObject({ host: v.literal('riding.trample'), id: key, radius: number, strength: number, speedLimit: number }),
+   v.strictObject({ host: v.literal('riding.environment'), wind: v.strictObject({ x: number, z: number, strength: number }), flatten: number }),
+@@ -135,6 +159,8 @@ const collisionSchema = v.strictObject({ resolution: number, provenance: v.exact
  const provenEntries = v.strictObject({ lanes: number, steps: number, portalTransfers: number });
  const entriesSchema = v.strictObject({ walk: v.exactOptional(v.unknown()), fresh: v.exactOptional(v.strictObject({ omit: names })), proven: v.exactOptional(provenEntries) });
  /** Admit the plan as plain bounded JSON. Each host still admits its own rows when it installs them. */
@@ -2666,7 +2818,7 @@ index 0c85d3f1..4d4d2fc6 100644
  export const NativeAssemblySchema: v.GenericSchema<unknown, NativeAssemblyPlan> = v.pipe(v.unknown(), v.check(isJsonData, 'Native assembly must be plain bounded JSON'), v.strictObject({
    kind: v.literal('native-assembly'),
    level: v.strictObject({ speed: number, authorCap: flag, ground: levelGround, stand: v.exactOptional(number) }),
-@@ -144,6 +169,9 @@ export const NativeAssemblySchema: v.GenericSchema<unknown, NativeAssemblyPlan>
+@@ -144,6 +170,9 @@ export const NativeAssemblySchema: v.GenericSchema<unknown, NativeAssemblyPlan>
    collision: v.exactOptional(collisionSchema),
    entries: entriesSchema,
    boot: v.exactOptional(read), field: v.exactOptional(v.strictObject({ rows: read, pond: key })),
@@ -2706,9 +2858,27 @@ index 92436786..bd3f5f7a 100644
  
  /** Admit role/phase identities and dependencies before allocating any owner. */
 diff --git a/src/format/outputFields.ts b/src/format/outputFields.ts
-index afb3cf8a..f92cf676 100644
+index afb3cf8a..3537b80d 100644
 --- a/src/format/outputFields.ts
 +++ b/src/format/outputFields.ts
+@@ -7,7 +7,7 @@ import { shardfileFormatOf } from './version.ts';
+ export interface SectionMapping { readonly name: PlatformSectionName; readonly fields: readonly (keyof Shardfile)[]; readonly row?: keyof Shardfile['rows']; readonly spawns?: true; }
+ /** Root-key envelopes preserve optional-field absence and every existing host's values. */
+ const ROW_SECTION_NAMES: { readonly species: 'actors/species'; readonly strikes: 'combat/strikes'; readonly loot: 'economy/loot'; readonly days: 'world/days'; readonly weather: 'world/weather'; readonly looks: 'look/materials'; readonly compendiums: 'ui/compendium'; } = {species:'actors/species',strikes:'combat/strikes',loot:'economy/loot',days:'world/days',weather:'world/weather',looks:'look/materials',compendiums:'ui/compendium'} as const;
+-const OUTPUT_SECTION_FIELDS: readonly [{ readonly name: "world/tiles"; readonly fields: readonly ["tiles", "far", "near", "ring"]; }, { readonly name: "world/terrain"; readonly fields: readonly ["terrain", "nativeGround"]; }, { readonly name: "world/edge"; readonly fields: readonly ["edge", "entryways", "edgeObservations"]; }, { readonly name: "world/collision"; readonly fields: readonly ["meshCollision"]; }, { readonly name: "world/navigation"; readonly fields: readonly ["navigation"]; }, { readonly name: "world/props"; readonly fields: readonly ["props"]; }, { readonly name: "world/water"; readonly fields: readonly ["water", "falls"]; }, { readonly name: "world/movers"; readonly fields: readonly ["movers"]; }, { readonly name: "world/traversal"; readonly fields: readonly ["traversal"]; }, { readonly name: "world/spawn"; readonly fields: readonly ["spawn"]; }, { readonly name: "look/look"; readonly fields: readonly ["look", "presentation"]; }, { readonly name: "look/map"; readonly fields: readonly ["map"]; }, { readonly name: "actors/creatures"; readonly fields: readonly ["creatures"]; }, { readonly name: "actors/crowds"; readonly fields: readonly ["crowds"]; }, { readonly name: "actors/npcs"; readonly fields: readonly ["questNpcs"]; }, { readonly name: "actors/spawns"; readonly fields: readonly []; readonly spawns: true; }, { readonly name: "combat/items"; readonly fields: readonly ["items"]; }, { readonly name: "combat/encounters"; readonly fields: readonly ["encounters"]; }, { readonly name: "quests/quests"; readonly fields: readonly ["quests"]; }, { readonly name: "quests/host"; readonly fields: readonly ["questHost"]; }, { readonly name: "quests/directors"; readonly fields: readonly ["directors"]; }, { readonly name: "economy/ledger"; readonly fields: readonly ["ledger"]; }, { readonly name: "state/state"; readonly fields: readonly ["state"]; }, { readonly name: "state/migrations"; readonly fields: readonly ["migrations"]; }, { readonly name: "state/modes"; readonly fields: readonly ["modes"]; }, { readonly name: "sim/sim"; readonly fields: readonly ["sim"]; }, { readonly name: "sim/hooks"; readonly fields: readonly ["hooks"]; }, { readonly name: "sim/client-scripts"; readonly fields: readonly ["clientScripts"]; }, { readonly name: "sim/client-channels"; readonly fields: readonly ["clientChannels"]; }, { readonly name: "sim/plumbing"; readonly fields: readonly ["plumbing"]; }, { readonly name: "audio/audio"; readonly fields: readonly ["audio"]; }, { readonly name: "ui/card"; readonly fields: readonly ["accent"]; }, { readonly name: "ui/level"; readonly fields: readonly ["manifest"]; }, { readonly name: "ui/ui"; readonly fields: readonly ["ui", "targets", "widgets"]; }, ...{ name: "world/days" | "world/weather" | "look/materials" | "actors/species" | "combat/strikes" | "economy/loot" | "ui/compendium"; fields: never[]; row: "species" | "strikes" | "loot" | "days" | "weather" | "looks" | "compendiums"; }[]] = [
++const OUTPUT_SECTION_FIELDS: readonly [{ readonly name: "world/tiles"; readonly fields: readonly ["tiles", "far", "near", "ring"]; }, { readonly name: "world/terrain"; readonly fields: readonly ["terrain", "nativeGround"]; }, { readonly name: "world/edge"; readonly fields: readonly ["edge", "entryways", "edgeObservations"]; }, { readonly name: "world/collision"; readonly fields: readonly ["meshCollision"]; }, { readonly name: "world/navigation"; readonly fields: readonly ["navigation"]; }, { readonly name: "world/props"; readonly fields: readonly ["props"]; }, { readonly name: "world/water"; readonly fields: readonly ["water", "falls"]; }, { readonly name: "world/movers"; readonly fields: readonly ["movers"]; }, { readonly name: "world/traversal"; readonly fields: readonly ["traversal"]; }, { readonly name: "world/spawn"; readonly fields: readonly ["spawn"]; }, { readonly name: "look/look"; readonly fields: readonly ["look", "presentation"]; }, { readonly name: "look/map"; readonly fields: readonly ["map"]; }, { readonly name: "actors/creatures"; readonly fields: readonly ["creatures"]; }, { readonly name: "actors/crowds"; readonly fields: readonly ["crowds"]; }, { readonly name: "actors/npcs"; readonly fields: readonly ["questNpcs"]; }, { readonly name: "actors/spawns"; readonly fields: readonly []; readonly spawns: true; }, { readonly name: "combat/items"; readonly fields: readonly ["items"]; }, { readonly name: "combat/encounters"; readonly fields: readonly ["encounters", "elites"]; }, { readonly name: "quests/quests"; readonly fields: readonly ["quests"]; }, { readonly name: "quests/host"; readonly fields: readonly ["questHost"]; }, { readonly name: "quests/directors"; readonly fields: readonly ["directors"]; }, { readonly name: "economy/ledger"; readonly fields: readonly ["ledger"]; }, { readonly name: "state/state"; readonly fields: readonly ["state"]; }, { readonly name: "state/migrations"; readonly fields: readonly ["migrations"]; }, { readonly name: "state/modes"; readonly fields: readonly ["modes"]; }, { readonly name: "sim/sim"; readonly fields: readonly ["sim"]; }, { readonly name: "sim/hooks"; readonly fields: readonly ["hooks"]; }, { readonly name: "sim/client-scripts"; readonly fields: readonly ["clientScripts"]; }, { readonly name: "sim/client-channels"; readonly fields: readonly ["clientChannels"]; }, { readonly name: "sim/plumbing"; readonly fields: readonly ["plumbing"]; }, { readonly name: "audio/audio"; readonly fields: readonly ["audio"]; }, { readonly name: "ui/card"; readonly fields: readonly ["accent"]; }, { readonly name: "ui/level"; readonly fields: readonly ["manifest"]; }, { readonly name: "ui/ui"; readonly fields: readonly ["ui", "targets", "widgets"]; }, ...{ name: "world/days" | "world/weather" | "look/materials" | "actors/species" | "combat/strikes" | "economy/loot" | "ui/compendium"; fields: never[]; row: "species" | "strikes" | "loot" | "days" | "weather" | "looks" | "compendiums"; }[]] = [
+   {name:'world/tiles',fields:['tiles','far','near','ring']},
+   {name:'world/terrain',fields:['terrain','nativeGround']},
+   {name:'world/edge',fields:['edge','entryways','edgeObservations']},
+@@ -25,7 +25,7 @@ const OUTPUT_SECTION_FIELDS: readonly [{ readonly name: "world/tiles"; readonly
+   {name:'actors/npcs',fields:['questNpcs']},
+   {name:'actors/spawns',fields:[],spawns:true},
+   {name:'combat/items',fields:['items']},
+-  {name:'combat/encounters',fields:['encounters']},
++  {name:'combat/encounters',fields:['encounters','elites']},
+   {name:'quests/quests',fields:['quests']},
+   {name:'quests/host',fields:['questHost']},
+   {name:'quests/directors',fields:['directors']},
 @@ -51,6 +51,8 @@ export type OutputHostSectionName = (typeof OUTPUT_SECTION_FIELDS)[number]['name
  const DATA_SECTION_NAMES: Readonly<Record<keyof PlatformDataSections, true>> = {
    'collections/displays': true,
@@ -4718,6 +4888,29 @@ index 86623cad..93a0bef7 100644
  
  export interface QuestTradeRow {
    id:string;label:string;short:string;blurb:string;give:{item:string;n:number}[];
+diff --git a/src/format/rangedPage.ts b/src/format/rangedPage.ts
+index 24036d0c..9e8ef705 100644
+--- a/src/format/rangedPage.ts
++++ b/src/format/rangedPage.ts
+@@ -5,7 +5,8 @@ import { isJsonData } from './json.ts';
+ const n = v.pipe(v.number(), v.finite()), id = v.pipe(v.string(), v.minLength(1), v.maxLength(512)), text = v.string();
+ /** Client-only equipment, pickup, collection and ambience composition. */
+ export const RangedPageSchema: v.GenericSchema<RangedPageRowsInput, RangedPageRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Ranged page requires JSON rows'), v.strictObject({
+-  id, forest: id, elites: id, combat: id, finishSource: id,
++  // HA18 (0.119, lane pine-elites-5): none when the shard's `elites` row is the elites' home
++  id, forest: id, elites: v.exactOptional(id), combat: id, finishSource: id,
+   menu: v.strictObject({ title: text, note: text, hint: text, gearHint: text, noTrade: text, lines: v.record(id, text) }),
+   drops: v.strictObject({ stream: id, rifleStream: id, rifle: v.strictObject({ at: v.tuple([n, n, n]), label: text, toast: text, scale: n, parameters: v.array(id) }), labels: v.record(id, text) }),
+   prewarm: v.pipe(v.array(v.strictObject({ kind: id, variant: id })), v.maxLength(3)),
+@@ -28,7 +29,7 @@ export type RangedPageRowsInput = unknown;
+ interface RangedPageRowsFields {
+     id: string;
+     forest: string;
+-    elites: string;
++    elites?: string;
+     combat: string;
+     finishSource: string;
+     menu: {
 diff --git a/src/format/registeredJson.ts b/src/format/registeredJson.ts
 index 1e84b1b5..2876487d 100644
 --- a/src/format/registeredJson.ts
@@ -5360,11 +5553,31 @@ index f5a591db..cb9823b9 100644
          number,
          number
      ])[])[];
+diff --git a/src/format/roamingCombat.ts b/src/format/roamingCombat.ts
+index 05d5eaf3..1200bda0 100644
+--- a/src/format/roamingCombat.ts
++++ b/src/format/roamingCombat.ts
+@@ -9,7 +9,8 @@ const n = v.pipe(v.number(), v.finite()), id = v.pipe(v.string(), v.minLength(1)
+ export const RoamingCombatSchema: v.GenericSchema<RoamingCombatRowsInput, RoamingCombatRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Combat composition requires JSON rows'), v.strictObject({
+   session: BossCombatSessionSchema, projection: RoamingBossProjectionSchema, presentation: BossEncounterPresentationSchema,
+   elitePresentation: EliteEnteredPresentationSchema,
+-  loadout: id, elites: id, persistence: id, score: id, availability: n, dayScene: id, nightScene: id,
++  // HA18 (0.119, lane pine-elites-5): none when the shard's `elites` row is the elites' home
++  loadout: id, elites: v.exactOptional(id), persistence: id, score: id, availability: n, dayScene: id, nightScene: id,
+   parked: v.strictObject({ name: id, y: n, finishes: v.pipe(v.array(id), v.maxLength(16)) }),
+   reward: v.strictObject({ finish: id, bowScale: n, bowPitch: n, trophy: id, count: n }),
+   tells: v.strictObject({ count: v.pipe(n, v.integer(), v.minValue(0), v.maxValue(3)), colour: v.tuple([n, n, n]), range: n, near: n, ahead: n,
+@@ -19,4 +20,4 @@ export const RoamingCombatSchema: v.GenericSchema<RoamingCombatRowsInput, Roamin
+ 
+ /** Admitted combat data, independent of validator implementation metadata. */
+ export type RoamingCombatRowsInput = unknown;
+-export interface RoamingCombatRows { session: v.InferOutput<typeof BossCombatSessionSchema>; projection: v.InferOutput<typeof RoamingBossProjectionSchema>; presentation: v.InferOutput<typeof BossEncounterPresentationSchema>; elitePresentation: v.InferOutput<typeof EliteEnteredPresentationSchema>; loadout: string; elites: string; persistence: string; score: string; availability: number; dayScene: string; nightScene: string; parked: { name: string; y: number; finishes: (string)[]; }; reward: { finish: string; bowScale: number; bowPitch: number; trophy: string; count: number; }; tells: { count: number; colour: [number, number, number]; range: number; near: number; ahead: number; width: number; scale: number; alpha: number; pulse: number; frequency: number; }; system: { id: string; before: (string)[]; }; observers: { elites: string; boss: string; }; }
++export interface RoamingCombatRows { session: v.InferOutput<typeof BossCombatSessionSchema>; projection: v.InferOutput<typeof RoamingBossProjectionSchema>; presentation: v.InferOutput<typeof BossEncounterPresentationSchema>; elitePresentation: v.InferOutput<typeof EliteEnteredPresentationSchema>; loadout: string; elites?: string; persistence: string; score: string; availability: number; dayScene: string; nightScene: string; parked: { name: string; y: number; finishes: (string)[]; }; reward: { finish: string; bowScale: number; bowPitch: number; trophy: string; count: number; }; tells: { count: number; colour: [number, number, number]; range: number; near: number; ahead: number; width: number; scale: number; alpha: number; pulse: number; frequency: number; }; system: { id: string; before: (string)[]; }; observers: { elites: string; boss: string; }; }
 diff --git a/src/format/rows.ts b/src/format/rows.ts
-index 3e88faac..1e041b03 100644
+index 3e88faac..8d45caff 100644
 --- a/src/format/rows.ts
 +++ b/src/format/rows.ts
-@@ -13,6 +13,7 @@ import type { SpeciesParts, StrikePartEntries, StrikeParts } from './item-templa
+@@ -13,11 +13,14 @@ import type { SpeciesParts, StrikePartEntries, StrikeParts } from './item-templa
  import { sketchReference } from './sketch.ts';
  import { JournalRowSchema, journalRowRules } from './compendiumRows.ts';
  import { ActorProjectionV2Schema, CreatureAttackableSchema, CreatureMountSchema, creatureMountRules, CreatureTypeSchema, CreatureBodySchema, CreatureTemperamentSchema, CreatureSensesSchema, CreatureAbilitySchema, CreaturePresentationSchema } from './creature-layers.ts';
@@ -5372,15 +5585,47 @@ index 3e88faac..1e041b03 100644
  import type { ActorProjectionV2Rows, CreatureAbilityInput, CreatureLayers } from './creature-layers.ts';
  import { creatureSizeRules } from './creature-sizes.ts';
  import { SKIN_CLIPS_RECIPE, SkinClipMapSchema } from './skins.ts';
-@@ -216,7 +217,7 @@ interface ShardRowsInput { strikes: (StrikeRowsInput)[]; weather: (({ id: string
+ import type { SkinClipMap } from './skins.ts';
+ import { WeatherClimateSchema } from './weather-climate.ts';
++import { SpeciesSchema } from './speciesPrograms.ts';
++import type { SpeciesData, SpeciesDataInput } from './speciesPrograms.ts';
+ import type { WeatherClimate } from './weather-climate.ts';
+ 
+ const id = v.pipe(v.string(), v.regex(/^[a-z][a-zA-Z0-9.:-]*$/u), v.maxLength(128));
+@@ -133,7 +136,10 @@ const species = v.strictObject({ ...SPECIES_PARTS, id, kind: id, label: text, ca
+   abilities: v.exactOptional(abilities), presentation: v.exactOptional(CreaturePresentationSchema), mount: v.exactOptional(CreatureMountSchema),
+   attackable: v.exactOptional(CreatureAttackableSchema),
+   // ONE-FORMAT OF30: a declared species may carry its view projection (Nalati's balbal guest), so no species programme holds it
+-  projection: v.exactOptional(ActorProjectionV2Schema) });
++  projection: v.exactOptional(ActorProjectionV2Schema),
++  // HOST-AUDIT HA15 (0.119): the kind's sim record (the species program's row), so a world raises a body its population
++  // never boots (an encounter's riders, an arena guest) from the row, where a shard shipped its own species book
++  sim: v.exactOptional(SpeciesSchema) });
+ const parameter = v.union([finite, v.boolean(), text, v.pipe(v.array(finite), v.maxLength(16))]);
+ const animationParameters = v.record(id, parameter);
+ const lookAnimation = v.strictObject({
+@@ -171,6 +177,8 @@ function rowRules(rows: ShardRows): string[] {
+   const speciesIds = new Set(rows.species.map((s) => s.id));
+   errors.push(...strikeDebrisCatalogueRules(rows), ...creatureSizeRules(rows.species), ...creatureMountRules(rows.species));
+   for (const s of rows.species) if (new Set(s.variants.map((r) => r.id)).size !== s.variants.length || s.variants.some((r) => r.scale[1] > 10)) errors.push('species variants');
++  // HA15: a row's sim record is its own kind's, and every variant it raises is one the row declares
++  for (const s of rows.species) if (s.sim !== undefined && (s.sim.kind !== s.kind || [...s.sim.variants, ...s.sim.spawnOnly ?? []].some((r) => !s.variants.some((own) => own.id === r.id)))) errors.push(`species sim: ${s.id}`);
+   const strikeIds = new Set<string>();
+   for (const strikeRow of rows.strikes) { strikeIds.add(strikeRow.id); }
+   const lookIds = new Set<string>();
+@@ -216,10 +224,10 @@ interface ShardRowsInput { strikes: (StrikeRowsInput)[]; weather: (({ id: string
  // oxlint-disable-next-line typescript/consistent-type-definitions -- Object.values needs the original implicit dictionary contract for row validation.
  type ShardRows = { strikes: (StrikeRows)[]; weather: (({ id: string; states: ({ id: string; next: string; length: [number, number]; first?: [number, number]; numbers: { overcast: number; rain: number; wet: number; wind: number; fog: number; }; })[]; initial: { overcast: number; rain: number; wet: number; wind: number; fog: number; }; soak: number; dry: number; seed?: number; modes: ({ id: string; hold: (string) | null; at: number; dry: boolean; })[]; climate?: WeatherClimate; }) | ({ id: string; program: string; }))[]; days: ({ id: string; units: 'hour' | 'phase'; start: number; dayFraction?: number; pauseOnPin?: boolean; times?: Record<string, number>; mode?: DayMode; rate?: number; ease?: number; night?: DayPhase[]; path?: DayPath; sky?: DaySky; schedule: ({ phase: 'dawn' | 'day' | 'golden' | 'dusk' | 'night'; from: number; to: number; minutes: number; })[]; sun: { maxElevation: number; azimuthOffset: number; }; fixed: { midday: number; golden: number; sunset: number; night: number; }; presets: { dawn: number; noon: number; dusk: number; night: number; }; })[]; species: SpeciesRow[]; looks: ({ id: string; species: string; recipe: string; material: (string) | null; parameters: Record<string, (number) | (boolean) | (string) | ((number)[])>; animation: { recipe: string; parameters: Record<string, (number) | (boolean) | (string) | ((number)[])>; clipMap?: SkinClipMap; }; })[]; compendiums: (({ id: string; className: string; title: string; tabs: ({ id: string; label: string; })[]; stamp: string; stats: ({ label: string; value: string; })[]; entries: ({ id: string; kind: 'species'; tab: string; name: string; notes: string; sketch: string; species: string; })[]; }) | (v.InferOutput<typeof JournalRowSchema>))[]; loot: (({ id: string; gear: 'purse.coins'; finds: null; marks: null; charted: boolean; chime: string; economy?: v.InferOutput<typeof LootEconomySchema>; }) | ({ id: string; economy: v.InferOutput<typeof BarterEconomySchema>; }))[]; };
  
 -type SpeciesRowInput = Omit<SpeciesRow, "abilities"> & { abilities?: CreatureAbilityInput[] };
-+type SpeciesRowInput = Omit<SpeciesRow, "abilities" | "mount"> & { abilities?: CreatureAbilityInput[]; mount?: CreatureMountInput };
++type SpeciesRowInput = Omit<SpeciesRow, "abilities" | "mount" | "sim"> & { abilities?: CreatureAbilityInput[]; mount?: CreatureMountInput; sim?: SpeciesDataInput };
  
  /** A species keeps its old fields, with optional explicit creature layers. */
- interface SpeciesRow extends CreatureLayers, SpeciesParts { capExempt?: boolean; projection?: ActorProjectionV2Rows; harvest?: HarvestDrop[]; harvestTime?: HarvestTime; id: string; kind: string; label: string; aggressive: boolean; lockable: boolean; dims: { bodyY: number; bodyHalfLen: number; bodyRadius: number; headRadius: number; legLen: number; feet: ([number, number])[]; halfWidth: number; capsuleAxis?: 'y' | 'z'; }; flight?: { altitude: number; above?: 'ground' | 'world'; climbRate: number; diveRate: number; lockRange?: number; bank?: number; }; variants: ({ id: string; label: string; rarity: 'common' | 'uncommon' | 'rare' | 'legendary'; weight: number; scale: [number, number]; hp: number; mods: { speed: number; chargeDist: number; damageTaken: number; chargeDamage: number; relentless: boolean; }; })[]; }
+-interface SpeciesRow extends CreatureLayers, SpeciesParts { capExempt?: boolean; projection?: ActorProjectionV2Rows; harvest?: HarvestDrop[]; harvestTime?: HarvestTime; id: string; kind: string; label: string; aggressive: boolean; lockable: boolean; dims: { bodyY: number; bodyHalfLen: number; bodyRadius: number; headRadius: number; legLen: number; feet: ([number, number])[]; halfWidth: number; capsuleAxis?: 'y' | 'z'; }; flight?: { altitude: number; above?: 'ground' | 'world'; climbRate: number; diveRate: number; lockRange?: number; bank?: number; }; variants: ({ id: string; label: string; rarity: 'common' | 'uncommon' | 'rare' | 'legendary'; weight: number; scale: [number, number]; hp: number; mods: { speed: number; chargeDist: number; damageTaken: number; chargeDamage: number; relentless: boolean; }; })[]; }
++interface SpeciesRow extends CreatureLayers, SpeciesParts { capExempt?: boolean; projection?: ActorProjectionV2Rows; sim?: SpeciesData; harvest?: HarvestDrop[]; harvestTime?: HarvestTime; id: string; kind: string; label: string; aggressive: boolean; lockable: boolean; dims: { bodyY: number; bodyHalfLen: number; bodyRadius: number; headRadius: number; legLen: number; feet: ([number, number])[]; halfWidth: number; capsuleAxis?: 'y' | 'z'; }; flight?: { altitude: number; above?: 'ground' | 'world'; climbRate: number; diveRate: number; lockRange?: number; bank?: number; }; variants: ({ id: string; label: string; rarity: 'common' | 'uncommon' | 'rare' | 'legendary'; weight: number; scale: [number, number]; hp: number; mods: { speed: number; chargeDist: number; damageTaken: number; chargeDamage: number; relentless: boolean; }; })[]; }
+ 
+ export { rowRules, RowsSchema, parseRows };
+ export type { StrikeRowsInput, StrikeRows, ShardRowsInput, ShardRows, SpeciesRow };
 diff --git a/src/format/scene-page-deprecations.ts b/src/format/scene-page-deprecations.ts
 index 6c0019c5..07407f27 100644
 --- a/src/format/scene-page-deprecations.ts
@@ -5453,7 +5698,7 @@ index 6c0019c5..07407f27 100644
        'a world/pages cave page: its layer, box, mouths, own light, muted weather and exits',
    }),
 diff --git a/src/format/sections.ts b/src/format/sections.ts
-index 847ea534..c8650ad0 100644
+index 847ea534..402d1675 100644
 --- a/src/format/sections.ts
 +++ b/src/format/sections.ts
 @@ -59,6 +59,10 @@ export interface PlatformSections {
@@ -5467,6 +5712,16 @@ index 847ea534..c8650ad0 100644
    'player/stealth':StealthRows;
    'view/modules': ViewModuleRow[];
    /** WASM-HOST H13: the ABI v2 modules numeric hosts run. */
+@@ -140,7 +144,8 @@ export interface PlatformSections {
+   /** new (P2b): the creature strike table species programs name by id (Sky's Roc rows), `CreatureStrikeSchema` rows */
+   'actors/strikes': Readonly<CreatureStrikes>;
+   'combat/items': Pick<Shardfile, 'items'>;
+-  'combat/encounters': Pick<Shardfile, 'encounters'>;
++  /** HA18 (0.119, lane pine-elites-5): with the shard's elites row (the rows its elite fights share) */
++  'combat/encounters': Pick<Shardfile, 'encounters' | 'elites'>;
+   'combat/strikes': { readonly rows: Pick<Rows, 'strikes'> };
+   'quests/quests': Pick<Shardfile, 'quests'>;
+   'quests/host': Pick<Shardfile, 'questHost'>;
 diff --git a/src/format/server-world.ts b/src/format/server-world.ts
 index 9a817b92..e4a50a90 100644
 --- a/src/format/server-world.ts
@@ -5495,7 +5750,7 @@ index 9a817b92..e4a50a90 100644
  
  export { type ServerWorld, ServerWorldSchema }
 diff --git a/src/format/shardSchema.ts b/src/format/shardSchema.ts
-index 352a944e..c90f4715 100644
+index 352a944e..b62baba5 100644
 --- a/src/format/shardSchema.ts
 +++ b/src/format/shardSchema.ts
 @@ -33,6 +33,8 @@ import { WaterSchema } from './water.ts';
@@ -5507,7 +5762,16 @@ index 352a944e..c90f4715 100644
  import { modelLibraryRules } from './model-library.ts';
  import { shardScenePagesRules } from './scene-page-rules.ts';
  import { goodIcons, shardPlayerLevelRules } from './player-level-rules.ts';
-@@ -89,6 +91,8 @@ import { LookDetailsSchema, detailLayerRules } from './look-details.ts';
+@@ -47,6 +49,8 @@ import type { ShardCreatures } from './creatures.ts';
+ import { FlockSchema } from './crowds.ts';
+ import { groupBrainRules } from './groupBrains.ts';
+ import { EncountersSchema, encounterRules } from './encounters.ts';
++import type { EliteShared } from './eliteFeature.ts';
++import { EliteSharedSchema, eliteFeatureOf, parseEliteFeature } from './eliteFeature.ts';
+ import { QuestDataSchema } from './quests.ts';
+ import { QuestNpcBindingsSchema, questNpcBindingRules } from './npcs.ts';
+ import { QuestHostSchema, questHostBindingRules } from './questHost.ts';
+@@ -89,6 +93,8 @@ import { LookDetailsSchema, detailLayerRules } from './look-details.ts';
  import { LookStyleSchema, WorldFieldsSchema, lookStyleRules, styleSourceOf } from './look-style.ts';
  import type { LookStyle, WorldField } from './look-style.ts';
  import { LookLevelSchema, lookLevelRules } from './look-level.ts';
@@ -5516,7 +5780,7 @@ index 352a944e..c90f4715 100644
  import { VehiclesSchema, vehicleRules } from './vehicles.ts';
  import { shardPlaceTagRules } from './place-tag-rules.ts';
  import type { LookLevel, LookLevelInput } from './look-level.ts';
-@@ -113,7 +117,7 @@ const rawSchema: v.GenericSchema<ShardfileRowsInput, ShardfileRows> & { readonly
+@@ -113,7 +119,7 @@ const rawSchema: v.GenericSchema<ShardfileRowsInput, ShardfileRows> & { readonly
    map: v.exactOptional(MapSchema),
    requires: RequiresSchema,
    budgets: BudgetsSchema,
@@ -5525,7 +5789,25 @@ index 352a944e..c90f4715 100644
    sim: SimSchema,
    state: StateSchema,
    migrations: v.optional(MigrationsSchema, []),
-@@ -230,6 +234,9 @@ export interface Shardfile {
+@@ -141,6 +147,9 @@ const rawSchema: v.GenericSchema<ShardfileRowsInput, ShardfileRows> & { readonly
+   creatures: v.optional(CreaturesSchema, { brains: [], groups: [], spawns: [] }),
+   crowds: v.optional(v.pipe(v.array(FlockSchema), v.maxLength(64)), []),
+   encounters: v.optional(EncountersSchema, []),
++  /** HA18, HA15 (0.119, lane pine-elites-5): the rows a shard's elite fights share; with it, each elite encounter's whole
++   *  `elite` piece is its fight and no `actors/elites` file stands. */
++  elites: v.exactOptional(EliteSharedSchema),
+   directors: v.exactOptional(DirectorsSchema),
+   quests: v.optional(QuestDataSchema, { flags: [], quests: [], triggers: [], dialogue: [] }),
+   questNpcs: v.exactOptional(QuestNpcBindingsSchema),
+@@ -207,6 +216,7 @@ export interface Shardfile {
+   crowds: v.InferOutput<typeof FlockSchema>[];
+   creatures: v.InferOutput<typeof CreaturesSchema>;
+   encounters: v.InferOutput<typeof EncountersSchema>;
++  elites?: EliteShared;
+   directors?: v.InferOutput<typeof DirectorsSchema>;
+   quests: v.InferOutput<typeof QuestDataSchema>;
+   questNpcs?: v.InferOutput<typeof QuestNpcBindingsSchema>;
+@@ -230,6 +240,9 @@ export interface Shardfile {
      curves?: v.InferOutput<typeof MaterialCurvesSchema>;
      samplers?: v.InferOutput<typeof TextureSamplersSchema>;
      post?: v.InferOutput<typeof PostStackSchema>;
@@ -5535,7 +5817,7 @@ index 352a944e..c90f4715 100644
      sky?: LookSky;
      light?: LookLight;
      level?: LookLevel;
-@@ -308,7 +315,7 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
+@@ -308,7 +321,7 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
    if ((s.clientChannels?.length ?? 0) > 0 && !pageOwner && s.runtime?.binds?.includes('clientChannels') !== true) errors.push('native visual channels require their declared page or runtime owner');
    if (s.runtime?.binds?.includes('state') === true && (s.state.player.length > 0 || s.state.shared.some((field) => field.privacy !== 'host' && !(field.privacy === 'public' && field.type !== 'string' && ((s.runtime?.spawns?.bosses.length ?? 0) > 0 || retainedBoss))))) errors.push('runtime-bound state supports host fields and retained-actor numeric fields');
    const bindings = graphBindingSources(s), styleSource = styleSourceOf(s, bindings.state);
@@ -5544,7 +5826,7 @@ index 352a944e..c90f4715 100644
    const materialRefs = materialTextureRefs(s.look.materials), libraryClosure = new Set<string>();
    const libraryPending = [...s.library];
    while (libraryPending.length > 0) {
-@@ -370,12 +377,14 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
+@@ -370,12 +383,14 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
      errors.push(...parsed.success ? vehicleRules(parsed.output, s) : ['world/vehicles parses']);
    }
    // HOST-AUDIT HA8 (G12): every tag a placed row names is declared, every place rides what is there.
@@ -5561,7 +5843,16 @@ index 352a944e..c90f4715 100644
    if (s.modes !== undefined && (s.modes.traverse.some(row => row.kind !== 'ladder') || (s.modes.ride?.length ?? 0) > 0 || (s.modes.grapple ?? []).some((row): boolean => row.profile === undefined)) && !pageOwner && s.runtime?.binds?.includes('modes') !== true) errors.push('traverse modes require their declared page or runtime player phase');
    // OF41c: a grapple row that carries its tool installs from the row alone (the engine's server grapple and page claw), so
    // only a timing-only row needs a page or runtime above; the looks it draws with are graph looks the page compiles from
-@@ -531,6 +540,9 @@ interface ShardfileRowsInputFields {
+@@ -438,6 +453,8 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
+   for (const { hold } of s.creatures.spawns) { if (hold !== undefined && !s.quests.flags.includes(hold.until)) { errors.push('declared spawn hold flag'); } }
+   for (const spawn of s.creatures.spawns) if (!species.get(spawn.species)?.variants.some((row) => row.id === spawn.variant) || (spawn.strike !== null && !strikes.has(spawn.strike))) errors.push(`declared spawn species/variant/strike: ${spawn.id}`);
+   errors.push(...encounterRules(s.encounters, [...s.creatures.spawns, ...campBodyRows(s.creatures.camps ?? [])].map((spawn) => spawn.id), { panels: s.ui.filter((row) => row.kind === 'bossPanel'), bossSpawns: (s.runtime?.spawns?.bosses ?? []).map((boss: Readonly<{ readonly id: string }>): string => boss.id) }));
++  // HA18 (0.119, lane pine-elites-5): the elites row and the encounters' pieces make one whole elite feature
++  if (s.elites !== undefined) { try { parseEliteFeature(eliteFeatureOf(s)); } catch (error) { errors.push(`elites: ${error instanceof Error ? error.message : String(error)}`); } }
+   const controlled = new Set(s.encounters.map((row) => row.entity));
+   errors.push(...groupBrainRules(s.creatures.groups, [...s.creatures.spawns, ...campBodyRows(s.creatures.camps ?? [])], s.creatures.brains.map((row) => row.id), [...controlled]));
+   const packRows = sections?.has('sim/scripts') === true ? sections.get('sim/scripts') : undefined;
+@@ -531,6 +548,9 @@ interface ShardfileRowsInputFields {
          curves?: v.InferInput<typeof MaterialCurvesSchema>;
          samplers?: v.InferInput<typeof TextureSamplersSchema>;
          post?: v.InferInput<typeof PostStackSchema>;
@@ -5571,6 +5862,22 @@ index 352a944e..c90f4715 100644
          sky?: LookSkyInput;
          light?: LookLightInput;
          level?: LookLevelInput;
+@@ -581,6 +601,7 @@ interface ShardfileRowsInputFields {
+     creatures?: v.InferInput<typeof CreaturesSchema> | undefined;
+     crowds?: (v.InferInput<typeof FlockSchema>)[] | undefined;
+     encounters?: v.InferInput<typeof EncountersSchema> | undefined;
++    elites?: v.InferInput<typeof EliteSharedSchema>;
+     directors?: v.InferInput<typeof DirectorsSchema>;
+     quests?: v.InferInput<typeof QuestDataSchema> | undefined;
+     questNpcs?: v.InferInput<typeof QuestNpcBindingsSchema>;
+@@ -665,6 +686,7 @@ interface ShardfileRowsFields {
+     creatures: v.InferOutput<typeof CreaturesSchema>;
+     crowds: (v.InferOutput<typeof FlockSchema>)[];
+     encounters: v.InferOutput<typeof EncountersSchema>;
++    elites?: EliteShared;
+     directors?: v.InferOutput<typeof DirectorsSchema>;
+     quests: v.InferOutput<typeof QuestDataSchema>;
+     questNpcs?: v.InferOutput<typeof QuestNpcBindingsSchema>;
 diff --git a/src/format/tierSelection.ts b/src/format/tierSelection.ts
 index 7271abe7..9613debe 100644
 --- a/src/format/tierSelection.ts

@@ -1,0 +1,8 @@
+# HOST-AUDIT integrate-3: the engine's 0.119 trial branch
+
+Lane integrate-3. `plan/int-0119` stacks on `plan/int-0118`. The one
+format patch moves to format `plan/int-0119` c2403545 (pine-elites-5's
+elites home, ha15-3's species row `sim`) before their readers:
+pine-elites-5 338bfb406, ha15-3 8346abadb and c707f4c18. Their own
+patch commits and lock edits are dropped. Record: meta
+W4-integrate.md, "integrate-3".
