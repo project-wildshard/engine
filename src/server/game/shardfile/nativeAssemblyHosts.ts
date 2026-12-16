@@ -15,7 +15,7 @@ import { waveHeight } from '@wildshard/engine/world/waves';
 import { parseAchievementCounterData } from '@wildshard/format/achievementCounters';
 import { parseChapterDirector } from '@wildshard/format/chapterDirector';
 import { parseBarterEconomy } from '@wildshard/format/lootEconomy';
-import type { NativeAssemblyFeature, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
+import type { NativeAssemblyFeature, NativeAssemblyPlan, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { RuntimeEncounter } from './runtimeCreatures';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
@@ -257,6 +257,18 @@ export async function prepareDeclaredEnvironment<C extends NativeAssemblyContext
   const program: unknown = await readAssemblyInput(at.product, declared);
   return standEnvironment(at, run => brainEnvironmentLaw(ReturnProgram.native(run.host, program)));
 }
+/** HOST-AUDIT HA17 (lane ha17-6): the native groups stand from their rows over the world's grid and environment, by the
+ *  `riding.groups` row or the plan's runner (declaredGroupsStep.ts). */
+function standGroups<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, input: unknown): Step<C> {
+  return run => { run.groups = installNativeGroupRows(run.host, input, need(at.grid, 'Native groups need their grid'), need(run.wild, 'Native groups need their environment')); };
+}
+/** HOST-AUDIT HA17 (lane ha17-6): a native world whose plan names no `riding.groups` row stands its groups from the plan's
+ *  runner (format 0.118 `groups`, the same rows), where the host stood. A lent runner's law reads the rows first. */
+export async function prepareDeclaredGroups<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, read: NativeAssemblyPlan['groups'],
+  law: (rows: unknown) => unknown = rows => rows): Promise<Step<C> | null> {
+  if (read === undefined) return null;
+  return standGroups(at, law(await readAssemblyInput(at.product, read)));
+}
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
@@ -268,7 +280,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     };
     case 'riding.trample': { const { id, radius, strength, speedLimit } = row; return run => { installTrampleTrail(run.host, fieldOf(at).grass.trample, { id, radius, strength, speedLimit }); }; }
     case 'riding.environment': return standEnvironment(at, () => rowEnvironmentLaw({ wind: row.wind, flatten: row.flatten }));
-    case 'riding.groups': { const input = await readAssemblyInput(product, row.rows); return run => { run.groups = installNativeGroupRows(run.host, input, need(at.grid, 'Native groups need their grid'), need(run.wild, 'Native groups need their environment')); }; }
+    case 'riding.groups': return standGroups(at, await readAssemblyInput(product, row.rows));
     case 'riding.elites': return prepareRidingElites(row, at);
     case 'riding.hunt': {
       const config = await readAssemblyInput<Parameters<typeof installNativePopulationHunt>[1]['config']>(product, row.config);

@@ -13,9 +13,10 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredEnvironment, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
+import { lentGroupRunner } from './declaredGroupsStep';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
 import { NativeBossBindingSchema } from '@wildshard/format/bossEncounter';
@@ -435,7 +436,13 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
-  const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.environment !== undefined)));
+  const sectioned = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.environment !== undefined)));
+  // HOST-AUDIT HA17 (lane ha17-6): a lent group runner (a test's) stands the `riding.groups` row's rows as the plan's
+  // runner, and the row does not stand
+  const lentGroups = lentGroupRunner(), groupsRow = sectioned.find(row => row.host === 'riding.groups');
+  if (groupsRow !== undefined && plan.groups !== undefined) throw new Error('A native world names its groups twice, as riding.groups and as its plan\'s groups');
+  const features = lentGroups !== undefined && groupsRow !== undefined ? sectioned.filter(row => row !== groupsRow) : sectioned;
+  const groupsRead = plan.groups ?? (lentGroups !== undefined && groupsRow?.host === 'riding.groups' ? groupsRow.rows : undefined);
   refuseDeletedHosts(features);
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
   // HOST-AUDIT HA19: shard-bound body scripts stand where `quest.body-scripts` stood, before the quest composition
@@ -448,6 +455,14 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   if (standsDeclaredMount(shard, features.map(row => row.host))) {
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
     steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
+  }
+  // HOST-AUDIT HA17 (lane ha17-6): a plan with no `riding.groups` row stands its group runner where the host stood: before
+  // the first host ranked after it (the elites, the hunt), so after the roster and the weather; the environment and the
+  // trail, spliced next, go before it. The splices above stand later, so this place holds.
+  const groups = await prepareDeclaredGroups(prepared, groupsRead, lentGroups);
+  if (groups !== null) {
+    const before = features.findIndex(row => { const order = HOST_ORDER.indexOf(row.host); return order !== -1 && order > rank('riding.groups'); });
+    steps.splice(before === -1 ? features.length : before, 0, groups);
   }
   // HOST-AUDIT HA17 (lane ha17-5): a plan with no `riding.environment` row stands its environment brain where the
   // host stood: after the roster (the trail, spliced next, goes before it), before the weather and the groups
