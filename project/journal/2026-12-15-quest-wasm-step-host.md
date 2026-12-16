@@ -20,3 +20,19 @@ do the refusals. The real Pine program joins the proof in Pine's own
 test, which compiles the folded module.
 
 The format patch is now v0.116.0..cc7a6080.
+
+## Pine's own module, step for step
+
+Pine's life module already declares 256 of 256 channels with the King's
+law folded in, so the format keys a decision's actions by signal, then
+channel (format 93bfdc2f), and Pine's chain answers both its steps on
+life's `accept`. The host now reads that shape.
+
+`test/quest-step-decision-module.test.ts` is the real proof (fixtures
+`test/fixtures/quest-wasm/zone-steps.json` and `zone-life.wasm`; the zone-words lint keeps
+zone names out of engine paths): Pine's rows, its
+decision and the life module as it ships with `boss` and `questWasm` on
+(written by Pine's test/quest-wasm.test.ts), runner against host over
+192 finished steps (six signals, sixteen flag states, with and without
+a pack). All equal; 36 fire. Dropping one observation from the decision
+turns it red. Five runs take 30 s on a loaded machine.
