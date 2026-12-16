@@ -20,6 +20,7 @@ import { TIER } from '@wildshard/engine/core/tier';
 import { Color } from 'three';
 import { syncPainterlySun,updatePainterly,setPainterlyLook,painterlyUniforms } from '@wildshard/engine/world/painterly';
 import { wind } from '@wildshard/engine/world/worldWind';
+import { withStylePainterly } from '../looks/stylePainterly';
 import { windUniforms } from '@wildshard/engine/world/TreeFactory';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { clientNativeBook } from './clientNativeBook';
@@ -457,7 +458,7 @@ export function withMountSession(features: readonly ClientFeatureRow[], shard: P
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withHeldRows(withMountSession(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product), product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product), product.shardfile.look.style?.lighting), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
