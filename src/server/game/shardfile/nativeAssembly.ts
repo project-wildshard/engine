@@ -15,6 +15,7 @@ import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
 import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
+import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
 import { NativeBossBindingSchema } from '@wildshard/format/bossEncounter';
@@ -444,6 +445,15 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   if (standsDeclaredMount(shard, features.map(row => row.host))) {
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
     steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
+  }
+  // HOST-AUDIT HA17: the player's trail stands after the roster, where the `riding.trample` host stood, by the page's own
+  // trail rows (spliced after the mount, which stands later, so its place above holds)
+  if (standsDeclaredTrail(features.map(row => row.host))) {
+    const trail = await declaredTrail(product);
+    if (trail !== null) {
+      let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.roster')) after = at; });
+      steps.splice(after + 1, 0, prepareDeclaredTrail(prepared, trail));
+    }
   }
   // HOST-AUDIT HA9: a plain weather row whose climate runs the shard's program stands here, after the plan's hosts (a
   // weather host the plan names keeps publishing the sky)

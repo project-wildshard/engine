@@ -35,6 +35,13 @@ const TrailContinuation: schema.ObjectSchema<{ readonly trail: schema.NullableSc
  * existing map update; teleport filtering never advances another clock. */
 /** The other players' trails, beside the first's. */
 const TrailSeats = schema.object({ others: schema.optional(schema.record(schema.string(), schema.nullable(schema.tuple([schema.number(), schema.number()])))) });
+/** HOST-AUDIT HA17: whether a saved continuation is a trail's, exactly (its map's six fields, the lead's trail and the
+ *  other players'), so a save made under another step id can be adopted into the declared trail. */
+export function isTrailContinuation(state: unknown): boolean {
+  if (!schema.safeParse(TrailContinuation, state).success || !schema.safeParse(TrailSeats, state).success) return false;
+  const { map, ...rest } = state as { readonly map: object }, keys = Object.keys(map);
+  return Object.keys(rest).every(key => key === 'trail' || key === 'others') && keys.length === 6;
+}
 export class TrampleTrail {
   private lastX = Number.NaN;
   private lastZ = Number.NaN;

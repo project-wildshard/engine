@@ -1,0 +1,209 @@
+{
+  "desktop": {
+    "channels": {
+      "file": "look/grass/desktop-channels.bin"
+    },
+    "flowers": {
+      "G": 14,
+      "T": 8,
+      "s": 0.22
+    },
+    "near": [
+      2.3,
+      3.4
+    ],
+    "per": 12,
+    "rings": [
+      {
+        "G": 8,
+        "T": 4,
+        "s": 0.06,
+        "seg": 3,
+        "w": 0.034
+      },
+      {
+        "G": 14,
+        "T": 8,
+        "s": 0.15,
+        "seg": 3,
+        "w": 0.08
+      },
+      {
+        "G": 18,
+        "T": 16,
+        "s": 0.34,
+        "seg": 2,
+        "w": 0.16
+      }
+    ],
+    "scenes": {
+      "blades": {
+        "file": "look/grass/desktop-blades.bin"
+      },
+      "flowers": {
+        "file": "look/grass/desktop-flowers.bin"
+      }
+    }
+  },
+  "field": {
+    "file": "look/grass/field.bin"
+  },
+  "ground": {
+    "file": "look/grass/ground.bin"
+  },
+  "height": {
+    "file": "look/grass/height.bin"
+  },
+  "mask": {
+    "file": "look/grass/mask.bin"
+  },
+  "phone": {
+    "channels": {
+      "file": "look/grass/phone-channels.bin"
+    },
+    "flowers": {
+      "G": 10,
+      "T": 8,
+      "s": 0.3
+    },
+    "near": [
+      2.3,
+      3.4
+    ],
+    "per": 10,
+    "rings": [
+      {
+        "G": 8,
+        "T": 4,
+        "s": 0.085,
+        "seg": 3,
+        "w": 0.047
+      },
+      {
+        "G": 12,
+        "T": 8,
+        "s": 0.2,
+        "seg": 2,
+        "w": 0.1
+      },
+      {
+        "G": 14,
+        "T": 16,
+        "s": 0.45,
+        "seg": 1,
+        "w": 0.2
+      }
+    ],
+    "scenes": {
+      "blades": {
+        "file": "look/grass/phone-blades.bin"
+      },
+      "flowers": {
+        "file": "look/grass/phone-flowers.bin"
+      }
+    }
+  },
+  "sources": [
+    {
+      "kind": "bin",
+      "name": "look/grass/height.bin",
+      "options": {
+        "decoded": 524288
+      },
+      "source": "data/grass-height.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/mask.bin",
+      "options": {
+        "decoded": 1048576
+      },
+      "source": "data/grass-mask.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/field.bin",
+      "options": {
+        "decoded": 63504
+      },
+      "source": "data/grass-field.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/ground.bin",
+      "options": {
+        "decoded": 63504
+      },
+      "source": "data/grass-ground.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/phone-blades.bin",
+      "options": {
+        "decoded": 5235
+      },
+      "source": "data/grass-phone-blades.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/phone-flowers.bin",
+      "options": {
+        "decoded": 1799
+      },
+      "source": "data/grass-phone-flowers.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/desktop-blades.bin",
+      "options": {
+        "decoded": 5290
+      },
+      "source": "data/grass-desktop-blades.bin"
+    },
+    {
+      "kind": "bin",
+      "name": "look/grass/desktop-flowers.bin",
+      "options": {
+        "decoded": 1814
+      },
+      "source": "data/grass-desktop-flowers.bin"
+    }
+  ],
+  "view": {
+    "gain": 1.8,
+    "gainFalloff": [
+      0.18,
+      0.5,
+      0.52
+    ],
+    "half": 250,
+    "heightOrigin": -256,
+    "heightSize": 512,
+    "lattice": 4,
+    "looks": [
+      "nalati-grass-blades",
+      "nalati-grass-flowers"
+    ],
+    "playerRadius": 0.55,
+    "ringHeight": 0.9,
+    "saturationFalloff": [
+      0.25,
+      0.5,
+      0.42
+    ],
+    "tintNight": [
+      -0.22,
+      -0.12,
+      0.12
+    ],
+    "tintStorm": [
+      -0.08,
+      -0.04,
+      0.04
+    ],
+    "trail": {
+      "speedLimit": 30,
+      "strength": 1
+    }
+  }
+}
