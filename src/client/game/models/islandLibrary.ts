@@ -17,6 +17,7 @@ import { fixedDraws, type FixedDraws } from './fixedDraws';
 import { FolderFigureCatalogue } from './figureCatalogue';
 import { CollectionCatalogue } from './collectionDisplay';
 import { timeClientPreparation } from '../shardfile/preparationTiming';
+import { bakedBookSection } from '../shardfile/bookSections';
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
 export const IslandLibrarySchema: v.GenericSchema<BoundedIslandLibraryInput, BoundedIslandLibrary> = v.strictObject({
@@ -73,7 +74,7 @@ export class IslandLibrary<Groups> {
   }
 
   private draws(): FixedDraws {
-    this.library ??= fixedDraws(this.product, this.resolved?.draws ?? this.product.section('models/island-library').draws);
+    this.library ??= fixedDraws(this.product, this.resolved?.draws ?? bakedBookSection(this.product).draws);
     return this.library;
   }
   /** A slot's inert owned handle: loading it before the library loads loads the whole library. */

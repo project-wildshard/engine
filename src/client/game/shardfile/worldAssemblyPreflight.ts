@@ -5,6 +5,7 @@ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { WorldAssemblySchema } from '@wildshard/format/worldAssembly';
 import { ResolvedIslandLibrarySchema } from '@wildshard/format/islandLibrary';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import { bakedBookSection } from './bookSections';
 
 export type AssemblyRow = Extract<ClientFeatureRow, { kind: 'world.assembly' }>;
 
@@ -32,7 +33,7 @@ export function preflightWorldAssembly(product: ShardFolder, row: AssemblyRow): 
     return;
   }
   if (row.catalogue === undefined) throw new Error('Island book requires its catalogue');
-  const book = v.parse(ResolvedIslandLibrarySchema, product.section('models/island-library'));
+  const book = v.parse(ResolvedIslandLibrarySchema, bakedBookSection(product));
   if (book.id !== row.library || product.section('world/scenes').catalogue !== row.catalogue) throw new Error('Island book identity or catalogue differs');
   if (construction.publish === undefined) throw new Error('Island entry requires construction looks and publications');
   if (new Set(book.draws.map(draw => draw.slot)).size !== book.draws.length) throw new Error('Repeated island fixed draw slot');

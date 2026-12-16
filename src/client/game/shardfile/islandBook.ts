@@ -8,6 +8,7 @@ import type { IslandLibrary } from '../models/islandLibrary';
 import type { defineWorldSceneCatalogue } from '../models/worldSceneCatalogue';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { preflightWorldAssembly, type AssemblyRow } from './worldAssemblyPreflight';
+import { bakedBookSection } from './bookSections';
 
 const books = new WeakMap<ShardFolder, Map<string, {
   readonly root: unknown; readonly row: string; readonly owners: Set<Scope>;
@@ -26,7 +27,7 @@ export async function admittedIslandBook(product: ShardFolder, id: string): Prom
   const [row] = matching;
   if (row?.catalogue === undefined || matching.length !== 1) throw new Error('Island book requires one matching assembly');
   preflightWorldAssembly(product, row);
-  const root = product.section('models/island-library'), recipe = JSON.stringify(row);
+  const root = bakedBookSection(product), recipe = JSON.stringify(row);
   let byId = books.get(product);
   if (byId === undefined) { byId = new Map(); books.set(product, byId); }
   let record = byId.get(id);
@@ -36,7 +37,7 @@ export async function admittedIslandBook(product: ShardFolder, id: string): Prom
     const pending = (async () => {
       const [{ IslandLibrary }, { defineWorldSceneCatalogue }] = await Promise.all([import('../models/islandLibrary'), import('../models/worldSceneCatalogue')]);
       live();
-      if (product.section('models/island-library') !== root) throw new Error('Island book declaration changed during module read');
+      if (bakedBookSection(product) !== root) throw new Error('Island book declaration changed during module read');
       const library = new IslandLibrary<unknown>(root, product);
       return product.json<unknown>(catalogue).then(input => ({ library, sites: defineWorldSceneCatalogue(input, product) }));
     })();
@@ -53,6 +54,6 @@ export async function admittedIslandBook(product: ShardFolder, id: string): Prom
     });
   }
   const value = await current.pending; live();
-  if (product.section('models/island-library') !== root) throw new Error('Island book declaration changed during read');
+  if (bakedBookSection(product) !== root) throw new Error('Island book declaration changed during read');
   return value;
 }
