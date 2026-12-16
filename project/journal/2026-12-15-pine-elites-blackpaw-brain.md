@@ -32,3 +32,12 @@ through the guest's read, in program order, and the count stages as the
 guest's did. His strike clock, seed and last hit ride the frame's hit point
 (nothing else uses it on these calls); 0.118 can name them. His fight and
 his wander play his guest tick for tick, saves too.
+
+## The Ghost Stag
+
+The ghost reads the most: the target's yaw, the ground twice per try as he
+comes back around the lead, draws inside that loop, and his last hit. All
+of it is the guest's reads, so the brain gets it for free; the target's yaw
+rides `headY`. AS `Math.sin` and `cos` matched V8's here, unlike atan2. The
+play chases him (the lead stands 8 m off every half second), so he flees,
+fades, comes back and fades again, saves too.

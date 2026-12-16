@@ -180,3 +180,76 @@ export function ironhideLaw(p: LairParams): BrainProgram {
     },
   });
 }
+
+/** The flee heading the ghost stag keeps (common.as's `fleeHeading`): away from the target, bent along the leash. */
+function fleeHeading(x: number, z: number, px: number, pz: number, homeX: number, homeZ: number, leash: number): number {
+  let ax = x - px, az = z - pz;
+  const length = Math.max(1e-9, Math.sqrt(ax * ax + az * az)); ax /= length; az /= length;
+  const lx = x - homeX, lz = z - homeZ, ld = Math.sqrt(lx * lx + lz * lz);
+  if (ld > 1e-3) {
+    const out = Math.min(1, ld / leash), k = out * out;
+    let tx = -lz / ld, tz = lx / ld;
+    if (tx * ax + tz * az < 0) { tx = -tx; tz = -tz; }
+    ax = ax * (1 - k) + tx * k - lx / ld * k * 0.6;
+    az = az * (1 - k) + tz * k - lz / ld * k * 0.6;
+  }
+  return asAtan2(ax, az);
+}
+
+/** The Ghost Stag's slots and rows. */
+export const GHOST_ROWS: LawRows = { prefix: 'gs', verbs: 10,
+  slots: [{ name: 'mode', initial: 0 }, { name: 'modeT', initial: 0 }, { name: 'wx', initial: 0 }, { name: 'wz', initial: 0 }, { name: 'wanderT', initial: 0 },
+    { name: 'cd', initial: 3 }, { name: 'lastHit', initial: -1000000 }, { name: 'fadeT', initial: 0 }, { name: 'autoT', initial: 5 }],
+  strikes: [], cues: ['fade', 'call', 'signature', 'reappear'] };
+/** The ghost's numbers beyond its lair: the world's bound and its leash. */
+export interface GhostParams extends LairParams { readonly bound: number; readonly leashRadius: number }
+
+/** The Ghost Stag (`behaviour/elites/ghost.as`), line for line: his seed is `hitY`, his last hit `hitZ`, the target's
+ *  yaw `headY`. */
+export function ghostLaw(p: GhostParams): BrainProgram {
+  const mode = (c: LawCall, value: number): void => { c.m['mode'] = value; c.m['modeT'] = 0; };
+  const n = (c: LawCall, name: string): number => c.m[name] ?? 0;
+  const vanish = (c: LawCall): void => {
+    c.hidden(1); c.stop(); c.cue('fade'); c.cue('call'); c.cue('signature');
+    c.m['fadeT'] = 2; c.m['cd'] = ((c.f['flag'] ?? 0) & PHASE2) !== 0 ? 2.4 : 4.5; mode(c, 2);
+  };
+  const appear = (c: LawCall, x: number, z: number): void => { c.place(x, z); c.hidden(0); c.cue('reappear'); mode(c, 3); };
+  const comeback = (c: LawCall): void => {
+    const px = c.f['playerX'] ?? 0, pz = c.f['playerZ'] ?? 0, yaw = c.f['headY'] ?? 0;
+    for (let i = 0; i < 8; i++) {
+      const side = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI][i] ?? 0;
+      const r = 14 + c.random() * 4, x = px + Math.sin(yaw + side) * r, z = pz + Math.cos(yaw + side) * r;
+      if (Math.abs(x) > p.bound || Math.abs(z) > p.bound || distance(x, z, p.lairX, p.lairZ) > p.leashRadius - 12) continue;
+      const y = c.ground(x, z);
+      if (Math.abs(y - c.ground(px, pz)) > 6) continue;
+      appear(c, x, z); return;
+    }
+    appear(c, c.f['bodyX'] ?? 0, c.f['bodyZ'] ?? 0);
+  };
+  return lawProgram(GHOST_ROWS, {
+    begin: c => { mode(c, 0); c.m['wanderT'] = 0; c.m['cd'] = 3; c.m['lastHit'] = -1000000; c.m['fadeT'] = 0; c.m['autoT'] = 5; },
+    act: c => { vanish(c); },
+    update: c => {
+      const f = (name: string): number => c.f[name] ?? 0, flag = f('flag'), dt = f('dt');
+      if (f('alive') === 0) return;
+      c.m['modeT'] = n(c, 'modeT') + dt;
+      const x = f('bodyX'), z = f('bodyZ'), px = f('playerX'), pz = f('playerZ');
+      const d = distance(x, z, px, pz), yaw = heading(x, z, px, pz);
+      if ((flag & LEASHING) !== 0) {
+        c.stop(); c.hidden(0); mode(c, 1);
+        const home = distance(x, z, p.lairX, p.lairZ);
+        c.steer(heading(x, z, p.lairX, p.lairZ), home > 3 ? 4 : 0, 2.5); c.look(0); return;
+      }
+      if ((flag & ENGAGED) === 0) { wander(c, p, x, z, d); return; }
+      const p2 = (flag & PHASE2) !== 0, hit = f('hitZ') > n(c, 'lastHit');
+      c.m['cd'] = n(c, 'cd') - dt; if (hit) c.m['lastHit'] = f('hitZ');
+      if (n(c, 'mode') === 2) { c.m['fadeT'] = n(c, 'fadeT') - dt; if (n(c, 'fadeT') <= 0) comeback(c); return; }
+      if (n(c, 'cd') <= 0 && (hit || d < 12)) { vanish(c); return; }
+      if (p2 && n(c, 'mode') === 4) { c.m['autoT'] = n(c, 'autoT') - dt; if (n(c, 'autoT') <= 0 && n(c, 'cd') <= 0) { c.m['autoT'] = 3.5 + c.random() * 1.5; vanish(c); return; } }
+      if (n(c, 'mode') === 3) { c.steer(yaw, 0, 4); c.look(1); if (n(c, 'modeT') > (p2 ? 1.1 : 1.6) || hit) mode(c, 4); return; }
+      if (n(c, 'mode') !== 4) mode(c, 4);
+      c.steer(fleeHeading(x, z, px, pz, p.lairX, p.lairZ, p.leashRadius * 0.55), 7, 3.2); c.look(0);
+      if (n(c, 'modeT') > 2.6 + (f('hitY') % 1) * 1.4) mode(c, 3);
+    },
+  });
+}

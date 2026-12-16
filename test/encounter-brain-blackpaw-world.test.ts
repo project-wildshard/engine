@@ -10,7 +10,7 @@ const law = (skew = 0) => ({ rows: BLACKPAW_ROWS, program: (params: Readonly<Rec
   const p: BlackpawParams = { mouthX: params['mouthX'] ?? 0, mouthZ: params['mouthZ'] ?? 0, burstX: (params['burstX'] ?? 0) + skew, burstZ: params['burstZ'] ?? 0 };
   return blackpawLaw(p);
 } });
-const play = { id: 'blackpaw', offset: 3, ticks: 900, saves: [300, 600], stood: 200, blows: 5 } as const;
+const play = { id: 'blackpaw', offset: 3, ticks: 900, saves: [300, 600], stood: 200, blows: 5, modes: [3, 4, 6] } as const;
 
 test('Blackpaw: the brain plays his guest, and both saves stand under it', async () => {
   await playBoth(play, law());

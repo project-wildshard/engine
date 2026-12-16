@@ -65,7 +65,11 @@ function standBy(live: NativeHeadlessResident, body: string, offset: number): vo
 
 /** A play: the lead stood `offset` off for `ticks` (each tick's commands from `tape`), saves taken at `saves`. */
 export interface ElitePlay { readonly id: string; readonly offset: number; readonly ticks: number; readonly saves: readonly number[]; readonly stood: number;
-  readonly tape?: (tick: number) => HeadlessCommand[]; readonly blows: number }
+  readonly tape?: (tick: number) => HeadlessCommand[]; readonly blows: number;
+  /** every this many ticks the lead stands `offset` off the body again (a chase) */
+  readonly chase?: number;
+  /** the law's modes (its `mode` slot) the play must pass through */
+  readonly modes?: readonly number[] }
 
 /** The play in the guest's room and the brain's, tick for tick; each save (the guest's, then the brain's) stood under the
  *  brain and played `stood` ticks beside its source. */
@@ -76,13 +80,15 @@ export async function playBoth(play: ElitePlay, law: { readonly rows: LawRows; r
   const old = await room(play.id, undefined), brain = await room(play.id, law);
   const heard = [listen(old), listen(brain)] as const;
   standBy(old, body, play.offset); standBy(brain, body, play.offset);
+  const modes = new Set<unknown>();
   let blows = 0, restored: { live: NativeHeadlessResident; source: NativeHeadlessResident; heard: string[]; until: number } | undefined;
   try {
     for (let tick = 0; tick < play.ticks; tick++) {
       const commands = play.tape?.(tick) ?? [];
+      if (play.chase !== undefined && tick > 0 && tick % play.chase === 0) for (const live of [old, brain, ...(restored === undefined ? [] : [restored.live])]) standBy(live, body, play.offset);
       old.step([...commands]); brain.step([...commands]);
       const a = observe(old, play.id, heard[0]), b = observe(brain, play.id, heard[1]);
-      blows += (a as { events: string[] }).events.length;
+      blows += (a as { events: string[] }).events.length; modes.add((a as { slots?: Record<string, unknown> }).slots?.['mode']);
       expect(b, `${play.id} tick ${String(tick)}`).toEqual(a);
       if (restored !== undefined) {
         restored.live.step([...commands]);
@@ -97,5 +103,6 @@ export async function playBoth(play: ElitePlay, law: { readonly rows: LawRows; r
       }
     }
     expect(blows, `${play.id} fights`).toBeGreaterThanOrEqual(play.blows);
+    for (const mode of play.modes ?? []) expect(modes.has(mode), `${play.id} passes mode ${String(mode)}`).toBe(true);
   } finally { restored?.live.dispose(); old.dispose(); brain.dispose(); }
 }

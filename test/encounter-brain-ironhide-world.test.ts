@@ -10,7 +10,7 @@ const law = { rows: IRONHIDE_ROWS, program: (params: Readonly<Record<string, num
   ironhideLaw({ lairX: params['lairX'] ?? 0, lairZ: params['lairZ'] ?? 0, lairRadius: params['lairRadius'] ?? 0, awareRadius: params['awareRadius'] ?? 0 }) };
 
 test('Ironhide: the brain plays his guest, and both saves stand under it', async () => {
-  await playBoth({ id: 'ironhide', offset: 6, ticks: 900, saves: [300, 600], stood: 200, blows: 2 }, law);
+  await playBoth({ id: 'ironhide', offset: 6, ticks: 900, saves: [300, 600], stood: 200, blows: 2, modes: [2, 3] }, law);
 }, loadScaledMs(120_000));
 
 test('Ironhide: his wander draws as his guest drew, saved mid-wander', async () => {
