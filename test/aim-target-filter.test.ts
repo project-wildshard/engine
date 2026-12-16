@@ -30,12 +30,14 @@ describe('OF38c: owners and creatures declare the targets', () => {
   });
   it("derives Nalati's old list: the night's riders and the open arena, never the room arena", () => {
     const features = [{ kind: 'timed.encounters', owner: 'nalati.night' }, { kind: 'arena-room.entry', owner: 'nalati.titan', equipment: 'held-finishes' },
-      { kind: 'arena-room.entry', owner: 'nalati.king' }, { kind: 'population.wildlife' }];
-    expect(ownedCombatTargets(features, species)).toEqual({
+      { kind: 'arena-room.entry', owner: 'nalati.king' }];
+    // HOST-AUDIT HA15 (lane ha15-5): the ray waits on the page's population owner, whichever row stands it
+    expect(ownedCombatTargets(features, species, false)?.rows.ray).toEqual({ sources: ['nalati.night', 'nalati.titan'], result: 'copy' });
+    expect(ownedCombatTargets(features, species, true)).toEqual({
       rows: { ray: { sources: ['nalati.night', 'nalati.titan'], result: 'copy', requires: 'population.wildlife' }, aim: { exclude: shields, append: ['nalati.titan'] } },
       bindings: [{ id: 'nalati.night', kind: 'timed-encounters', owner: 'nalati.night' }, { id: 'nalati.titan', kind: 'arena-room', owner: 'nalati.titan' }] });
   });
   it('draws nothing when nothing is declared', () => {
-    expect(ownedCombatTargets([{ kind: 'arena-room.entry', owner: 'room' }], [{}])).toBeNull();
+    expect(ownedCombatTargets([{ kind: 'arena-room.entry', owner: 'room' }], [{}], true)).toBeNull();
   });
 });

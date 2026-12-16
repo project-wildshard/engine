@@ -2,10 +2,8 @@
  *  projectile hits as the page. Inputs cannot request a spawn, night, kill or gate. Each line deals with the player nearest it. */
 import * as v from 'valibot';
 import { Vector3, Ray } from 'three';
-import { SpeciesActorsFileSchema } from '@wildshard/format/speciesBookRows';
 import { parseExternalElite } from '@wildshard/format/eliteFeature';
 import { TimedEncountersSchema } from '@wildshard/format/encounterRows';
-import { parsePackedCreatureLooks } from '@wildshard/format/speciesLooks';
 import { CHUNK_HALF } from '@wildshard/format/contentBounds';
 import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
@@ -35,7 +33,7 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { PATROL_SHOT, PATROL_TEAR } from '../../../shared/game/shardfile/wirePrompts';
 import type { nativeRangedHit } from '../weapons/nativeItems';
 import type { EncounterIntake } from '../population/encounterIntake';
-import { readEncounterIntake } from '../population/encounterBook';
+import { kindPoses, readDirectedKind, readEncounterIntake, readKindLooks } from '../population/encounterBook';
 import { DirectedLaw } from '../population/directedLaw';
 import { bindHeldContacts } from '../weapons/nativeHeldTargets';
 import { nativePopulationOf } from '../riding/nativePopulation';
@@ -60,7 +58,6 @@ const need=<T>(value:T|null|undefined,message:string):T=>{if(value===null||value
 const SavedBrain=v.strictObject({brain:v.unknown(),quiet:v.pipe(v.array(v.string()),v.maxLength(64)),
   readiness:Saved.entries.readiness,poses:Saved.entries.poses,shooter:Saved.entries.shooter,shots:natural,hits:natural,flying:Saved.entries.flying,stopped:v.unknown()});
 
-const Bones=v.pipe(v.array(v.object({name:v.string(),parent:v.nullable(v.string()),pos:v.tuple([finite,finite,finite])})),v.maxLength(32));
 
 /** HA18 (0.115): the night patrol's law as a brain (a bodiless roster brain, its riders adds by variant). */
 export interface TimedBrainLoan { readonly brain: Brain; readonly program: (host: SimHost, projections: ReturnProgram) => BrainProgram }
@@ -80,7 +77,7 @@ export interface PatrolOwnerLaw {
 }
 
 /** The patrol's assembly row, with its readiness rows read. */
-export interface PatrolRow { readonly step: string; readonly rows: string; readonly actors: string; readonly looks: string; readonly herds: string; readonly external: readonly unknown[] }
+export interface PatrolRow { readonly step: string; readonly rows: string; readonly actors?: string; readonly looks: string; readonly herds: string; readonly external: readonly unknown[] }
 export interface NativePatrol {
   readonly law:PatrolOwnerLaw;
   /** HA18 (0.115): the patrol's brain, when its law runs as one */
@@ -119,58 +116,40 @@ export async function readPatrolIntake(product:Pick<ShardFolder,'json'>&Partial<
 
 /** The real patrol's contact joints and horse overlay, from the same admitted
  * skeleton and pose book the page uses. No geometry or body is manufactured. */
-export async function readPatrolPoses(product:Pick<ShardFolder,'json'>,files:Pick<PatrolRow,'rows'|'actors'|'looks'>):Promise<{
+export async function readPatrolPoses(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,files:Pick<PatrolRow,'rows'|'actors'|'looks'>):Promise<{
   readonly kind:string;
   readonly rows:readonly {readonly kind:string;readonly variant:string;readonly pose:NativeCreaturePoseRecipe}[];
   readonly postPose:(context:AnimalRigContext,wind:{x:number;z:number;strength:number})=>void;
 }> {
-  const [actors,book,timed]=await Promise.all([
-    product.json<unknown>(files.actors).then(input=>v.parse(SpeciesActorsFileSchema,input)),
-    product.json<unknown>(files.looks).then(parsePackedCreatureLooks),
-    product.json<unknown>(files.rows).then(input=>v.parse(TimedEncountersSchema,input)),
-  ]);
+  const timed=v.parse(TimedEncountersSchema,await product.json<unknown>(files.rows));
   const kind=timed.patrol.actors?.kind;
   if(kind===undefined)throw new Error('Patrol contact pose requires its declared species');
-  const metadata=actors.species.lookBook.rows.find(row=>row.metadata.kind===kind),look=book.rows.find(row=>row.kind===kind);
-  if(metadata===undefined||look===undefined||look.postPose?.envelopes===undefined||look.rig==='custom'
+  // HOST-AUDIT HA15 (lane ha15-4): the kind's look and bones from its species row's look book when the row names one
+  const refused='Patrol contact pose requires its actual quadruped and overlay';
+  const [entry]=await readKindLooks(product,[kind],files,()=>refused);
+  const look=entry?.look;
+  if(entry===undefined||look===undefined||look.postPose?.envelopes===undefined||look.rig==='custom'
     ||look.animate!==undefined||look.frame!==undefined||look.lift!==undefined)
-    throw new Error('Patrol contact pose requires its actual quadruped and overlay');
-  const post=look.postPose,envelopes=post.envelopes;
+    throw new Error(refused);
+  const post=look.postPose,envelopes=post.envelopes,book=entry.looks;
   if(envelopes===undefined)throw new Error('Patrol contact pose is missing its admitted envelopes');
   const alive=numericCreaturePoseFromBook(book,post.alive),dead=numericCreaturePoseFromBook(book,post.dead??post.alive);
-  const poseRows=[...metadata.metadata.variants,...metadata.metadata.spawnOnly??[]].map(variant=>{
-    const mapped=metadata.variants[variant.id];
-    if(mapped===undefined)throw new Error('Patrol contact pose is missing its original body mapping');
-    const packed=actors.species.packedBodies.rows.find(candidate=>candidate.kind===metadata.family&&candidate.variant===mapped.body);
-    const skeleton=packed===undefined?undefined:actors.species.packedBodies.skeletons[packed.skeleton];
-    if(skeleton===undefined)throw new Error('Patrol contact pose is missing its packed skeleton');
-    const bones=v.parse(Bones,skeleton.bones);
-    if(bones.length>32||new Set(bones.map(bone=>bone.name)).size!==bones.length)throw new Error('Patrol contact skeleton exceeds the original joint contract');
-    const pose:NativeCreaturePoseRecipe={custom:false,deathSplay:false,
-      ...(look.gait===undefined?{}:{gait:look.gait}),...(look.stance===undefined?{}:{pose:look.stance}),
-      joints:bones.map((bone,index)=>{
-        const parent=bone.parent===null?-1:bones.findIndex(candidate=>candidate.name===bone.parent);
-        if(bone.parent!==null&&(parent<0||parent>=index))throw new Error('Patrol contact joints must retain parent order');
-        const at=bones[parent];
-        return {name:bone.name,parent,position:[bone.pos[0]-(at?.pos[0]??0),bone.pos[1]-(at?.pos[1]??0),bone.pos[2]-(at?.pos[2]??0)],
-          order:'XYZ',scale:[1,1,1]};
-      })};
-    if(!pose.joints.some(joint=>joint.name===timed.ride.figure.bone))throw new Error('Patrol figure seat lacks its real joint');
-    return {kind,variant:variant.id,pose};
-  });
+  const poseRows=kindPoses(entry,false,{lost:()=>'Patrol contact pose is missing its packed skeleton',
+    duplicate:'Patrol contact skeleton exceeds the original joint contract',order:'Patrol contact joints must retain parent order'});
+  for(const {pose} of poseRows)if(!pose.joints.some(joint=>joint.name===timed.ride.figure.bone))throw new Error('Patrol figure seat lacks its real joint');
   return {kind,rows:poseRows,postPose:(context,wind)=>{poseRidingEnvelopes(context,envelopes,wind);(context.alive?alive:dead)(context);}};
 }
 
 /** Read the patrol's rows now. `begin` registers its place in the tick; what it returns finishes the install, over the world's bodies. */
 export async function preparePatrol(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'|'has'|'section'>>,files:PatrolRow):Promise<{readonly begin:(host:SimHost,loans:PatrolLoans)=>()=>void}>{
-  const [poseRows,rows,actors]=await Promise.all([
+  const [poseRows,rows]=await Promise.all([
     readPatrolPoses(product,files),
     product.json<unknown>(files.rows).then(value=>v.parse(TimedEncountersSchema,value)),
-    product.json<unknown>(files.actors).then(value=>v.parse(SpeciesActorsFileSchema,value)),
   ]);
-  const declared=rows.patrol.actors,metadata=actors.species.lookBook.rows.find(entry=>entry.metadata.kind===declared?.kind);
-  if(declared===undefined||metadata?.directed===undefined||actors.species.lookBook.program===undefined)throw new Error('Patrol requires its admitted directed species owner');
-  const directed=metadata.directed,programRows=actors.species.lookBook.program;
+  // HOST-AUDIT HA15 (lane ha15-5): the riders' directed row and species program from their species row and look book
+  const declared=rows.patrol.actors,owner=declared===undefined?undefined:await readDirectedKind(product,declared.kind,files);
+  if(declared===undefined||owner?.directed===undefined||owner.program===undefined)throw new Error('Patrol requires its admitted directed species owner');
+  const directed=owner.directed,programRows=owner.program;
   const external=files.external.map(parseExternalElite).find(elite=>elite.mode==='script'&&elite.spawn.variant===declared.leader);
   if(external===undefined)throw new Error('Patrol requires its actual script-elite readiness owner');
   const own=productTimedBrain(product,files.rows);

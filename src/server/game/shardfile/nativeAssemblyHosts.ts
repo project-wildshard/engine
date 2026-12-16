@@ -224,7 +224,16 @@ export function nativeEliteCore(host: SimHost, conditions: NativeEliteConditions
   drops.bind(core);
   return core;
 }
-async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract<NativeAssemblyFeature, { host: 'riding.elites' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
+/** HOST-AUDIT HA17 (lane ha17-9): the elite roster's reads and settings, the `riding.elites` row's four fields. */
+export type PlannedElites = NonNullable<NativeAssemblyPlan['elites']>;
+/** HOST-AUDIT HA17 (lane ha17-9): the elite roster a world stands: the plan's `elites` (format 0.119), else the
+ *  `riding.elites` row's fields; none without either. */
+export function plannedElites(plan: Pick<NativeAssemblyPlan, 'elites' | 'features'>): PlannedElites | undefined {
+  if (plan.elites !== undefined) return plan.elites;
+  const row = plan.features.find(feature => feature.host === 'riding.elites');
+  return row?.host === 'riding.elites' ? row : undefined;
+}
+async function prepareRidingElites<C extends NativeAssemblyContext>(row: PlannedElites, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const rows = await readAssemblyInput(at.product, row.rows), [swipe, pounce, bite] = await readAssemblyInput<readonly Parameters<typeof strikeFromData>[0][]>(at.product, row.strikes);
   return run => {
     const strikes = [swipe, pounce, bite].map(strike => strikeFromData(need(strike, 'Missing elite strikes')));
@@ -236,6 +245,22 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
         eliteBrains: productEliteBrains(at.product) } });
     elites.bindProjected(row.projected, ReturnProgram.native(host, boot.admission), core); elites.install(); run.nativeElites = elites; run.eliteCore = core;
   };
+}
+/** The roster's readiness, once the fights and taming stand: it binds the population and the bond, and starts the roster
+ *  (a restored room keeps its saved state). The `riding.elites-ready` row's step, or the plan's `elites`' (lane ha17-9). */
+function standEliteReadiness<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Step<C> {
+  return run => {
+    const elites = need(run.nativeElites, 'Native elites are not installed');
+    elites.bindPopulation(need(run.creatures, 'Native elites need their population')); elites.bindBond(need(run.taming, 'Native elites need their taming')); if (!run.context.restoring) elites.initialize();
+    at.ports.observeBindings?.(run.host, need(run.bindings, 'Native elites need their bindings'));
+  };
+}
+/** HOST-AUDIT HA17 (lane ha17-9): a native world whose plan names its `elites` (format 0.119) stands the roster where the
+ *  `riding.elites` host stood and its readiness where `riding.elites-ready` stood, from the same four fields. */
+export async function prepareDeclaredElites<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Promise<{ readonly roster: Step<C>; readonly ready: Step<C> } | null> {
+  const declared = at.plan.elites;
+  if (declared === undefined) return null;
+  return { roster: await prepareRidingElites(declared, at), ready: standEliteReadiness(at) };
 }
 /** HOST-AUDIT D steps: hosts a generic row replaced, each with its refusal. The engine drops a deleted host's installer
  *  first and refuses the name at load; the format deletes the literal at the pin that follows. */
@@ -325,9 +350,10 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'encounter.patrol': {
       if (at.ports.room !== true) return () => undefined;
       const external = await readAssemblyInput<readonly unknown[]>(product, row.external), patrol = await preparePatrol(product, { ...row, external }), slots = await prepareSlots(product, row);
-      const elites = at.plan.features.find((feature): feature is Extract<NativeAssemblyFeature, { host: 'riding.elites' }> => feature.host === 'riding.elites');
+      // HOST-AUDIT HA17 (lane ha17-9): the roster's rows, the plan's `elites` or the row's
+      const elites = plannedElites(at.plan);
       const roster = elites === undefined ? undefined : await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: CaptainKnock }[] }>(product, elites.rows), kernels = roster?.kernels ?? [];
-      const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row.actors, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown, roster);
+      const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown, roster);
       return run => {
         let captain: NativeCaptain | null = null, windElite: NativeWindElite | null = null;
         const finish = patrol.begin(run.host, { eliteDamage: (_host, actor, request) => captain?.scale(actor, request.point) ?? run.arena?.eliteDamage(actor, request) ?? 1, beforePatrol: (host, dt) => { slots?.advance(host, dt); captain?.advance(dt); windElite?.advance(dt); }, afterPatrol: (_host, dt) => { run.arena?.advance(dt); } });
@@ -371,11 +397,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       const poses = 'file' in row.poses && !product.hasFile(row.poses.file) ? await readTamingPoses(product, input.kinds ?? []) : await readAssemblyInput<NativeTamingRows['poses']>(product, row.poses);
       return run => { const boot = bootOf(at); run.taming = installNativeTaming(run.host, { commands: at.ports.tamingCommands(run.context) }, { ...input, programs: boot.riding, rest: boot.rest, poses, poseProgram } as NativeTamingRows); };
     }
-    case 'riding.elites-ready': return run => {
-      const elites = need(run.nativeElites, 'Native elites are not installed');
-      elites.bindPopulation(need(run.creatures, 'Native elites need their population')); elites.bindBond(need(run.taming, 'Native elites need their taming')); if (!run.context.restoring) elites.initialize();
-      at.ports.observeBindings?.(run.host, need(run.bindings, 'Native elites need their bindings'));
-    };
+    case 'riding.elites-ready': return standEliteReadiness(at);
     // HOST-AUDIT HA15: the decisions read the bodies the sim stands, a camp's included (a shard of rows keeps its own)
     case 'decisions': return run => { nativeDecisionAuthority(declaresCamps(shard) ? campedShard(shard) : shard, assets, run.host); };
     case 'commands': return run => { run.input = at.ports.bindCommands(run.context, run.host); };

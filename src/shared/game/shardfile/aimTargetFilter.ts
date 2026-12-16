@@ -33,15 +33,15 @@ export interface OwnedCombatTargets {
  * ONE-FORMAT OF38c: the target rows a page with no target list draws from its owners' own declarations. Each timed
  * encounter lends its riders' ray, and each open arena (the one whose fight equips the player) its boss's ray and lock,
  * as their server owners lend their held contacts (`c6fc94e26b`); a room arena lends neither. The aim exclusions are the
- * creatures' `attackable.unless` shields. A wildlife page's ray waits on its population, as before.
+ * creatures' `attackable.unless` shields. A page that stands a population (`population`: a wildlife row or, HOST-AUDIT
+ * HA15, the camps' page herd) waits on its population owner for its ray, as before.
  */
-export function ownedCombatTargets(features: readonly OwnerFeature[], species: Parameters<typeof declaredAimExclusions>[0]): { rows: OwnedCombatTargets; bindings: { id: string; kind: 'arena-room' | 'timed-encounters'; owner: string }[] } | null {
+export function ownedCombatTargets(features: readonly OwnerFeature[], species: Parameters<typeof declaredAimExclusions>[0], population: boolean): { rows: OwnedCombatTargets; bindings: { id: string; kind: 'arena-room' | 'timed-encounters'; owner: string }[] } | null {
   const timed = features.flatMap(row => row.kind === 'timed.encounters' && row.owner !== undefined ? [row.owner] : []);
   const open = features.flatMap(row => row.kind === 'arena-room.entry' && row.owner !== undefined && row.equipment !== undefined ? [row.owner] : []);
   const exclude = declaredAimExclusions(species), sources = [...timed, ...open];
   if (sources.length === 0 && exclude.length === 0) return null;
-  const wildlife = features.some(row => row.kind === 'population.wildlife');
-  const rows: OwnedCombatTargets = { ...(sources.length === 0 ? {} : { ray: { sources, result: 'copy' as const, ...(wildlife ? { requires: 'population.wildlife' as const } : {}) } }),
+  const rows: OwnedCombatTargets = { ...(sources.length === 0 ? {} : { ray: { sources, result: 'copy' as const, ...(population ? { requires: 'population.wildlife' as const } : {}) } }),
     aim: { exclude, append: open } };
   return { rows, bindings: [...timed.map(owner => ({ id: owner, kind: 'timed-encounters' as const, owner })), ...open.map(owner => ({ id: owner, kind: 'arena-room' as const, owner }))] };
 }

@@ -488,10 +488,17 @@ export function withMountSession(features: readonly ClientFeatureRow[], shard: P
   if (owner === undefined || taming.publish === undefined) return [...features, riding];
   return [...features, riding, { kind: 'taming.entry', riding: owner, publish: taming.publish, ...taming.object === undefined ? {} : { object: taming.object } }];
 }
+/** HOST-AUDIT HA15 (lane ha15-5): the camps' page herd (`actors/creatures` `herd`, format 0.119) stands as the wildlife
+ *  row it was: its rows, its crowd body, its frame and the object it publishes. A plan may not name both. */
+export function withPageHerd(features: readonly ClientFeatureRow[], shard: Pick<ShardFolder['shardfile'], 'creatures'>): readonly ClientFeatureRow[] {
+  const herd = shard.creatures.herd; if (herd === undefined) return features;
+  if (features.some(row => row.kind === 'population.wildlife')) throw new Error('A page herd and a wildlife row both stand the page population');
+  return [...features, { kind: 'population.wildlife', ...structuredClone(herd) }];
+}
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withSceneBaked(withSetBindings(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1])), product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withSceneBaked(withSetBindings(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withPageHerd(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1])), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
@@ -598,7 +605,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     const listless = plan.features.some(row => row.kind === 'held.claims.install') && !plan.features.some(row => row.kind === 'combat.targets');
     const owners = plan.features.map(row => ({ kind: row.kind, owner: 'owner' in row && typeof row.owner === 'string' ? row.owner : undefined,
       equipment: 'equipment' in row && typeof row.equipment === 'string' ? row.equipment : undefined }));
-    const owned = listless ? ownedCombatTargets(owners, product.shardfile.rows.species) : null;
+    const owned = listless ? ownedCombatTargets(owners, product.shardfile.rows.species, plan.features.some(row => row.kind === 'population.wildlife')) : null;
     if (owned === null) return plan;
     const targets = readClientPlan(product.shardfile, { version: 1, features: [{ kind: 'combat.targets', rows: owned.rows, bindings: owned.bindings }] }).features;
     return { ...plan, features: [...plan.features, ...pageHomes(targets).features] };

@@ -4,7 +4,7 @@ import { wind } from '@wildshard/engine/world/worldWind';
 import { installPopulationSignals } from './signals';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { RayTargets } from '@wildshard/engine/combat/targets';
-import type { SpeciesActorsFileRows } from '@wildshard/format/speciesBookRows';
+import type { CrowdBodyRows } from '@wildshard/format/speciesActorsFile';
 import { WildlifePopulationSchema } from '@wildshard/format/wildlifePopulation';
 import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { Animal } from '@wildshard/engine/entities/AnimalView';
@@ -138,7 +138,7 @@ export async function installClientWildlife(ctx: ShardContext, feature: ClientFe
   if (ReturnProgram.prepareMemory(rows.admission, world.game.levelScope)) await buildYield(world.game.levelScope);
   if (ctx.scope.disposed || ctx.scope.disposing || ctx.game.runtime !== runtime || runtime.world !== world) throw new Error('Wildlife owner left during memory preparation');
   installEnteredService(ctx, scope => { pageAir.enter(scope, rows.groups, wetBlock); installPopulationSignals(ctx,scope,rows.groups.effects); });
-  const page = await ctx.product.json<SpeciesActorsFileRows>(feature.crowd.json);
+  const page = await ctx.product.json<CrowdBodyRows>(feature.crowd.json);
   if (page.parts.length === 0 || page.parts.length !== page.pivots.length || page.radius <= 0 || page.draws.length !== 1) throw new Error('Invalid crowd body joints or bound');
   const draws = fixedDraws(ctx.product, page.draws), template = draws.handle(feature.crowd.binary);
   const closed = (): boolean => ctx.scope.disposed || ctx.scope.disposing;

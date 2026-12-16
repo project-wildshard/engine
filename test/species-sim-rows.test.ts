@@ -43,9 +43,11 @@ test('HA15: a kind with no sim row still reads the book; an unknown kind is refu
 // engine takes from the rows (the book closed) equals the book's own, kind by kind.
 test.skipIf(process.env['WS_HA15_ON'] === undefined)('HA15: a creatures-on build\'s rows carry the book\'s records', async () => {
   const product = await loadHeadlessFolder(process.env['WS_HA15_ON'] ?? '');
-  const book = (await product.json<Book>(BOOK)).species.lookBook.rows;
+  // HOST-AUDIT HA15 (lane ha15-5): an on build ships no species book; the off build's (WS_HA15_OFF) is the reference
+  const reference = process.env['WS_HA15_OFF'] === undefined ? product : await loadHeadlessFolder(process.env['WS_HA15_OFF']);
+  const book = (await reference.json<Book>(BOOK)).species.lookBook.rows;
   for (const row of product.shardfile.rows.species) expect(row.sim).toEqual(book.find(entry => entry.metadata.kind === row.kind)?.metadata);
   const closed = { ...product, json: ((name: string) => name === BOOK ? Promise.reject(new Error(`read ${BOOK}`)) : product.json(name)) as ShardFolder['json'] };
-  const bare = { ...product, shardfile: { ...product.shardfile, rows: { ...product.shardfile.rows, species: [] } } };
+  const bare = { ...reference, shardfile: { ...reference.shardfile, rows: { ...reference.shardfile.rows, species: [] } } };
   for (const { metadata } of book) expect(await readEncounterIntake(closed, [metadata.kind])).toEqual(await readEncounterIntake(bare, [metadata.kind]));
 });

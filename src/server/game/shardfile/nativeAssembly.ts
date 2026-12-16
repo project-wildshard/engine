@@ -16,7 +16,7 @@ import { NativePopulationField } from '../population/environment';
 import { brainEnvironmentLaw } from '../population/environmentBrain';
 import { brainHuntTrampleLaw } from '../population/huntTrample';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredElites, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, plannedElites, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
 import { lentGroupRunner } from './declaredGroupsStep';
@@ -289,6 +289,24 @@ function parseWrittenPlan(raw: unknown): NativeAssemblyPlan {
   return { ...parseNativeAssembly({ ...raw, features: [{ host: 'decisions' }] }), features: [] };
 }
 const rank = (host: string): number => { const at = HOST_ORDER.indexOf(host); return at === -1 ? HOST_ORDER.length : at; };
+/** HOST-AUDIT HA17 (lane ha17-9): the index of the first row whose host `HOST_ORDER` ranks after `host`, the length for none. */
+function firstRankedAfter(features: readonly NativeAssemblyFeature[], host: string): number {
+  const at = features.findIndex(row => { const order = HOST_ORDER.indexOf(row.host); return order !== -1 && order > rank(host); });
+  return at === -1 ? features.length : at;
+}
+/** HOST-AUDIT HA17 (lane ha17-9): the index of the last row whose host `HOST_ORDER` ranks at or before `host`, -1 for none. */
+function lastRankedAtOrBefore(features: readonly NativeAssemblyFeature[], host: string): number {
+  let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank(host)) after = at; });
+  return after;
+}
+/** HOST-AUDIT HA15/HA17 (lane ha15-6): the roster's row is its boot rows' `roster` (the herds, the bodies, the streams the
+ *  `riding.roster` host stood from the plan's `boot`, a row that read nothing else): a written world whose boot rows carry
+ *  one stands the roster in that host's place, whether or not a section names the row. */
+async function bootRoster(product: ShardFolder, plan: NativeAssemblyPlan): Promise<boolean> {
+  if (plan.boot === undefined) return false;
+  const boot = await readAssemblyInput<unknown>(product, plan.boot);
+  return typeof boot === 'object' && boot !== null && 'roster' in boot;
+}
 /** Each family section's rows, from the product's sections. */
 type FamilyRows = ReadonlyMap<string, readonly NativeAssemblyFeature[]>;
 function productFamilies(product: ShardFolder): FamilyRows {
@@ -310,8 +328,10 @@ function productFamilies(product: ShardFolder): FamilyRows {
  * FP16d; a `solids` bake stands its own solids, OF22a3); in `HOST_ORDER`. The day, the
  * weather, taming and the arsenal stand from their own files (FP16d1, OF29, OF38).
  */
-function withHostSections(families: FamilyRows, plan: NativeAssemblyPlan): NativeAssemblyFeature[] {
+function withHostSections(families: FamilyRows, plan: NativeAssemblyPlan, roster = false): NativeAssemblyFeature[] {
   const rows = [...families.values()].flat();
+  // HOST-AUDIT HA15/HA17 (lane ha15-6): boot rows that carry a roster stand it where the `riding.roster` row stood
+  if (roster && !rows.some(row => row.host === 'riding.roster')) rows.push({ host: 'riding.roster' });
   if (families.has('server/quest')) rows.push({ host: 'decisions' }, { host: 'commands' });
   if (plan.bake?.read === 'bake') rows.push({ host: 'collision' });
   return rows.map((row, at) => ({ row, at })).sort((a, b) => rank(a.row.host) - rank(b.row.host) || a.at - b.at).map(({ row }) => row);
@@ -345,16 +365,20 @@ function keptPlanFile(raw: NativeAssemblyPlan): NativeAssemblyPlan {
 }
 /** Put cooked taming at the same installation point as its explicit predecessor. Its pose program is the looks row of
  *  the taming rows' first kind, the species tamed before any upgrade (FORMAT-PRUNE FP42: the engine names no kind). */
-async function withSectionTaming(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
+async function withSectionTaming(product: ShardFolder, features: readonly NativeAssemblyFeature[], declaredElites = false): Promise<readonly NativeAssemblyFeature[]> {
   const mounted = standsDeclaredMount(product.shardfile, features.map(row => row.host));
   if (!product.hasFile(TAMING_FILE) || !mounted ||
     features.some(row => row.host === 'riding.taming')) return features;
   const { kinds } = await product.json(TAMING_FILE) as { kinds?: unknown };
   const kind: unknown = Array.isArray(kinds) ? kinds[0] : undefined;
   if (typeof kind !== 'string') throw new Error(`${TAMING_FILE} names no tamed kind, whose looks row holds its pose`);
+  // HOST-AUDIT HA15 (lane ha15-4): the pose is the kind's look book's, the one its species row names (format 0.119 `book`)
+  const book = product.shardfile.rows.species.find(row => row.kind === kind)?.book ?? 'actors/species-looks.json';
   const taming: NativeAssemblyFeature = { host: 'riding.taming', rows: { file: TAMING_FILE },
-    poses: { file: 'sim/taming-poses.json', path: ['poses'] }, pose: { file: 'actors/species-looks.json', path: ['poses', kind] } };
-  const at = features.findIndex(row => row.host === 'riding.elites-ready');
+    poses: { file: 'sim/taming-poses.json', path: ['poses'] }, pose: { file: book, path: ['poses', kind] } };
+  // HOST-AUDIT HA17 (lane ha17-9): with the plan's `elites` no ready row names the place: taming stands after the last host
+  // ranked at or before it (the fights), where the row put it
+  const at = declaredElites ? lastRankedAtOrBefore(features, 'riding.taming') + 1 : features.findIndex(row => row.host === 'riding.elites-ready');
   return at === -1 ? [...features, taming] : [...features.slice(0, at), taming, ...features.slice(at)];
 }
 /** ONE-FORMAT OF38d4a: where a plan names no held host, the arsenal its `held/slots.json` declares (a blade with its passes,
@@ -404,7 +428,8 @@ async function writtenWorld(product: ShardFolder): Promise<NativeAssemblyPlan> {
   if (file) { const kept = keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE))))); refuseDeletedHosts(kept.features); return kept; }
   const { version, ...world } = any.section(WORLD_SECTION) as { readonly version?: unknown } & Readonly<Record<string, unknown>>;
   if (version !== 1) throw new Error(`${WORLD_SECTION} needs version 1`);
-  const plan = parseWrittenPlan({ kind: 'native-assembly', ...world, features: [] }), features = withHostSections(productFamilies(product), plan);
+  const plan = parseWrittenPlan({ kind: 'native-assembly', ...world, features: [] });
+  const features = withHostSections(productFamilies(product), plan, await bootRoster(product, plan));
   refuseDeletedHosts(features);
   return { ...plan, features };
 }
@@ -413,8 +438,9 @@ async function writtenWorld(product: ShardFolder): Promise<NativeAssemblyPlan> {
 /** HA18 (lane elites-3): the elite roster's rows (riding.elites' input), where the world stands one: the wind host's
  *  rows ride there. */
 function eliteRosterInput(product: ShardFolder, plan: Awaited<ReturnType<typeof writtenWorld>>): Promise<unknown> {
-  const elites = plan.features.find(row => row.host === 'riding.elites');
-  return elites?.host === 'riding.elites' ? readAssemblyInput(product, elites.rows) : Promise.resolve(undefined);
+  // HOST-AUDIT HA17 (lane ha17-9): the plan's `elites`, else the row's
+  const elites = plannedElites(plan);
+  return elites === undefined ? Promise.resolve(undefined) : readAssemblyInput(product, elites.rows);
 }
 export async function standingHosts(product: ShardFolder): Promise<readonly NativeAssemblyFeature[]> {
   return (await writtenWorld(product)).features;
@@ -443,7 +469,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // HOST-AUDIT HA13 (lane ha13): the field is the file the page's grass row names (the old exact name when none does)
   const fieldFile = populationFieldFile(product as unknown as PlanSource), meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(fieldFile);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow ? fieldFile : null), product, assets, ports, plan, bake, nav, boot, declaredRoster };
-  const sectioned = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.environment !== undefined)));
+  const sectioned = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.environment !== undefined), plan.elites !== undefined));
   // HOST-AUDIT HA17 (lane ha17-6): a lent group runner (a test's) stands the `riding.groups` row's rows as the plan's
   // runner, and the row does not stand
   const lentGroups = lentGroupRunner(), groupsRow = sectioned.find(row => row.host === 'riding.groups');
@@ -457,21 +483,29 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank(BODY_SCRIPTS_PLACE)) after = at; });
     steps.splice(after + 1, 0, run => { installBodyScripts(run.host, run.context, preparation); });
   }
+  // HOST-AUDIT HA17 (lane ha17-9): a plan with no `riding.elites` row stands its roster from the plan's `elites`; its
+  // readiness stands where `riding.elites-ready` stood, after the fights and taming (later than every splice below, and
+  // before the body scripts' place, spliced above at or after it)
+  if (plan.elites !== undefined && features.some(row => row.host === 'riding.elites' || row.host === 'riding.elites-ready'))
+    throw new Error('A native world names its elites twice, as riding.elites rows and as its plan\'s elites');
+  const elites = await prepareDeclaredElites(prepared);
+  if (elites !== null) steps.splice(lastRankedAtOrBefore(features, 'riding.elites-ready') + 1, 0, elites.ready);
   // HOST-AUDIT HA17: the declared mount stands after the population's hosts, whose bodies it rides (where the deleted
   // `riding.mounted` host stood)
-  if (standsDeclaredMount(shard, features.map(row => row.host))) {
-    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
-    steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
-  }
+  // HOST-AUDIT HA17 (lane ha17-9): with the plan's `elites` no population row may follow the roster, and the weather an
+  // environment brain brings stands right after the roster: the population's tail (the groups, the elites, the hunt, the
+  // mount) stands before the first host ranked after it, as the groups always did, so after that weather
+  const tail = (host: string): number => plan.elites !== undefined ? firstRankedAfter(features, host) : lastRankedAtOrBefore(features, host) + 1;
+  if (standsDeclaredMount(shard, features.map(row => row.host))) steps.splice(tail('riding.hunt'), 0, prepareDeclaredMount(prepared));
   // HOST-AUDIT HA17 (lane ha17-8): a plan with no `riding.hunt` row stands its hunt from the plan's `hunt` where the host
   // stood: after the last host ranked at or before it (the elites), before the declared mount (spliced above, at the same
   // place, so this one goes first) and the groups, spliced below before the elites
   if (plan.hunt !== undefined && features.some(row => row.host === 'riding.hunt')) throw new Error('A native world names its hunt twice, as riding.hunt and as its plan\'s hunt');
   const hunt = await prepareDeclaredHunt(prepared, brainHuntTrampleLaw);
-  if (hunt !== null) {
-    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
-    steps.splice(after + 1, 0, hunt);
-  }
+  if (hunt !== null) steps.splice(tail('riding.hunt'), 0, hunt);
+  // HOST-AUDIT HA17 (lane ha17-9): the plan's elite roster stands where `riding.elites` stood: in the population's tail,
+  // before the hunt (spliced above at the same place) and after the groups (spliced below, before it)
+  if (elites !== null) steps.splice(tail('riding.elites'), 0, elites.roster);
   // HOST-AUDIT HA17 (lane ha17-6): a plan with no `riding.groups` row stands its group runner where the host stood: before
   // the first host ranked after it (the elites, the hunt), so after the roster and the weather; the environment and the
   // trail, spliced next, go before it. The splices above stand later, so this place holds.
