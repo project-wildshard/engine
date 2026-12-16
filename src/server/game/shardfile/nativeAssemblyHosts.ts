@@ -66,7 +66,7 @@ import { installNativeBootRoster, installNativePopulationHunt, type NativePopula
 import { installNativeTaming, type NativeTamingRows } from '../riding/nativeTaming';
 import { prepareNativeStealth, retireNativeStealth } from '../stealth/nativeStealth';
 import { arenaEntryBrain, installArenaEntry, prepareArenaBody } from '../boss/arenaRoomEntry';
-import { readEncounterPoses } from '../population/encounterBook';
+import { readEncounterPoses, readTamingPoses } from '../population/encounterBook';
 import { parseGrappleProfile } from '@wildshard/format/grapple';
 import { tagOf } from '@wildshard/engine/physics/surface';
 import { installTrampleTrail } from '../../../shared/game/systems/looks/trampleField';
@@ -323,7 +323,9 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       };
     }
     case 'riding.taming': {
-      const input = await readAssemblyInput<object>(product, row.rows), poses = await readAssemblyInput<NativeTamingRows['poses']>(product, row.poses), poseProgram = await readAssemblyInput(product, row.pose);
+      // HOST-AUDIT HA17: without its own poses file, the tamed kinds' joints are the look book's (readTamingPoses)
+      const input = await readAssemblyInput<{ readonly kinds?: readonly string[] }>(product, row.rows), poseProgram = await readAssemblyInput(product, row.pose);
+      const poses = 'file' in row.poses && !product.hasFile(row.poses.file) ? await readTamingPoses(product, input.kinds ?? []) : await readAssemblyInput<NativeTamingRows['poses']>(product, row.poses);
       return run => { const boot = bootOf(at); run.taming = installNativeTaming(run.host, { commands: at.ports.tamingCommands(run.context) }, { ...input, programs: boot.riding, rest: boot.rest, poses, poseProgram } as NativeTamingRows); };
     }
     case 'riding.elites-ready': return run => {

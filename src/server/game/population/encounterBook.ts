@@ -76,3 +76,34 @@ export async function readEncounterPoses(product:Pick<ShardFolder,'json'>,kinds:
     return [kind,creatureFrame(frame,ground)];
   }))};
 }
+
+/** HOST-AUDIT HA17: the tamed kinds' contact joints, from the same admitted books, in place of a shard's own
+ *  `sim/taming-poses` file. One row a look-book variant (spawn-only ones too), the kinds in the taming rows' order; a
+ *  quadruped's gait and stance are its looks row's. No custom pose: a tamed body is a native rig. */
+export async function readTamingPoses(product:Pick<ShardFolder,'json'>,kinds:readonly string[],files:{readonly actors:string;readonly looks:string}=ACTOR_BOOKS):Promise<readonly {kind:string;variant:string;pose:NativeCreaturePoseRecipe}[]> {
+  const [actors,looks]=await Promise.all([
+    product.json(files.actors).then(input=>v.parse(SpeciesActorsFileSchema,input)),
+    product.json(files.looks).then(parsePackedCreatureLooks),
+  ]);
+  return kinds.flatMap(kind=>{
+    const body=actors.species.lookBook.rows.find(row=>row.metadata.kind===kind),look=looks.rows.find(row=>row.kind===kind);
+    if(body===undefined||look===undefined||look.rig==='custom')throw new Error(`A tamed ${kind} needs its native rig in the look book`);
+    return [...body.metadata.variants,...body.metadata.spawnOnly??[]].map(variant=>{
+      const mapping=body.variants[variant.id],packed=mapping===undefined?undefined:
+        actors.species.packedBodies.rows.find(row=>row.kind===body.family&&row.variant===mapping.body);
+      const skeleton=packed===undefined?undefined:actors.species.packedBodies.skeletons[packed.skeleton];
+      if(skeleton===undefined)throw new Error(`A tamed ${kind} ${variant.id} has no skeleton`);
+      const bones=v.parse(Bones,skeleton.bones);
+      if(new Set(bones.map(bone=>bone.name)).size!==bones.length)throw new Error('Duplicate taming joint');
+      const pose:NativeCreaturePoseRecipe={custom:false,deathSplay:false,
+        ...(look.gait===undefined?{}:{gait:look.gait}),...(look.stance===undefined?{}:{pose:look.stance}),
+        joints:bones.map((bone,index)=>{
+          const parent=bone.parent===null?-1:bones.findIndex(candidate=>candidate.name===bone.parent),rest=bones[parent];
+          if(bone.parent!==null&&(parent<0||parent>=index))throw new Error('Taming joints must follow parent order');
+          return {name:bone.name,parent,position:[bone.pos[0]-(rest?.pos[0]??0),bone.pos[1]-(rest?.pos[1]??0),bone.pos[2]-(rest?.pos[2]??0)],
+            order:'XYZ',scale:[1,1,1]};
+        })};
+      return {kind,variant:variant.id,pose};
+    });
+  });
+}
