@@ -1,5 +1,6 @@
 import { installSensesView } from './sensesView';
 import * as v from 'valibot';
+import { heldArmsOf } from '../../../shared/game/shardfile/armsSlots';
 import { budgetTierLimits } from '@wildshard/format/budget-tiers';
 import { jsonDataNodes } from '@wildshard/format/json';
 import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
@@ -458,7 +459,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     if(install?.preparation==='world'){
       if(prepare!==undefined&&(prepare.source===undefined||prepare.id!==install.claims))throw new Error('World-prepared held claims cannot repeat kit preparation');
     } else if((prepare!==undefined||install!==undefined)&&(prepare===undefined||install===undefined||prepare.id!==install.claims))throw new Error('Held claims require one matching preparation and installation');
-    if(install!==undefined&&install.preparation!=='world')product.section('held/arms');
+    if(install!==undefined&&install.preparation!=='world')heldArmsOf(product); // HA14 (ha14-3): the section, or the arms' declared primary
     // HOST-AUDIT HA14: declared `items.arms` stand in for the slots file a port may still name (readHeldSlots reads them first)
     if(prepare?.source!==undefined&&(install?.preparation!=='world'||(!product.hasFile(prepare.source.slots)&&product.shardfile.items.arms===undefined)||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
     for (const row of plan.features) if (row.kind === 'world.bind-sets') {

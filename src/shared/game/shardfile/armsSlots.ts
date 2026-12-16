@@ -3,7 +3,8 @@
 // names its held document (`held`, `items/held/<class>/<id>.json`). This projects them onto the one held slot grammar the
 // server's arms and the page's claims already read, so neither reader branches on where the arms came from. Slot ids are
 // the arms' own, so a save keyed on a slot id restores whichever way the arms were written.
-import { parseHeldSlots, type HeldSlotsRows } from '@wildshard/format/heldArms';
+import { HeldArmsSchema, parseHeldSlots, type HeldArmsRows, type HeldSlotsRows } from '@wildshard/format/heldArms';
+import * as v from 'valibot';
 import type { ItemArms } from '@wildshard/format/itemArms';
 import { heldClassOf } from '@wildshard/format/itemTemplate';
 
@@ -15,12 +16,17 @@ export interface ArmsItems {
 
 type SlotRow = HeldSlotsRows['slots'][number];
 
-function slotRow(slot: Readonly<{ id: string; item: string }>, items: ArmsItems): SlotRow {
+type ArmsSlot = ItemArms['slots'][number];
+
+function slotRow(slot: Readonly<ArmsSlot>, items: ArmsItems): SlotRow {
+  // lane ha14-3: a starter slot is a blade with no held document, in the slot grammar's own starter form
+  if (slot.starter !== undefined) return { id: slot.id, kind: 'blade', item: slot.item, source: { kind: 'starter', ...slot.starter } };
   const row = items.rows.find(entry => entry.id === slot.item);
   if (row?.held === undefined) throw new Error(`Arms slot ${slot.id} names ${slot.item}, which has no held document`);
   const held = row.held, heldClass = row.kind === 'tool' ? 'grapple' : heldClassOf(held);
   if (heldClass === undefined) throw new Error(`Arms slot ${slot.id} names ${held}, which is no held class`);
-  if (heldClass === 'grapple') throw new Error(`Arms slot ${slot.id} holds a tool, whose presentation items.arms does not carry yet`);
+  // lane ha14-3: a grapple's one held document is both its rows (`source`) and the hands' view (`presentation`)
+  if (heldClass === 'grapple') return { id: slot.id, kind: 'tool', item: slot.item, tool: 'grapple', source: held, presentation: held };
   // a launcher's document is the held presentation's (heldItems.ts), not an arms slot's
   if (heldClass === 'launcher') throw new Error(`Arms slot ${slot.id} names a launcher, which items.arms does not carry`);
   // a blade's held document is its passes (the swept moves and their program)
@@ -49,4 +55,18 @@ export function armsSlots(items: ArmsItems): HeldSlotsRows | undefined {
  *  written before 0.101). The arms win over a file, so a port can keep the old plan row naming the file it dropped. */
 export async function readHeldSlots(product: { readonly shardfile: { readonly items: ArmsItems }; readonly json: <T = unknown>(name: string) => Promise<T> }, file: string): Promise<HeldSlotsRows> {
   return armsSlots(product.shardfile.items) ?? parseHeldSlots(await product.json(file));
+}
+
+/** HOST-AUDIT HA14 (lane ha14-3): the page's held arms, the `held/arms` section or, without it, the declared primary the
+ *  arms say: the primary slot's starter blade with the shard's own viewmodel, framed by its `framing` document, and every
+ *  tool slot's item (Nine's wood jian and fei zhua). The section is read first while a pinned zone still ships it. */
+export function heldArmsOf(product: { readonly has: (name: 'held/arms') => boolean; readonly section: (name: 'held/arms') => unknown;
+  readonly shardfile: { readonly items: ArmsItems } }): HeldArmsRows {
+  if (product.has('held/arms')) return v.parse(HeldArmsSchema, product.section('held/arms'));
+  const items = product.shardfile.items, arms = items.arms, primary = arms?.slots.find(slot => slot.id === arms.primary);
+  const starter = primary?.starter;
+  if (arms === undefined || primary === undefined || starter?.viewmodel !== 'declared' || starter.framing === undefined)
+    throw new Error('Held arms require the held/arms section or a declared starter primary');
+  const tools = arms.slots.filter(slot => items.rows.find(row => row.id === slot.item)?.kind === 'tool').map(slot => slot.item);
+  return v.parse(HeldArmsSchema, { kind: 'declared-primary', primary: { item: primary.item, blade: starter.blade, file: starter.framing }, tools });
 }

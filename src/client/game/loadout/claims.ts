@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as v from 'valibot';
+import { heldArmsOf } from '../../../shared/game/shardfile/armsSlots';
 import { cacheUntilDisposed } from '@wildshard/engine/app/disposalCache';
 import { Rng } from '@wildshard/format/seededRng';
 import { emitFault } from '@wildshard/engine/core/faults';
@@ -9,7 +10,7 @@ import { InteractSfx } from '@wildshard/engine/audio/interactSfx';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import { applyMeleeCombatProfile, type MeleeProfile } from '@wildshard/engine/combat/meleeProfile';
 import type { RosterEntry } from '@wildshard/engine/models/live';
-import { HeldArmsSchema, parseHeldSlots, type HeldSlotsRows, type HeldArmsRows } from '@wildshard/format/heldArms';
+import { parseHeldSlots, type HeldSlotsRows, type HeldArmsRows } from '@wildshard/format/heldArms';
 import type { ShardContext } from '../shard/context';
 import { createOwnedGeometry, type OwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { createClientScene } from '../models/scene';
@@ -318,7 +319,7 @@ export class HeldClaims {
       return;
     }
     const context=owner;this.slotRows=null;
-    this.originalRows = v.parse(HeldArmsSchema, context.product.section('held/arms'));
+    this.originalRows = heldArmsOf(context.product); // HA14 (ha14-3): the section, or the arms' declared primary
     this.arms = 'kind' in this.rows ? null : HeldView.admit({ kind: 'toon', ...this.rows.look });
     if ('kind' in this.rows) return;
     for (const claim of this.rows.claims) for (const [id, file] of Object.entries(claim.geometries)) {

@@ -1,5 +1,6 @@
 import { literal, parse } from 'valibot';
 import { admittedIslandBook } from '../shardfile/islandBook';
+import { heldArmsOf } from '../../../shared/game/shardfile/armsSlots';
 import { SpecimenBookSchema } from '@wildshard/format/specimenCatalogue';
 import { TIER } from '@wildshard/engine/core/tier';
 import { defineSpecimenCatalogue,prepareSpecimenCatalogue } from './specimenCatalogue';
@@ -75,9 +76,11 @@ async function resolveExplorerRoster(product: ShardFolder, native: readonly Rost
       for (const model of sceneModelSource(product, row.library).models(specimens)) entries.push({ ...present(model, row), prepare });
     } else if (row.kind === 'held') {
       if (!product.shardfile.items.rows.some(item => item.id === row.item)) throw refusal(product, row, 'Unknown held item');
-      if (row.cards !== undefined) {
-        const cards = parse(HeldGraphCardsSchema, await product.json<unknown>(row.cards));
-        const arms = product.section('held/arms');
+      // HA14 (ha14-3): the row's own card book, or the cards file it names
+      const book = row.book ?? (row.cards === undefined ? undefined : parse(HeldGraphCardsSchema, await product.json<unknown>(row.cards)));
+      if (book !== undefined) {
+        const cards = book;
+        const arms = heldArmsOf(product); // HA14 (ha14-3): the section, or the arms' declared primary
         if (!('kind' in arms) || arms.kind !== 'declared-primary' || arms.primary.item !== row.item
           || arms.primary.file !== cards.file) throw refusal(product, row, 'Held cards require their declared primary and presentation');
         parse(literal(product.slug), cards.slug);
