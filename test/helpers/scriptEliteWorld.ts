@@ -44,12 +44,14 @@ export function paramsOf(product: Product, id: string): Readonly<Record<string, 
 }
 
 /** What a tick leaves: the fight's call (slots, staged commands), its bodies, the lead, and what landed. */
-function observe(live: NativeHeadlessResident, id: string, events: string[]): unknown {
+function observe(live: NativeHeadlessResident, id: string, events: string[], bodies: readonly string[]): unknown {
   const { host } = live, script = nativeEliteFeatureOf(host)?.scripts.find(row => row.def.id === id);
   if (script === undefined) throw new Error(`No elite ${id}`);
   const decision = script.program.host.snapshot(), lead = [...host.players.values()][0];
-  return { tick: host.state.tick, slots: decision.bindings[0]?.slots, staged: decision.staged.map(row => row.commands), animal: script.animal?.snapshot(),
-    brain: script.brainState, feet: lead?.position.toArray(), health: lead?.health.snapshot(), events: events.splice(0) };
+  // every body of the fight (the Bull's rivals too): where it stands, its life and its health
+  const others = bodies.slice(1).map(name => { const body = host.entities.get(name); return body === undefined ? null : [body.position.toArray(), body.alive, body.hp]; });
+  return { tick: host.state.tick, slots: decision.bindings.map(row => row.slots), staged: decision.staged.map(row => row.commands), animal: script.animal?.snapshot(),
+    others, brain: script.brainState, feet: lead?.position.toArray(), health: lead?.health.snapshot(), events: events.splice(0) };
 }
 function listen(live: NativeHeadlessResident): string[] {
   const events: string[] = [];
@@ -69,40 +71,49 @@ export interface ElitePlay { readonly id: string; readonly offset: number; reado
   /** every this many ticks the lead stands `offset` off the body again (a chase) */
   readonly chase?: number;
   /** the law's modes (its `mode` slot) the play must pass through */
-  readonly modes?: readonly number[] }
+  readonly modes?: readonly number[];
+  /** the modes the fight's other bodies (the Bull's rivals) must pass through */
+  readonly rivalModes?: readonly number[];
+  /** what each room stands before the play (and each restored room): the day's clock, a step hook */
+  readonly setup?: (live: NativeHeadlessResident, body: string) => void }
 
 /** The play in the guest's room and the brain's, tick for tick; each save (the guest's, then the brain's) stood under the
  *  brain and played `stood` ticks beside its source. */
 export async function playBoth(play: ElitePlay, law: { readonly rows: LawRows; readonly program: (params: Readonly<Record<string, number>>) => BrainProgram }): Promise<void> {
   const product = await pine();
-  const body = uncampedCreatures(product.product.shardfile).spawns.find(row => row.group === `pine.elite.${play.id}`)?.id;
+  const bodies = uncampedCreatures(product.product.shardfile).spawns.filter(row => row.group === `pine.elite.${play.id}`).map(row => row.id), [body] = bodies;
   if (body === undefined) throw new Error(`No body for ${play.id}`);
   const old = await room(play.id, undefined), brain = await room(play.id, law);
   const heard = [listen(old), listen(brain)] as const;
   standBy(old, body, play.offset); standBy(brain, body, play.offset);
-  const modes = new Set<unknown>();
+  play.setup?.(old, body); play.setup?.(brain, body);
+  const modes = new Set<unknown>(), rivalModes = new Set<unknown>();
   let blows = 0, restored: { live: NativeHeadlessResident; source: NativeHeadlessResident; heard: string[]; until: number } | undefined;
   try {
     for (let tick = 0; tick < play.ticks; tick++) {
       const commands = play.tape?.(tick) ?? [];
       if (play.chase !== undefined && tick > 0 && tick % play.chase === 0) for (const live of [old, brain, ...(restored === undefined ? [] : [restored.live])]) standBy(live, body, play.offset);
       old.step([...commands]); brain.step([...commands]);
-      const a = observe(old, play.id, heard[0]), b = observe(brain, play.id, heard[1]);
-      blows += (a as { events: string[] }).events.length; modes.add((a as { slots?: Record<string, unknown> }).slots?.['mode']);
+      const a = observe(old, play.id, heard[0], bodies), b = observe(brain, play.id, heard[1], bodies);
+      const slots = (a as { slots: readonly (Readonly<Record<string, unknown>> | undefined)[] }).slots;
+      blows += (a as { events: string[] }).events.length; modes.add(slots[0]?.['mode']);
+      for (const rival of slots.slice(1)) rivalModes.add(rival?.['mode']);
       expect(b, `${play.id} tick ${String(tick)}`).toEqual(a);
       if (restored !== undefined) {
         restored.live.step([...commands]);
-        expect(observe(restored.live, play.id, restored.heard), `${play.id} restored, tick ${String(tick)}`).toEqual(a);
+        expect(observe(restored.live, play.id, restored.heard, bodies), `${play.id} restored, tick ${String(tick)}`).toEqual(a);
         if (tick >= restored.until) { restored.live.dispose(); restored = undefined; }
       }
       const save = play.saves.indexOf(tick);
       if (save >= 0 && restored === undefined) {
         // the even saves are the guest's own (an old save stood under the brain), the odd ones the brain's
         const source = save % 2 === 0 ? old : brain, live = await room(play.id, law, serializeSimSnapshot(snapshotSimHostBytes(source.host)));
+        play.setup?.(live, body);
         restored = { live, source, heard: listen(live), until: tick + play.stood };
       }
     }
     expect(blows, `${play.id} fights`).toBeGreaterThanOrEqual(play.blows);
     for (const mode of play.modes ?? []) expect(modes.has(mode), `${play.id} passes mode ${String(mode)}`).toBe(true);
+    for (const mode of play.rivalModes ?? []) expect(rivalModes.has(mode), `${play.id}'s rivals pass mode ${String(mode)}`).toBe(true);
   } finally { restored?.live.dispose(); old.dispose(); brain.dispose(); }
 }

@@ -1,6 +1,6 @@
 import { BRAIN_VERBS, type Brain } from '@wildshard/format/encounterBrain';
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
-import { SCRIPT_ELITE_VIEWS } from '../../src/server/game/elites/scriptEliteBrain';
+import { SCRIPT_ELITE_VIEWS, SCRIPT_FRAME } from '../../src/server/game/elites/scriptEliteBrain';
 import { asAtan2 } from './asMath';
 
 /**
@@ -20,6 +20,8 @@ export interface LawCall {
   readonly stop: () => void;
   readonly strike: (name: string) => void;
   readonly cue: (name: string) => void;
+  /** one of the guest's other acts (`scriptEliteBrain.ts`'s acts: `rise`, `release`, `rally`, `height`) */
+  readonly act: (name: string, ...args: number[]) => void;
   /** the guest's next draw (its own stream, in program order) */
   readonly random: () => number;
   /** the ground's height at x, z (the guest's `groundHeight`) */
@@ -29,17 +31,19 @@ export interface LawCall {
 export interface LawRows {
   readonly prefix: string; readonly slots: readonly { readonly name: string; readonly initial: number }[];
   readonly strikes: readonly string[]; readonly cues: readonly string[]; readonly verbs: number;
+  /** its guest's acts beyond strikes and cues (views of these names, after its cues) */
+  readonly acts?: readonly string[];
 }
 
 /** The brain row: an elite over a declared body, the guest's slots as memory, its strikes, the strike view and cues. */
 export function lawBrain(rows: LawRows, program: string): Brain {
   return { program, think: 0.1, verbs: rows.verbs, memory: rows.slots.map(slot => ({ field: `${rows.prefix}.${slot.name}`, initial: slot.initial })),
-    marks: [], views: [...SCRIPT_ELITE_VIEWS, ...rows.cues], lines: [], strikes: [...rows.strikes], elite: true, slots: 1 };
+    marks: [], views: [...SCRIPT_ELITE_VIEWS, ...rows.cues, ...rows.acts ?? []], lines: [], strikes: [...rows.strikes], elite: true, slots: 1 };
 }
 
 /** A law as a brain program: `entries` answers `begin`, `act` and `update`. */
 export function lawProgram(rows: LawRows, entries: Readonly<Record<'begin' | 'act' | 'update', (call: LawCall) => void>>): BrainProgram {
-  const V = BRAIN_VERBS, views = [...SCRIPT_ELITE_VIEWS, ...rows.cues] as string[];
+  const V = BRAIN_VERBS, views = [...SCRIPT_ELITE_VIEWS, ...rows.cues, ...rows.acts ?? []] as string[];
   return { prepare: (signal, o, draws) => {
     const lent = draws as unknown as { readonly next: () => number; readonly ground: (x: number, z: number) => number } | undefined;
     if (lent === undefined) throw new Error('A Pine elite law draws from its guest\'s stream');
@@ -51,6 +55,7 @@ export function lawProgram(rows: LawRows, entries: Readonly<Record<'begin' | 'ac
       hidden: on => { say(V.hidden, on); }, look: weight => { say(V.look, weight); }, stop: () => { say(V.cancel); },
       strike: name => { const at = rows.strikes.indexOf(name); if (at < 0) throw new Error(`No strike ${name}`); say(V.view, 0, 1, at); },
       cue: name => { const at = views.indexOf(name); if (at < 1) throw new Error(`No cue ${name}`); say(V.view, at, 0); },
+      act: (name, ...args) => { const at = views.indexOf(name); if (at < 1 + rows.cues.length) throw new Error(`No act ${name}`); say(V.view, at, ...args); },
       random: () => lent.next(), ground: (x, z) => lent.ground(x, z) };
     const entry = entries[signal as 'begin' | 'act' | 'update'];
     if (entry === undefined) throw new Error(`Law answers no ${signal}`);
@@ -250,6 +255,80 @@ export function ghostLaw(p: GhostParams): BrainProgram {
       if (n(c, 'mode') !== 4) mode(c, 4);
       c.steer(fleeHeading(x, z, px, pz, p.lairX, p.lairZ, p.leashRadius * 0.55), 7, 3.2); c.look(0);
       if (n(c, 'modeT') > 2.6 + (f('hitY') % 1) * 1.4) mode(c, 3);
+    },
+  });
+}
+
+/** The Imperial Bull's slots and rows: one law for his three bodies (main, rival0, rival1), each its own memory. */
+export const BULL_ROWS: LawRows = { prefix: 'ib', verbs: 10,
+  slots: [{ name: 'mode', initial: 0 }, { name: 'modeT', initial: 0 }, { name: 'wx', initial: -40 }, { name: 'wz', initial: 78 }, { name: 'wanderT', initial: 0 },
+    { name: 'bugledPhase', initial: -1 }, { name: 'call', initial: 0 }],
+  strikes: ['charge', 'chargePhase2', 'rival'], cues: ['bugle', 'signature', 'call'], acts: ['rise', 'release', 'rally', 'height'] };
+/** The Bull's numbers beyond his lair: his and his first rival's handles, and the world's bound. */
+export interface BullParams extends LairParams { readonly main: number; readonly rival0: number; readonly bound: number }
+
+/** The Imperial Bull (`behaviour/elites/imperial.as`), line for line, for whichever of his bodies calls (`script.self`):
+ *  the main bugles at dusk and calls his rivals (`rally`), who rise around the lead at the call (`rise`). */
+export function bullLaw(p: BullParams): BrainProgram {
+  const S = SCRIPT_FRAME, mode = (c: LawCall, value: number): void => { c.m['mode'] = value; c.m['modeT'] = 0; };
+  const n = (c: LawCall, name: string): number => c.m[name] ?? 0;
+  const rival = (c: LawCall): void => {
+    const f = (name: string): number => c.f[name] ?? 0, flag = f('flag'), self = f(S.self);
+    if ((flag & ENGAGED) === 0 || (flag & LEASHING) !== 0) {
+      c.m['call'] = f(S.call);
+      if (f('alive') !== 0) { c.stop(); c.act('release'); } return;
+    }
+    if (f('alive') === 0) {
+      if (f(S.call) <= n(c, 'call')) return;
+      c.m['call'] = f(S.call);
+      const side = self === p.rival0 ? 1 : -1, yaw = f(S.callYaw) + side * Math.PI / 2, px = f('playerX'), pz = f('playerZ');
+      let x = px + Math.sin(yaw) * 55, z = pz + Math.cos(yaw) * 55;
+      if (Math.abs(x) > p.bound || Math.abs(z) > p.bound) { x = px - Math.sin(yaw) * 40; z = pz - Math.cos(yaw) * 40; }
+      c.act('rise', x, z); c.cue('bugle'); mode(c, 0); return;
+    }
+    const yaw = heading(f('bodyX'), f('bodyZ'), f('playerX'), f('playerZ'));
+    if (n(c, 'mode') === 3) { if (f('attackPhase') === 0) mode(c, 0); return; }
+    const d = f(S.distance);
+    c.steer(yaw, d > 16 ? 7 : 1.5, 2.5); c.look(1);
+    if (d < 20 && c.random() < f('dt') * 0.6) { c.strike('rival'); mode(c, 3); }
+  };
+  return lawProgram(BULL_ROWS, {
+    begin: c => { mode(c, 0); c.m['wanderT'] = 0; c.m['bugledPhase'] = -1; c.m['call'] = 0; },
+    act: c => {
+      if (c.f['arg'] === 1) mode(c, 2);
+      else { c.strike(((c.f['flag'] ?? 0) & PHASE2) !== 0 ? 'chargePhase2' : 'charge'); mode(c, 3); }
+    },
+    update: c => {
+      const f = (name: string): number => c.f[name] ?? 0, flag = f('flag'), dt = f('dt');
+      if (f(S.self) !== p.main) { rival(c); return; }
+      if (f('alive') === 0 || f(S.target) === 0) return;
+      c.m['modeT'] = n(c, 'modeT') + dt;
+      const x = f('bodyX'), z = f('bodyZ'), px = f('playerX'), pz = f('playerZ');
+      const d = distance(x, z, px, pz), yaw = heading(x, z, px, pz);
+      if ((flag & LEASHING) !== 0) {
+        c.stop(); c.m['bugledPhase'] = -1; mode(c, 1);
+        const home = distance(x, z, p.lairX, p.lairZ);
+        c.steer(heading(x, z, p.lairX, p.lairZ), home > 3 ? 4 : 0, 2.5); c.look(0); return;
+      }
+      if ((flag & ENGAGED) === 0) { wander(c, p, x, z, d); return; }
+      const p2 = (flag & PHASE2) !== 0;
+      c.look(1);
+      if (n(c, 'mode') === 2) {
+        c.steer(yaw, 0, 2); c.act('height', 12);
+        if (n(c, 'modeT') > 0.2 && n(c, 'modeT') - dt <= 0.2) c.cue('bugle');
+        if (n(c, 'modeT') >= 1.8) { c.act('rally', yaw, n(c, 'call') + 1); c.m['call'] = n(c, 'call') + 1; mode(c, 4); }
+        return;
+      }
+      if (n(c, 'mode') === 3) { if (f('attackPhase') === 0) mode(c, 4); return; }
+      if (n(c, 'mode') !== 4) mode(c, 4);
+      const phase = p2 ? 1 : 0;
+      if (n(c, 'bugledPhase') < phase && f('addsAlive') === 1 && (f(S.dusk) > 0.45 || f(S.night) > 0.45)) {
+        c.m['bugledPhase'] = phase; mode(c, 2); c.cue('signature'); return;
+      }
+      const back = d < 18 ? -1 : d > 26 ? 1 : 0;
+      const side = Math.sin(f(S.clock) * 0.7 + f(S.seed) * 9) > 0 ? 1 : -1;
+      c.steer(back === 0 ? yaw + side * 1.2 : back > 0 ? yaw : yaw + Math.PI, back === 0 ? 1.2 : 3.5, 2.2);
+      if (n(c, 'modeT') > (p2 ? 2 : 3.2)) { c.strike(p2 ? 'chargePhase2' : 'charge'); c.cue('call'); mode(c, 3); }
     },
   });
 }

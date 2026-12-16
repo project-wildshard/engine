@@ -651,9 +651,10 @@ export class SpawnScript {
   private sourceField(handle: number, source: SpawnScriptRows['fields'][number]['source']): number {
     const id = this.sourceFields.get(source); return id === undefined ? 0 : this.field(handle, id);
   }
-  /** HOST-AUDIT HA18 (spawn-script elites): lend a spawn group's fight its brain, answering its guest's calls (DecisionHost). */
+  /** HOST-AUDIT HA18 (spawn-script elites): lend a spawn group's fight its brain, answering its guest's calls (DecisionHost)
+   *  for every body of the group (one law, each body its own binding: the Imperial Bull's main and rivals). */
   lendBrain(brain: DecisionBrain): void {
-    if (this.v2 !== undefined || !('spawnGroup' in this.rows.script.binding) || this.bindings.size !== 1) throw new Error('A brain stands in for one spawn group\'s guest');
+    if (this.v2 !== undefined || !('spawnGroup' in this.rows.script.binding) || this.bindings.size === 0) throw new Error('A brain stands in for a spawn group\'s guest');
     for (const binding of this.bindings.values()) this.host.lendBrain(binding, brain);
   }
   private enqueue(actor: number, event: Parameters<DecisionHost['enqueue']>[1]): void {
