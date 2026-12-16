@@ -1,0 +1,113 @@
+import { BRAIN_VERBS, type Brain } from '@wildshard/format/encounterBrain';
+import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
+import { SCRIPT_ELITE_VIEWS } from '../../src/server/game/elites/scriptEliteBrain';
+import { asAtan2 } from './asMath';
+
+/**
+ * HOST-AUDIT HA18 (lane pine-elites): Pine Hollow's elite laws (its `behaviour/elites/*.as` guests) written as in-step
+ * encounter brains, line for line: the references their AS twins are held to. A law reads the frame (the guest's
+ * reads) and its memory (the guest's state slots) and writes verbs (the guest's commands, `scriptEliteBrain.ts`).
+ */
+
+/** What a law's call can do: its memory, the frame, and the verbs its guest's commands become. */
+export interface LawCall {
+  readonly m: Record<string, number>;
+  readonly f: Readonly<Record<string, number>>;
+  readonly steer: (yaw: number, speed: number, turn: number) => void;
+  readonly place: (x: number, z: number) => void;
+  readonly hidden: (on: number) => void;
+  readonly look: (weight: number) => void;
+  readonly stop: () => void;
+  readonly strike: (name: string) => void;
+  readonly cue: (name: string) => void;
+}
+/** A law's rows: its memory prefix and slots (the guest's state, with their defaults), its strikes and cues. */
+export interface LawRows {
+  readonly prefix: string; readonly slots: readonly { readonly name: string; readonly initial: number }[];
+  readonly strikes: readonly string[]; readonly cues: readonly string[]; readonly verbs: number;
+}
+
+/** The brain row: an elite over a declared body, the guest's slots as memory, its strikes, the strike view and cues. */
+export function lawBrain(rows: LawRows, program: string): Brain {
+  return { program, think: 0.1, verbs: rows.verbs, memory: rows.slots.map(slot => ({ field: `${rows.prefix}.${slot.name}`, initial: slot.initial })),
+    marks: [], views: [...SCRIPT_ELITE_VIEWS, ...rows.cues], lines: [], strikes: [...rows.strikes], elite: true, slots: 1 };
+}
+
+/** A law as a brain program: `entries` answers `begin`, `act` and `update`. */
+export function lawProgram(rows: LawRows, entries: Readonly<Record<'begin' | 'act' | 'update', (call: LawCall) => void>>): BrainProgram {
+  const V = BRAIN_VERBS, views = [...SCRIPT_ELITE_VIEWS, ...rows.cues] as string[];
+  return { prepare: (signal, o) => {
+    const m: Record<string, number> = Object.fromEntries(rows.slots.map(slot => [slot.name, o[`${rows.prefix}.${slot.name}`] ?? slot.initial]));
+    const verbs: (readonly number[])[] = [];
+    const say = (...numbers: number[]): void => { if (verbs.length >= rows.verbs) throw new Error(`Law past its ${String(rows.verbs)} verbs`); verbs.push(numbers); };
+    const call: LawCall = { m, f: o,
+      steer: (yaw, speed, turn) => { say(V.steer, yaw, speed, turn); }, place: (x, z) => { say(V.place, x, z); },
+      hidden: on => { say(V.hidden, on); }, look: weight => { say(V.look, weight); }, stop: () => { say(V.cancel); },
+      strike: name => { const at = rows.strikes.indexOf(name); if (at < 0) throw new Error(`No strike ${name}`); say(V.view, 0, 1, at); },
+      cue: name => { const at = views.indexOf(name); if (at < 1) throw new Error(`No cue ${name}`); say(V.view, at, 0); } };
+    const entry = entries[signal as 'begin' | 'act' | 'update'];
+    if (entry === undefined) throw new Error(`Law answers no ${signal}`);
+    entry(call);
+    const values: Record<string, number> = Object.fromEntries(rows.slots.map(slot => [`${rows.prefix}.${slot.name}`, m[slot.name] ?? 0]));
+    verbs.forEach((verb, i) => { values[`verb.${String(i)}`] = verb[0] ?? 0; for (let n = 1; n <= 5; n++) values[`verb.${String(i)}.${String(n)}`] = verb[n] ?? 0; });
+    return { values, accept: () => undefined };
+  } };
+}
+
+const heading = (x: number, z: number, tx: number, tz: number): number => asAtan2(tx - x, tz - z);
+const distance = (x: number, z: number, tx: number, tz: number): number => { const dx = tx - x, dz = tz - z; return Math.sqrt(dx * dx + dz * dz); };
+const ENGAGED = 1, LEASHING = 2, PHASE2 = 4;
+
+/** Old Blackpaw's guest's numbers: the den mouth he lurks at and the burst point he roars from. */
+export interface BlackpawParams { readonly mouthX: number; readonly mouthZ: number; readonly burstX: number; readonly burstZ: number }
+/** Blackpaw's slots, as his guest declares them (common.as's wander slots ride along unused). */
+export const BLACKPAW_ROWS: LawRows = { prefix: 'bp', verbs: 10,
+  slots: [{ name: 'mode', initial: 0 }, { name: 'modeT', initial: 0 }, { name: 'wx', initial: 0 }, { name: 'wz', initial: 0 }, { name: 'wanderT', initial: 0 },
+    { name: 'roarCd', initial: 0 }, { name: 'swipeT', initial: -1 }],
+  strikes: ['charge', 'chargePhase2', 'roar', 'roarPhase2', 'swipe'], cues: ['burst', 'signature', 'growl'] };
+
+/** Old Blackpaw (`behaviour/elites/blackpaw.as`), line for line. */
+export function blackpawLaw(p: BlackpawParams): BrainProgram {
+  const mode = (c: LawCall, value: number): void => { c.m['mode'] = value; c.m['modeT'] = 0; };
+  const lurk = (c: LawCall): void => { c.place(p.mouthX, p.mouthZ); c.hidden(1); mode(c, 2); };
+  const burst = (c: LawCall): void => { c.place(p.burstX, p.burstZ); c.hidden(0); c.cue('burst'); c.cue('signature'); mode(c, 3); };
+  const roar = (c: LawCall, p2: boolean): void => { mode(c, 3); c.strike(p2 ? 'roarPhase2' : 'roar'); c.cue('growl'); };
+  const n = (c: LawCall, name: string): number => c.m[name] ?? 0;
+  return lawProgram(BLACKPAW_ROWS, {
+    begin: c => { c.m['roarCd'] = 0; c.m['swipeT'] = -1; lurk(c); },
+    act: c => {
+      if ((c.f['hidden'] ?? 0) > 0) burst(c);
+      const p2 = ((c.f['flag'] ?? 0) & PHASE2) !== 0;
+      if (c.f['arg'] === 1) roar(c, p2); else { c.strike(p2 ? 'chargePhase2' : 'charge'); mode(c, 4); }
+    },
+    update: c => {
+      const f = (name: string): number => c.f[name] ?? 0, flag = f('flag');
+      if (f('alive') === 0) return;
+      const dt = f('dt');
+      c.m['modeT'] = n(c, 'modeT') + dt; c.m['roarCd'] = n(c, 'roarCd') - dt;
+      const x = f('bodyX'), z = f('bodyZ'), px = f('playerX'), pz = f('playerZ');
+      const d = distance(x, z, px, pz), yaw = heading(x, z, px, pz), p2 = (flag & PHASE2) !== 0;
+      if ((flag & LEASHING) !== 0 || (flag & ENGAGED) === 0) {
+        c.stop(); c.look(0);
+        if (n(c, 'mode') === 2) return;
+        const home = distance(x, z, p.mouthX, p.mouthZ);
+        if (home > 2.5) { c.steer(heading(x, z, p.mouthX, p.mouthZ), 2.2, 2); return; }
+        if (d > 35) lurk(c); return;
+      }
+      c.look(1);
+      if (n(c, 'mode') === 2) { burst(c); roar(c, p2); return; }
+      if (n(c, 'mode') === 3) {
+        if (f('attackPhase') !== 0) return;
+        c.m['roarCd'] = p2 ? 5.5 : 10;
+        if (d > 5) { c.strike(p2 ? 'chargePhase2' : 'charge'); mode(c, 4); } else mode(c, 6);
+        return;
+      }
+      if (n(c, 'mode') === 4 || n(c, 'mode') === 5) { if (f('attackPhase') === 0) mode(c, 6); return; }
+      if (n(c, 'mode') !== 6) mode(c, 6);
+      c.steer(yaw, d > 3 ? (p2 ? 4 : 3.2) : 0, 2.2);
+      if (n(c, 'roarCd') <= 0 && d < 12) roar(c, p2);
+      else if (d < 3.6) { c.strike('swipe'); mode(c, 5); }
+      else if (d > 7 && d < 22 && n(c, 'modeT') > 2.2) { c.strike(p2 ? 'chargePhase2' : 'charge'); mode(c, 4); }
+    },
+  });
+}

@@ -48,6 +48,16 @@ export interface DecisionWorld {
   prepareExternal?: (commands: readonly DecisionExternalCommand[], context: DecisionContext) => DecisionCommit;
   failed: (mode: DecisionScript['onFail'], context: DecisionContext, reason: string) => void;
 }
+/** HOST-AUDIT HA18 (spawn-script elites): a law lent in a guest's place (an in-step encounter brain), called as the guest is:
+ *  on its cadence, with its queued events (the tick among them), the seconds since its last call and its state slots, and
+ *  reading through the guest's own reads. It answers its next slots and the guest's commands. */
+export interface DecisionBrain {
+  readonly decide: (call: DecisionBrainCall) => { readonly commands: readonly ScriptCommand[]; readonly slots: Readonly<Record<string, number | boolean>> };
+}
+export interface DecisionBrainCall {
+  readonly events: readonly (readonly number[])[]; readonly dt: number; readonly slots: Readonly<Record<string, number | boolean>>;
+  readonly self: number; readonly read: (op: number, a: number, b: number) => number;
+}
 /** Complete logical continuation; restoring it must not enter Wasm, including ws_init. */
 export interface DecisionSnapshot {
   version: 1; tick: number;
@@ -146,7 +156,7 @@ class EventQueue {
   }
 }
 interface BindingState {
-  binding: DecisionBinding; script: DecisionScript; module: DecisionModuleV2 | null; context: DecisionContext;
+  binding: DecisionBinding; script: DecisionScript; module: DecisionModuleV2 | null; context: DecisionContext; brain?: DecisionBrain;
   ids: ReadonlyMap<DecisionIdKind, ReadonlySet<number>>; timerIds: number[]; timerNames: string[];
   values: Float64Array; next: Float64Array; timers: Float64Array; nextTimers: Float64Array;
   io: Float64Array; layout: ReturnType<typeof scriptLayout>; params: number[];
@@ -383,7 +393,51 @@ export class DecisionHost {
     check(integer(handle), 'actor handle'); if (handle === 0) return;
     row.observed.add(handle); if (player) row.players.add(handle); if (owned) row.owners.add(handle);
   }
+  /** HA18 (spawn-script elites): the binding's guest answered by a lent brain from now on. */
+  lendBrain(binding: number, brain: DecisionBrain): void {
+    const row = this.rows.find(entry => entry.binding.id === binding); check(row !== undefined && row.brain === undefined, 'brain binding');
+    row.brain = brain;
+  }
+  /** The guest's call, answered by its lent brain: the same events, reads, slots, command checks and staging. */
+  private callBrain(row: BindingState, brain: DecisionBrain): void {
+    this.active = row;
+    row.nextTimers.set(row.timers); row.nextRng = row.rng; row.nextLastCall = this.tick;
+    this.options.world.enter?.(row.context);
+    row.observed.clear(); row.players.clear(); row.owners.clear();
+    for (const actor of row.binding.actors) { row.observed.add(actor); row.owners.add(actor); }
+    const count = Math.min(16, row.queue.size), events: number[][] = [];
+    row.commands.length = 0;
+    try {
+      for (let i = 0; i < count; i++) {
+        const event = Array.from({ length: 6 }, (_unused, j) => row.queue.at(i, j)), [kind = 0, subject = 0, a = 0] = event;
+        if (subjectActors.has(kind)) this.observe(row, subject, kind === 15 || kind === 16, kind === 17);
+        if (argumentActors.has(kind)) this.observe(row, a, kind === 6 || kind === 14);
+        if (kind === 13) this.observe(row, row.queue.at(i, 3));
+        events.push(event);
+      }
+      const out = brain.decide({ events, dt: (this.tick - (row.lastCall ?? 0)) / 60, slots: this.named(row, row.values), self: row.binding.self,
+        read: (op, a, b) => this.read(op, a, b) });
+      for (let i = 0; i < row.values.length; i++) {
+        const slot = row.script.state[i]; check(slot !== undefined, 'missing slot');
+        const value = out.slots[slot.name]; row.next[i] = slotNumber(slot, typeof value === 'boolean' ? Number(value) : value ?? Number.NaN);
+      }
+      check(out.commands.length <= 32 && this.usedCommands + out.commands.length <= 128, 'command quota');
+      for (const [i, written] of out.commands.entries()) {
+        const command = row.pool[i]; check(command !== undefined, 'command pool');
+        for (let j = 0; j < 5; j++) { const value = written[j] ?? Number.NaN; check(Number.isFinite(value), 'nonfinite command'); command[j] = value; }
+        this.validateCommand(row, command); row.commands.push(command);
+      }
+      row.staged = this.options.world.prepare(row.commands, row.context);
+      this.usedCommands += out.commands.length; row.metric.commands += out.commands.length;
+    } catch (error) {
+      row.staged = null; row.failures++; row.metric.refusals++;
+      if (row.failures >= 3) { row.disabled = true; this.options.world.failed(row.script.onFail, row.context, error instanceof Error ? error.message : 'Decision refused'); }
+    } finally {
+      row.queue.consume(count); row.metric.calls++; row.metric.disabled = row.disabled; this.active = null;
+    }
+  }
   private call(row: BindingState): void {
+    if (row.brain !== undefined) { this.callBrain(row, row.brain); return; }
     this.active = row;
     const module = row.module; check(module !== null, 'an external row has no module to call');
     module.rewind(); module.begin(Math.min(this.callFuel, this.remainingFuel));

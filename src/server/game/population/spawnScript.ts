@@ -22,7 +22,7 @@ import { canReach } from '@wildshard/engine/ai/reach';
 import type { Physics } from '@wildshard/engine/physics/Physics';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
-import { DecisionHost, SCRIPT_WAKE_EVENT, simDecisionRow, type DecisionContext, type DecisionScript, type DecisionWorld, type DecisionSnapshot,type DecisionExternalCommand } from '@wildshard/engine/script/decision';
+import { DecisionHost, SCRIPT_WAKE_EVENT, simDecisionRow, type DecisionBrain, type DecisionContext, type DecisionScript, type DecisionWorld, type DecisionSnapshot,type DecisionExternalCommand } from '@wildshard/engine/script/decision';
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
 import type { SimHost, SimTickCommand, SimValue } from '@wildshard/engine/sim';
 import { questBooks } from '@wildshard/engine/quest/players';
@@ -650,6 +650,11 @@ export class SpawnScript {
   private namedField(handle: number, name: string): number { return this.field(handle, this.registries.fields?.get(name) ?? 0); }
   private sourceField(handle: number, source: SpawnScriptRows['fields'][number]['source']): number {
     const id = this.sourceFields.get(source); return id === undefined ? 0 : this.field(handle, id);
+  }
+  /** HOST-AUDIT HA18 (spawn-script elites): lend a spawn group's fight its brain, answering its guest's calls (DecisionHost). */
+  lendBrain(brain: DecisionBrain): void {
+    if (this.v2 !== undefined || !('spawnGroup' in this.rows.script.binding) || this.bindings.size !== 1) throw new Error('A brain stands in for one spawn group\'s guest');
+    for (const binding of this.bindings.values()) this.host.lendBrain(binding, brain);
   }
   private enqueue(actor: number, event: Parameters<DecisionHost['enqueue']>[1]): void {
     const binding = value(this.bindings.get('spawnGroup' in this.rows.script.binding ? actor : 0), 'binding actor');

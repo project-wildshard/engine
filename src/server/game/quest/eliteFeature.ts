@@ -13,6 +13,8 @@ import { EliteCore, memoryElitePersistence } from '../../../shared/game/elites/e
 import { eliteDrops } from './eliteDrops';
 import { EliteDecisions } from '../../../shared/game/quest/eliteDecisions';
 import { SpawnScript, readSpawnScript } from '../population/spawnScript';
+import { parseSpawnScript } from '@wildshard/format/spawnScripts';
+import { scriptEliteBrain, scriptEliteBrainLoan } from '../elites/scriptEliteBrain';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterRows';
@@ -34,6 +36,8 @@ export async function readEliteFeature(product: ShardFolder, name: string): Prom
   return { ...rows, fights };
 }
 
+/** HOST-AUDIT HA18 (spawn-script elites): each host's feature, for a room's proofs. */
+const features = new WeakMap<SimHost, { readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[] }>();
 /** Native named encounters take only the real simulation/clock authorities and rows. Fight decisions run in admitted script guests. */
 export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, input: unknown, declared: readonly { readonly id: string; readonly group?: string | undefined; readonly variant?: string }[] = [],
   boot: { readonly restoring?: boolean; readonly camps?: boolean } = {}): {
@@ -51,6 +55,9 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
     const binding = row.program.script.binding, group = 'spawnGroup' in binding ? binding.spawnGroup : undefined;
     const lent = group === undefined ? [] : declared.filter(spawn => spawn.group === group).map(spawn => spawn.id);
     const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent);
+    // HOST-AUDIT HA18 (spawn-script elites): a fight with a brain fights by it in its guest's place
+    const brain = scriptEliteBrainLoan(row.def.id);
+    if (brain !== undefined) program.lendBrain(scriptEliteBrain(brain, parseSpawnScript(row.program)));
     // HOST-AUDIT HA15: in a shard of camps a fight's main stands from the start; its other bodies (a camp's rivals) wait
     // out of the world until the program stands them, as the roster made them only then
     if (boot.camps === true && boot.restoring !== true && group !== undefined)
@@ -153,5 +160,9 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
       for (const id of lentAll) { const body = host.entities.get(id); if (body !== undefined && !body.alive && body.position.y <= ABSENT_Y + 1) Object.assign(body, { hidden: true }); }
     },
   });
-  return { core, scripts, initialize: () => { core.initialize(); } };
+  const feature = { core, scripts, initialize: () => { core.initialize(); } };
+  features.set(host, feature);
+  return feature;
 }
+/** The native elite feature a host stood (its fights' scripts), for a room's proofs. */
+export function nativeEliteFeatureOf(host: SimHost): { readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[] } | undefined { return features.get(host); }

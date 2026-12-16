@@ -1376,6 +1376,7 @@
     "src/server/game/elites/eliteContinuation.ts": "server",
     "src/server/game/elites/eliteBrain.ts": "server",
     "src/server/game/elites/eliteHerdBrain.ts": "server",
+    "src/server/game/elites/scriptEliteBrain.ts": "server",
     "src/server/game/elites/eliteKernels.ts": "server",
     "src/server/game/elites/eliteLifecycle.ts": "server",
     "src/server/game/elites/eliteRoster.ts": "server",
