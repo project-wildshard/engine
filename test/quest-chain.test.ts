@@ -63,3 +63,16 @@ test('dw-quests-2: plates, a freed acquisition and the finale are legs of their 
     'start interact castaway.talk', 'shards interact chest', 'shards interact beacon', 'shards fight sailor', 'shards acquire iron-sword',
     'shards interact shard-lookout', 'shards plates open:sluice', 'shards interact shard-cave', 'captain fight captain', 'reward finale reward']);
 });
+
+// HOST-AUDIT HA19 (lane nal-quests): a chapter view's story: its speakers' lines, its taming bond and its carried round
+const PLAINS: ChainSources = {
+  quest: { id: 'tulpar', startWhen: { all: ['talked:elder'] }, steps: [{ id: 'tame', done: { all: ['tamed:horse'] } },
+    { id: 'kokpar', done: { all: ['won:kokpar'] } }, { id: 'home', done: { all: ['told:tulpar'] } }] },
+  rows: [], guides: [], gates: [], cables: [], bonds: ['tamed:horse'], carried: { quest: 'tulpar', flags: ['won:kokpar'] },
+  speakers: [{ kind: 'elder', sets: ['talked:elder', 'told:tulpar'], at: { x: 1, z: 2 } }],
+};
+test('nal-quests: a bond flag is a tame leg and a carried round\'s flag a carry leg', () => {
+  expect(planChainLegs(PLAINS).map(leg => `${leg.step} ${leg.kind} ${leg.target}`)).toEqual([
+    'start talk elder', 'tame tame tamed:horse', 'kokpar carry tulpar', 'home talk elder']);
+  expect(planChainLegs({ ...PLAINS, bonds: undefined, carried: undefined }).map(leg => leg.kind)).toEqual(['talk', 'clock', 'clock', 'talk']);
+});

@@ -19,3 +19,22 @@ Not cherry-picked: gaps' 046e3a674 (typed derived rows) is a delete-line
 change; on this line the plan kind still parses, so the derived chapter
 view row is a plan row. At the quest-kinds delete it joins
 `DerivedPageRow`.
+
+## The chain driver's plains legs
+
+The room's world (`openChainWorld`) now installs a chapter view's
+chapters as `cellWorld` does, so a story that runs on each player's book
+runs there. Such a story has no host quest: the driver reads the table's
+first quest against the lead's flags. Its speakers stand at their
+figures' feet and take only `story:` acts. A bond flag is a `tame` leg
+and a carried round's flag a `carry` leg, each ridden by a pilot the
+caller hands in (test/proof/plains/chainPilots.ts), since both are the
+zone's riding. The tame stands the player 11 m off the stallion away
+from its herd until it trusts, then the engine's taming pilot steps in
+and leans with chapter one's gains; the carry stands the bonded horse at
+a run-up behind the goat and rides in. Plain placement, as the driver
+does for every leg; no trust, bond or round is granted.
+
+On the served r24 pin the chapter completes in 5,118 ticks: talk elder,
+tame, kokpar, talk elder. The test is gated (WS_PLAINS_CHAIN): CI has no
+product for it, and it runs about 10 s.

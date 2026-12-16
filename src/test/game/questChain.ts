@@ -8,6 +8,9 @@
 // whose interactables are an interaction source (a chest's `contents`, a door's `opensWhen`) and whose spots are its own
 // spot table (plates, a barrel) plans from those too: two plates hold a door open under the composition's barrel and the
 // player; a kill of a kind with no ground brain is blows on that body; the acquisition its guard frees is taken after it.
+// HOST-AUDIT HA19 (lane nal-quests): a story run by its chapter view (no quest host) plans from that view too: its
+// speakers stand at their figures' feet, a flag a taming's bond raises is a `tame` leg and a flag the carried prop's round
+// raises is a `carry` leg. Both are the zone's own riding, so the caller hands the driver their pilots (a page's inputs).
 // oxlint-disable-next-line import/no-nodejs-modules -- A built product and Rapier are shipped bytes on disk.
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
@@ -30,9 +33,13 @@ import { groundBrainOf } from '../../server/game/boss/groundBrain';
 import { readAssemblyInput } from '../../server/game/shardfile/nativeAssemblyInput';
 import { tableQuestHosts } from '../../shared/game/quest/tableServer';
 import { nativeGroundBossObservation } from '../../server/game/boss/native';
+import { prepareServerChapters } from '../../server/game/quest/serverChapters';
+import { CHAPTER_CONTENT, productChapterView } from '../../shared/game/quest/tablePageParts';
+import type { HeadlessCommand } from '../../shared/host/tickProtocol';
+import type { NpcDialogueRow } from '@wildshard/format/npcs';
 
 /** What a leg does to raise its flag. */
-export type ChainLegKind = 'talk' | 'interact' | 'gate' | 'plates' | 'cable' | 'follow' | 'fight' | 'acquire' | 'finale' | 'clock';
+export type ChainLegKind = 'talk' | 'interact' | 'gate' | 'plates' | 'cable' | 'follow' | 'fight' | 'acquire' | 'finale' | 'tame' | 'carry' | 'clock';
 /** One leg of a chain: the quest step it serves, the flag it raises, and how. */
 export interface ChainLeg { readonly step: string; readonly flag: string; readonly kind: ChainLegKind; readonly target: string }
 
@@ -43,8 +50,8 @@ export interface ChainSources {
   readonly quest: { readonly id: string; readonly startWhen?: Cond | undefined; readonly steps: readonly { readonly id: string; readonly done: Cond }[] };
   /** interaction rows: what each raises and needs */
   readonly rows: readonly { readonly id: string; readonly sets: readonly string[]; readonly needs?: readonly Cond[] | undefined }[];
-  /** speakers, by every flag any of their lines raises */
-  readonly speakers: readonly { readonly kind: string; readonly sets: readonly string[] }[];
+  /** speakers, by every flag any of their lines raises; a chapter view's stand at their figures' feet */
+  readonly speakers: readonly { readonly kind: string; readonly sets: readonly string[]; readonly at?: { readonly x: number; readonly z: number }; readonly npc?: NpcDialogueRow }[];
   readonly guides: readonly { readonly id: string; readonly sets: readonly string[] }[];
   /** the kit's gates: a flag the world raises itself once its needs hold (a door's `open:<id>`) */
   readonly gates: readonly { readonly flag: string; readonly needs: readonly string[] }[];
@@ -56,6 +63,10 @@ export interface ChainSources {
   readonly barrel?: { readonly id: string; readonly step: string } | undefined;
   /** the reward's seen flag, raised once the player stands where the spot table's reward looks from */
   readonly finale?: { readonly flag: string; readonly x: number; readonly y: number; readonly z: number } | undefined;
+  /** the flags a taming's bond raises (the chapters' saved bond rows) */
+  readonly bonds?: readonly string[] | undefined;
+  /** the carried prop's quest and the flags its round raises */
+  readonly carried?: { readonly quest: string; readonly flags: readonly string[] } | undefined;
 }
 
 /**
@@ -83,6 +94,8 @@ export function planChainLegs(src: ChainSources): ChainLeg[] {
     }
     else if (flag.startsWith('used:') && src.cables.length === 1) leg('cable', src.cables[0] ?? '');
     else if (flag === src.finale?.flag) leg('finale', 'reward');
+    else if (src.bonds?.includes(flag) === true) leg('tame', flag);
+    else if (src.carried?.flags.includes(flag) === true) leg('carry', src.carried.quest);
     else leg('clock', flag);
     visiting.delete(flag); planned.add(flag);
   };
@@ -92,7 +105,7 @@ export function planChainLegs(src: ChainSources): ChainLeg[] {
 }
 
 const TableQuests = v.object({ quests: v.object({
-  quests: v.array(v.object({ id: v.string(), startWhen: v.optional(Cond), steps: v.array(v.object({ id: v.string(), done: Cond })) })),
+  quests: v.array(v.object({ id: v.string(), completeFlag: v.optional(v.string()), startWhen: v.optional(Cond), steps: v.array(v.object({ id: v.string(), done: Cond })) })),
   guides: v.optional(v.array(v.object({ id: v.string(), done: v.object({ sets: v.array(v.string()) }) })), []),
   interactions: v.optional(v.array(v.object({ rows: v.array(v.unknown()) }))),
 }) });
@@ -135,15 +148,35 @@ async function compositionSources(product: ShardFolder): Promise<Pick<ChainSourc
     acquisition: frame.acquisition, places, finale, barrel: frame.props === undefined ? undefined : { id: frame.props.barrel.id, step: frame.step } };
 }
 
+const NO_HOST = { interactions: { rows: [] } };
+const ChapterView = v.object({ npcs: v.record(v.string(), v.unknown()), figures: v.optional(v.object({ figures: v.optional(v.record(v.string(), v.object({ row: v.object({ feet: v.tuple([v.number(), v.number(), v.number()]) }) }))) })) });
+const ChapterTalks = v.object({ talks: v.array(v.object({ id: v.string(), figure: v.optional(v.string()) })) });
+const Carried = v.object({ quest: v.string(), events: v.array(v.object({ effects: v.array(v.object({ kind: v.string(), flag: v.optional(v.string()) })) })) });
+const Bond = v.object({ bond: v.optional(v.object({ flags: v.array(v.object({ flag: v.string() })) })) });
+/** HOST-AUDIT HA19 (lane nal-quests): a chapter view's speakers (at their figures' feet), the flags its taming bond raises
+ *  and the flags its carried round raises; nothing where the product has no chapter view. */
+async function chapterSources(product: ShardFolder): Promise<Required<Pick<ChainSources, 'speakers'>> & Pick<ChainSources, 'bonds' | 'carried'>> {
+  const parts = await productChapterView(product);
+  if (parts === undefined) return { speakers: [] };
+  const view = v.parse(ChapterView, parts.content), story = v.parse(ChapterTalks, parts.story), carried = v.parse(Carried, parts.carried);
+  const saved = product.hasFile('quests/persistence.json') ? v.parse(Bond, await product.json<unknown>('quests/persistence.json')) : {};
+  const speakers = story.talks.flatMap(talk => {
+    const npc = parts.content.npcs[talk.id], feet = view.figures?.figures?.[talk.figure ?? talk.id]?.row.feet;
+    return npc === undefined || feet === undefined ? [] : [{ kind: talk.id, sets: npc.dialogue.flatMap(line => line.sets ?? []), at: { x: feet[0], z: feet[2] }, npc }];
+  });
+  return { speakers, bonds: saved.bond?.flags.map(row => row.flag), carried: { quest: carried.quest,
+    flags: carried.events.flatMap(row => row.effects.flatMap(effect => effect.kind === 'flag' && effect.flag !== undefined ? [effect.flag] : [])) } };
+}
+
 /** A product's main chain (its quest table's first quest) and the sources the driver reads it from, on a live world. */
 export async function chainSources(product: ShardFolder, host: SimHost): Promise<ChainSources> {
   const table = v.parse(TableQuests, product.section('quests/quests')), quest = table.quests.quests[0];
   if (quest === undefined) throw new Error('The quest table has no quest');
-  const hosted = v.parse(HostRows, product.shardfile.questHost), own = await compositionSources(product);
+  const hosted = v.parse(HostRows, product.shardfile.questHost ?? NO_HOST), own = await compositionSources(product), chapters = await chapterSources(product);
   const kit = await kitGates(product, table), gates = [...kit, ...own.gates.filter(g => !kit.some(k => k.flag === g.flag))];
   return { quest, rows: hosted.interactions.rows.map(r => ({ ...r, sets: [...r.sets, ...own.contents.get(r.id) ?? []] })),
-    acquisition: own.acquisition, places: own.places, barrel: own.barrel, finale: own.finale,
-    speakers: questSpeakers(host).map(s => ({ kind: s.kind, sets: s.npc.dialogue.flatMap(line => line.sets ?? []) })),
+    acquisition: own.acquisition, places: own.places, barrel: own.barrel, finale: own.finale, bonds: chapters.bonds, carried: chapters.carried,
+    speakers: [...questSpeakers(host).map(s => ({ kind: s.kind, sets: s.npc.dialogue.flatMap(line => line.sets ?? []) })), ...chapters.speakers],
     guides: table.quests.guides.map(g => ({ id: g.id, sets: g.done.sets })), gates,
     cables: hosted.observations.flatMap(o => o.kind === 'cable' && o.cable !== undefined ? [o.cable] : []) };
 }
@@ -157,9 +190,25 @@ export class ChainLegStuck extends Error {
   constructor(leg: ChainLeg, tick: number, why: string) { super(`Quest chain stuck at ${leg.step}/${leg.kind} ${leg.target} (${leg.flag}) on tick ${String(tick)}: ${why}`); this.leg = leg; this.tick = tick; }
 }
 
+/** The chain's quest as the driver records it: the world's first quest, or (a chapter view's story, which runs on each
+ *  player's book) the table's first quest read from the lead's flags: its first step not done, complete on its flag. */
+function questProgress(host: SimHost, product: ShardFolder, flags: { has(flag: string): boolean }): { readonly current: { readonly id: string } | null; readonly isComplete: boolean } {
+  const first = host.quests[0];
+  if (first !== undefined) return first;
+  const row = v.parse(TableQuests, product.section('quests/quests')).quests.quests[0];
+  if (row?.completeFlag === undefined || productChapterViewSync(product) === false) throw new Error('The world runs no quest');
+  const done = (cond: Cond): boolean => (cond.all ?? []).every(f => flags.has(f)) && (cond.none ?? []).every(f => !flags.has(f));
+  const complete = row.completeFlag;
+  return { get current() { const step = row.steps.find(s => !done(s.done)); return step === undefined ? null : { id: step.id }; }, get isComplete() { return flags.has(complete); } };
+}
+/** Whether a product's story is a chapter view (its content file or the table's view row). */
+function productChapterViewSync(product: ShardFolder): boolean {
+  return product.hasFile(CHAPTER_CONTENT) || (product.has('quests/quests') && ((product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly unknown[] } }).quests?.chapterViews?.length ?? 0) > 0);
+}
+
 const EYE = 1.68, NIGHT = 0.95;
 /** Tick allowances per leg kind: a placed act lands in a tick or two, a ride or a walk takes its while. */
-const LIMIT: Record<ChainLegKind, number> = { talk: 120, interact: 120, gate: 600, plates: 600, cable: 3600, follow: 7200, fight: 14_400, acquire: 120, finale: 3600, clock: 14_400 };
+const LIMIT: Record<ChainLegKind, number> = { talk: 120, interact: 120, gate: 600, plates: 600, cable: 3600, follow: 7200, fight: 14_400, acquire: 120, finale: 3600, tame: 7200, carry: 7200, clock: 14_400 };
 /** A barrel's half height, so a barrel stood on a plate rests on it. */
 const BARREL_LIFT = 0.5;
 
@@ -167,18 +216,20 @@ const BARREL_LIFT = 0.5;
  * Drive `legs` (default: the product's planned chain) on a live resident, leg by leg, and record each; `until` stops after
  * the named step's last leg. Throws ChainLegStuck where a leg cannot raise its flag.
  */
-export async function driveQuestChain(live: NativeHeadlessResident, product: ShardFolder, options: { readonly until?: string; readonly legs?: readonly ChainLeg[] } = {}): Promise<ChainDrive> {
-  const { host } = live, lead = leadPlayer(host), book = questBooks(host).lead, first = host.quests[0];
-  if (first === undefined) throw new Error('The world runs no quest');
-  const quest = first;
+/** HOST-AUDIT HA19 (lane nal-quests): a zone's own inputs for the legs it rides: a tame (to the bond) and a carry (the
+ *  carried prop's round, from wherever the bond left the player). Each yields one tick's commands at a time. */
+export type ChainPilots = Partial<Record<'tame' | 'carry', (host: SimHost) => Iterator<readonly HeadlessCommand[]>>>;
+export async function driveQuestChain(live: NativeHeadlessResident, product: ShardFolder, options: { readonly until?: string; readonly legs?: readonly ChainLeg[]; readonly pilots?: ChainPilots } = {}): Promise<ChainDrive> {
+  const { host } = live, lead = leadPlayer(host), book = questBooks(host).lead;
   const sources = await chainSources(product, host), legs = options.legs ?? planChainLegs(sources);
+  const quest = questProgress(host, product, book.flags);
   const spots = new Map(nativeQuestSpots(host).map(s => [s.id, s]));
   // a held acquisition is no flag: the composition's saved `iron` role turns once the hand holds it
   const held = (): unknown => (host.adapters.get(sources.barrel?.step ?? '')?.snapshot() as Record<string, unknown> | undefined)?.['iron'];
   const unheld = JSON.stringify(held());
   const has = (flag: string): boolean => flag.startsWith('held:') ? JSON.stringify(held()) !== unheld : book.flags.has(flag) || host.flags.has(flag);
-  let acts: NetTickAct[] = [], seq = 1;
-  const tick = (): void => { live.step([], undefined, acts.length === 0 ? undefined : new Map([[lead.id, acts]])); acts = []; };
+  let acts: NetTickAct[] = [], seq = 1, commands: readonly HeadlessCommand[] = [];
+  const tick = (): void => { live.step(commands, undefined, acts.length === 0 ? undefined : new Map([[lead.id, acts]])); acts = []; commands = []; };
   const place = (x: number, y: number, z: number): void => { lead.resetPose({ x, y, z }, 0); lead.velocity.set(0, 0, 0); };
   const ground = (x: number, z: number): number => host.groundHeightAt(x, z) + 0.05;
   const records: ChainRecord[] = [];
@@ -198,12 +249,18 @@ export async function driveQuestChain(live: NativeHeadlessResident, product: Sha
       const s = spot(leg.target);
       each = () => { place(s.x, s.y - EYE, s.z); acts.push({ kind: 'interact', seq: seq++, id: leg.target }); };
     } else if (leg.kind === 'talk') {
-      const speaker = questSpeakers(host).find(row => row.kind === leg.target); if (speaker === undefined) throw stuck('no such speaker');
+      // a chapter speaker's talk opens on the page, which sends only what its reading raised (`story`)
+      const hosted = questSpeakers(host).find(row => row.kind === leg.target), chapter = sources.speakers.find(row => row.kind === leg.target);
+      const speaker = hosted ?? (chapter?.at === undefined || chapter.npc === undefined ? undefined : { kind: chapter.kind, at: chapter.at, npc: chapter.npc });
+      if (speaker === undefined) throw stuck('no such speaker');
       each = () => {
         place(speaker.at.x, ground(speaker.at.x, speaker.at.z), speaker.at.z);
         for (const flag of lineFor(speaker.npc, book.flags)?.sets ?? []) acts.push({ kind: 'interact', seq: seq++, id: `${STORY_ACT}${flag}` });
-        acts.push({ kind: 'interact', seq: seq++, id: `${speaker.kind}${TALKED_ACT}` });
+        if (hosted !== undefined) acts.push({ kind: 'interact', seq: seq++, id: `${speaker.kind}${TALKED_ACT}` });
       };
+    } else if (leg.kind === 'tame' || leg.kind === 'carry') {
+      const pilot = options.pilots?.[leg.kind]?.(host); if (pilot === undefined) throw stuck(`no ${leg.kind} pilot`);
+      each = () => { const next = pilot.next(); if (next.done === true) throw stuck(`the ${leg.kind} pilot ended`); commands = next.value; };
     } else if (leg.kind === 'cable') {
       const s = spot('quest.cable'); let sent = false;
       each = () => { if (sent) return; place(s.x, s.y - EYE, s.z); acts.push({ kind: 'interact', seq: seq++, id: leg.target }); sent = true; };
@@ -284,5 +341,8 @@ export async function openChainWorld(directory: string): Promise<{ readonly live
   if (descriptor === undefined) throw new Error(`${directory} has no output descriptor`);
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
   const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
-  return { live: await createNativeHeadlessResident({ shard: product.shardfile, assets, rapier, product }, undefined, { room: true }), product };
+  // HOST-AUDIT HA19 (lane nal-quests): a world whose story is its chapter view runs its chapters as a room does (cellWorld)
+  const chapters = await prepareServerChapters(product, product.shardfile);
+  return { live: await createNativeHeadlessResident({ shard: product.shardfile, assets, rapier, product }, undefined,
+    { room: true, ...(chapters === undefined ? {} : { install: (host: SimHost): void => { chapters(host, () => undefined); } }) }), product };
 }
