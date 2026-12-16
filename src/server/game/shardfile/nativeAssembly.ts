@@ -53,6 +53,7 @@ import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, 
 import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
 import { standsBodyScripts } from '../quest/nativeBodyScripts';
 import { tableQuestHosts } from '../../../shared/game/quest/tableServer';
+import { standHostRows } from '../../../shared/game/shardfile/encounterStands';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -319,6 +320,13 @@ function productFamilies(product: ShardFolder): FamilyRows {
   if (quest !== undefined) {
     if (families.has(QUEST_SECTION)) throw new Error(`${QUEST_SECTION} and the quest table's server frame both stand the quest family`);
     families.set(QUEST_SECTION, sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: quest }));
+  }
+  // HOST-AUDIT HA18 (lane enc-home, format 0.120): an encounter row's `stand` is its fight host row; the rows stand the
+  // boss and patrol families as their sections did (the same rows, ranked in the same install order)
+  for (const [name, hosts] of standHostRows(product.shardfile.encounters)) {
+    if (families.has(name)) throw new Error(`${name} and the encounters' stands both stand the ${name.slice('server/'.length)} family`);
+    const family = HOST_SECTIONS.find(row => row.name === name);
+    families.set(name, sectionHostRows(name, need(family, `No host family ${name}`).owns, { version: 1, hosts }));
   }
   return families;
 }

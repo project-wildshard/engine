@@ -2082,6 +2082,7 @@
     "src/shared/game/shard/director.ts": "shared",
     "src/shared/game/shard/moduleHash.ts": "shared",
     "src/shared/game/quest/questBridge.ts": "shared",
+    "src/shared/game/shardfile/encounterStands.ts": "shared",
     "src/shared/game/shardfile/heldItems.ts": "shared",
     "src/shared/game/shardfile/runtimeRows.ts": "shared",
     "src/shared/game/population/census.ts": "shared",

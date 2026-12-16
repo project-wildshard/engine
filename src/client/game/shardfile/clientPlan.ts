@@ -8,6 +8,7 @@ import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
 import { toonLookOf } from '@wildshard/format/lookWorldRows';
 import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
 // HOST-AUDIT HA19 (lane quest-page, 0.118): a quest table page row with its entry installs with no plan row
+import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
 import { pageEntryAdmitted, withTablePages } from '../../../shared/game/quest/tablePageParts';
 import { checkClientPlanModules } from './clientModules';
 import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
@@ -498,7 +499,7 @@ export function withPageHerd(features: readonly ClientFeatureRow[], shard: Pick<
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withSceneBaked(withSetBindings(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withPageHerd(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1])), product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withSceneBaked(withSetBindings(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withPageHerd(withTablePages(withStandPages(read.features, product.shardfile.encounters), product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1])), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
