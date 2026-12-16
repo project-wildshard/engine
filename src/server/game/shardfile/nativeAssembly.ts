@@ -219,7 +219,7 @@ function sectionPopulation(product: ShardFolder, features: readonly NativeAssemb
   if (!declaresCamps(product.shardfile) || features.some(row => row.host === 'riding.roster')) return features;
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
-  // HOST-AUDIT HA18, HA15 (format 0.119): the elites stand from the shard's elites row (their file is deleted, pine-elites-5)
+  // HOST-AUDIT HA18, HA15 (format 0.119): the elites stand from the shard's elites row (their file is deleted)
   const home = eliteFeatureOf(product.shardfile), elites = home !== undefined;
   const owned = new Set<string>();
   if (elites) {
