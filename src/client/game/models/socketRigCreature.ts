@@ -7,6 +7,7 @@
  * rows (FORMAT-PRUNE FP20: the hull book's kit is gone; the page's species are its declared rows).
  */
 import * as v from 'valibot';
+import { hasHeldEquipment } from '../../../shared/game/shardfile/heldItems';
 import { creature, type CreatureParams } from '@wildshard/engine/models/creature';
 import { defineModel, type ModelDef } from '@wildshard/engine/models/model';
 import type { VariantDef } from '@wildshard/engine/entities/species/registry';
@@ -35,7 +36,7 @@ export class SocketRigCreature {
 export async function prepareDeclaredNativeKit(ctx: ShardContext): Promise<void> {
   const live = (): void => { if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('Declared native kit owner left'); };
   live();
-  const held = ctx.product.has('held/equipment') ? await HeldEquipment.prepare(ctx.product) : undefined; live();
+  const held = hasHeldEquipment(ctx.product) ? await HeldEquipment.prepare(ctx.product) : undefined; live();
   const cards = ctx.product.has('explore/catalogue') ? declaredSocketRigCreatures(ctx.product) : [];
   for (const card of cards) { await card.card.preload(); live(); }
   held?.install(ctx);

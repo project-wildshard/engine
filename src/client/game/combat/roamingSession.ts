@@ -1,5 +1,6 @@
 /** Client-only roaming encounter/session composition over entered services. */
 import * as THREE from 'three';
+import { rangedLoadout } from '../../../shared/game/shardfile/heldItems';
 import * as v from 'valibot';
 import { RoamingCombatSchema } from '@wildshard/format/roamingCombat';
 import { bossEncounterPresentation } from '@wildshard/format/bossEncounter';
@@ -39,7 +40,9 @@ export async function installRoamingCombat(context: ShardContext, input: unknown
   const rows = v.parse(RoamingCombatSchema, input), runtime = context.game.runtime, world = runtime?.world, play = runtime?.play;
   if (runtime === undefined || world === undefined || world === null || play === undefined || play === null) throw new Error('Roaming combat requires its entered world');
   const source = context.product.shardfile, { game, sky, player } = world, { animals, weapons, audio, music } = play;
-  const slots = context.product.section('held/loadout'), launcher = weapons.get(slots.launcher.slot), rifle = weapons.get(slots.firearm.slot), bow = weapons.get(slots.bow.slot);
+  const slots = rangedLoadout(context.product);
+  if (slots === undefined) throw new Error('Roaming combat requires its ranged loadout');
+  const launcher = weapons.get(slots.launcher.slot), rifle = weapons.get(slots.firearm.slot), bow = weapons.get(slots.bow.slot);
   if (!(launcher instanceof HeldLauncher) || !(rifle instanceof HeldFirearm) || !(bow instanceof Bow)) throw new Error('Roaming combat requires its declared ranged families');
   const loadout = enteredHeldLoadout(context.scope, rows.loadout), session = context.scope.run(() => new PageCombatSession(context, rows.session)), ctx = session.context;
   const isItem = (id: string): id is ItemId => id in ITEMS;

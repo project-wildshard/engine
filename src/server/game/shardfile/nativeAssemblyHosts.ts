@@ -1,5 +1,6 @@
 import { pageStateOf } from '../../../shared/game/shardfile/runtimeState';
 import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
+import { rangedLoadout } from '../../../shared/game/shardfile/heldItems';
 import { prepareCaptain, type CaptainKnock, type NativeCaptain } from '../boss/captainNative';
 import { prepareWindElite, type NativeWindElite } from '../boss/windEliteNative';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
@@ -144,7 +145,7 @@ export function prepareSectionRanged<C extends NativeAssemblyContext>(product: S
   if (weapons.length === 0 || hosts.some(name => HELD_HOSTS.has(name))) return null;
   const kits = weapons.map(row => ({ kind: rangedKind(row), policy: row.ranged, profile: need(row.profile, `Missing ranged profile for ${row.id}`) }));
   const native = shard.items.loadout.native, melee = sweptMeleePolicy(product) !== undefined;
-  const held = product.has('held/loadout') ? product.section('held/loadout') : undefined;
+  const held = rangedLoadout(product);
   return run => {
     const combat = combatOf(run);
     // the swept kit (OF22d2) owns the equip route when the shard also declares a swept melee
@@ -380,7 +381,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       return run => { bindLoadout(run, policy); };
     }
     case 'ammunition': {
-      const held = product.section('held/loadout');
+      const held = need(rangedLoadout(product), 'Missing ranged loadout');
       return run => { const ammunition = installNativeHeldAmmunition(run.host, held, shard.items); run.host.onStep(row.step, () => { ammunition.update(); }, undefined, 'afterBodies'); run.host.events.on('player.respawned', ({player}) => { if(player!==undefined)ammunition.refillFor(player,row.refill); }, run.host.scope); run.ammunition = ammunition; };
     }
     case 'boss.ground': {

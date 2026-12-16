@@ -133,7 +133,7 @@ async function resolveExplorerRoster(product: ShardFolder, native: readonly Rost
       const scope = resourceScope().child('held-finish-roster'), source = product.section('held/finishes').source;
       if (source === undefined) throw refusal(product, row, 'Held finishes require their declared geometry source');
       await Promise.all([HeldFinishes.prepare(product, scope), HeldEquipment.prepare(product)]);
-      entries.push(...heldGear(product.section('held/gear')));
+      entries.push(...heldGear(row.gear ?? product.section('held/gear'))); // HA14: the row's gear, or the old section
     } else if (row.kind === 'posed' && row.source === 'product') {
       entries.push(...(await PosedDraw.library(product, row.file)).models);
     } else if (row.kind === 'posed') {

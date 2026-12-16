@@ -1,5 +1,6 @@
 /** Client-only entered equipment/pickup/collection owners driven by JSON rows. */
 import { Vector3 } from 'three';
+import { rangedLoadout } from '../../../shared/game/shardfile/heldItems';
 import { wirePage } from '../shardfile/wirePage';
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 import { perfLap } from '@wildshard/engine/core/perfLap';
@@ -55,7 +56,8 @@ export async function installRangedPage(ctx: ShardContext, input: unknown): Prom
   if (runtime === undefined || world === undefined || world === null || play === undefined || play === null) throw new Error('Ranged page requires entered play services');
   if (pages.get(ctx.scope)?.has(rows.id) === true) throw new Error('Duplicate entered ranged page');
   const { game, sky, player, params } = world, { animals, weapons, skins, wearSkin, audio, music, hud, menu, touchUi, nolock } = play;
-  const floor = forestPage(ctx.scope, rows.forest), slots = ctx.product.section('held/loadout');
+  const floor = forestPage(ctx.scope, rows.forest), slots = rangedLoadout(ctx.product);
+  if (slots === undefined) throw new Error('Ranged page requires its ranged loadout');
   const rifle = weapons.get(slots.firearm.slot), bow = weapons.get(slots.bow.slot), launcher = weapons.get(slots.launcher.slot);
   if (!(rifle instanceof HeldFirearm) || !(bow instanceof Bow) || !(launcher instanceof HeldLauncher)) throw new Error('Ranged page requires declared weapon families');
   const elites = await readPageEliteRows(ctx.product, rows.elites);

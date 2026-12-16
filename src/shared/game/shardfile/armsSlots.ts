@@ -21,6 +21,8 @@ function slotRow(slot: Readonly<{ id: string; item: string }>, items: ArmsItems)
   const held = row.held, heldClass = row.kind === 'tool' ? 'grapple' : heldClassOf(held);
   if (heldClass === undefined) throw new Error(`Arms slot ${slot.id} names ${held}, which is no held class`);
   if (heldClass === 'grapple') throw new Error(`Arms slot ${slot.id} holds a tool, whose presentation items.arms does not carry yet`);
+  // a launcher's document is the held presentation's (heldItems.ts), not an arms slot's
+  if (heldClass === 'launcher') throw new Error(`Arms slot ${slot.id} names a launcher, which items.arms does not carry`);
   // a blade's held document is its passes (the swept moves and their program)
   if (heldClass === 'blade') return { id: slot.id, kind: 'blade', item: slot.item, source: { kind: 'passes', file: held } };
   // the muzzle flash lights the scene, as the firearm's own presentation does when nothing says otherwise

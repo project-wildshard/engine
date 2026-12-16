@@ -11,8 +11,9 @@ import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
 import type { Targets } from '@wildshard/engine/combat/types';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import { parseNativeFirearmProfile, parseHeldFirearmRows, parseHeldFirearmView, type FirearmWeaponProfileSchema } from '@wildshard/format/weaponProfiles';
-import { HeldEquipmentSchema, type HeldEquipmentRows } from '@wildshard/format/heldEquipment';
-import * as v from 'valibot';
+import type { HeldEquipmentRows } from '@wildshard/format/heldEquipment';
+import type * as v from 'valibot';
+import { heldEquipmentRows } from '../../../shared/game/shardfile/heldItems';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { createModelLibrary, type ModelLibrary } from '../models/geometry';
 import { HeldFirearm, heldFirearmDisplay, type HeldFirearmModel, type HeldHandRow } from './heldFirearm';
@@ -71,9 +72,9 @@ export class HeldEquipment {
   private toolReady: HeldToolFile | null = null;
 
   private readonly product: ShardFolder;
-  constructor(product: ShardFolder) {
+  constructor(product: ShardFolder, rows: HeldEquipmentRows) {
     this.product = product;
-    this.rows = v.parse(HeldEquipmentSchema, product.section('held/equipment'));
+    this.rows = rows;
     const { launcher, hands, firearm } = this.rows;
     this.library = createModelLibrary({ meshes: [], meshUrls: {}, hd: [], hdUrls: {}, aoFloor: 1, hdLooks: {}, geometryPools: [
       { url: product.url(launcher.pool.url), parts: launcher.pool.parts }, { url: product.url(hands.pool.url), parts: hands.pool.parts },
@@ -87,7 +88,11 @@ export class HeldEquipment {
   /** Prepare once per admitted slug; the current owner is available to the cold Explorer after admission. */
   static async prepare(product: ShardFolder): Promise<HeldEquipment> {
     let host = catalogues.get(product.slug);
-    if (host === undefined) { host = new HeldEquipment(product); catalogues.set(product.slug, host); }
+    if (host === undefined) {
+      // HOST-AUDIT HA14: the rows come from the `held/equipment` section or the item rows' held documents
+      const rows = await heldEquipmentRows(product);
+      host = catalogues.get(product.slug) ?? new HeldEquipment(product, rows); catalogues.set(product.slug, host);
+    }
     await host.library.preload(); await host.preloadFirearm(); await host.preloadTool(); return host;
   }
   /** DL17 (G1000): the held tool's file is level content, read with the level rather than after control (one zone's knife
