@@ -34,8 +34,9 @@ export async function productEliteRows(product: ShardFolder, name: string | unde
   if (name === undefined) throw new Error('Elite rows need the shard\'s elites row or an elites file');
   return JSON.parse(new TextDecoder().decode(await product.file(name))) as unknown;
 }
-/** Read admitted JSON and exact Wasm bytes using the same owned-script catalogue as population directors. */
-export async function readEliteFeature(product: ShardFolder, name: string): Promise<EliteFeatureRows> {
+/** Read admitted JSON and exact Wasm bytes using the same owned-script catalogue as population directors. `name` is
+ *  the row's file; a 0.119 row may name none, its rows then live in the shard's elites home. */
+export async function readEliteFeature(product: ShardFolder, name: string | undefined): Promise<EliteFeatureRows> {
   const rows = parseEliteFeature(await productEliteRows(product, name)), brains = productEliteBrains(product);
   const fights = await Promise.all(rows.fights.map(async fight => {
     // HOST-AUDIT HA18 (spawn-script elites): a fight the product's own brain runs ships no guest module, and may

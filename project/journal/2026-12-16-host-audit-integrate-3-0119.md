@@ -6,3 +6,8 @@ elites home, ha15-3's species row `sim`) before their readers:
 pine-elites-5 338bfb406, ha15-3 8346abadb and c707f4c18. Their own
 patch commits and lock edits are dropped. Record: meta
 W4-integrate.md, "integrate-3".
+
+Fix for pine-elites-5: format 47f6be6c lets `population.elites` name
+no file, and the host's `readEliteFeature(product, row.file)` took only
+a string (TS2345 at the 0.119 patch). It takes `string | undefined`;
+`productEliteRows` already reads the home or refuses with no file.
