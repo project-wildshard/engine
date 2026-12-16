@@ -11,6 +11,7 @@ import type { Progress } from '../../../client/game/Progress';
 import { publishBoundPersistence } from './chapterBindings';
 import { featOutcome, witnessSavedFeats, type FeatCounterPorts } from './featCounters';
 import { publishEntryOwner } from '../shardfile/entryOwners';
+import { declaredSavedRecords } from './savedRecords';
 
 const finite = v.pipe(v.number(), v.finite());
 const natural = v.pipe(finite, v.minValue(0));
@@ -96,14 +97,14 @@ export function bindAdventurePersistence(ctx: Pick<ShardContext, 'app' | 'scope'
   return persistence;
 }
 
-/** Install the existing saved-record owner from its admitted client-plan row. */
+/** Install the existing saved-record owner from its admitted client-plan row (`state.records` or `state.adventure`). */
 export async function installClientAdventurePersistence(ctx: ShardContext, feature: ClientFeatureRow): Promise<void> {
   const scope = ctx.scope, ended = (): boolean => scope.disposed || scope.disposing;
-  if (feature.kind !== 'state.adventure' || ended()) throw new Error('Invalid adventure persistence feature');
+  if ((feature.kind !== 'state.adventure' && feature.kind !== 'state.records') || ended()) throw new Error('Invalid adventure persistence feature');
   const world = ctx.game.runtime?.world;
   if (world === undefined || world === null) throw new Error('Adventure persistence requires its world identity');
   const product = ctx.product, runtime = ctx.game.runtime;
-  const input = await product.json<unknown>(feature.file);
+  const input = await declaredSavedRecords(feature, name => product.json<unknown>(name)); // HA21: the row's policy, else its file's
   if (ctx.scope !== scope || ended() || ctx.product !== product || ctx.game.runtime !== runtime || runtime?.world !== world) throw new Error('Adventure persistence owner changed during admission');
   const owner = bindAdventurePersistence(ctx, product.shardfile, input, world.chunk.slug);
   if (feature.id !== undefined) publishEntryOwner(ctx.scope, 'adventure', feature.id, owner);

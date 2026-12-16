@@ -38,6 +38,7 @@ import { clientSceneHandles, publishClientSceneHandles } from './clientSceneHand
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 import { questFigureList } from './questFigureFiles';
 import { MOUNT_SESSION_FILE, mountSessionOf } from '../../../shared/game/riding/mountSession';
+import { savedRecordsRow } from '../../../shared/game/quest/savedRecords';
 
 export type ClientPhase = 'world' | 'world-bindings' | 'kit' | 'prepare-play' | 'play';
 /** ONE-FORMAT OF29e8: the kind of the engine's own page population row (`PageHomesRow`). */
@@ -67,18 +68,25 @@ function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident
     await install(ctx, row, resident);
   };
 }
+/** The saved-record owner's entry, for `state.adventure` (its policy in a file) and `state.records` (in the row). */
+function adventureRecords(kind: 'state.adventure' | 'state.records'): ClientFeature {
+  return { phase: 'world', rank: 5, lifetime: 'entered', needsWorldLooks: false, sections: [], install: loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence),
+    preparePlay: { rank: -100, when: row => row.kind === kind && row.progress === true, install: (ctx, row) => {
+      if (row.kind !== kind || row.progress !== true) throw new Error('Invalid adventure progress feature');
+      const play = ctx.game.runtime?.play;
+      if (play === undefined || play === null) throw new Error('Adventure progress requires its play owner');
+      enteredAdventurePersistence(ctx.scope).bindProgress(play.progress);
+    } } };
+}
+
 /** Compiled-in client-only registry. Adding a kind requires its strict format schema and a reviewed platform host. */
 export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], ClientFeature>> = {
   'content.catalogue': { phase: 'kit', rank: 15, lifetime: 'entered',
     // Item/quest/journal envelopes are root data; finishes are streamed separately.
     sections: ['held/finishes'], install: loadFeature(async () => (await import('./clientCatalogue')).installClientCatalogue) },
-  'state.adventure': { phase: 'world', rank: 5, lifetime: 'entered', needsWorldLooks: false, sections: [], install: loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence),
-    preparePlay: { rank: -100, when: row => row.kind === 'state.adventure' && row.progress === true, install: (ctx, row) => {
-      if (row.kind !== 'state.adventure' || row.progress !== true) throw new Error('Invalid adventure progress feature');
-      const play = ctx.game.runtime?.play;
-      if (play === undefined || play === null) throw new Error('Adventure progress requires its play owner');
-      enteredAdventurePersistence(ctx.scope).bindProgress(play.progress);
-    } } },
+  'state.adventure': adventureRecords('state.adventure'),
+  // HOST-AUDIT HA21: the generic successor; the same owner, slot and progress binding, its policy in the row
+  'state.records': adventureRecords('state.records'),
   'world.assembly': { phase: 'world', rank: 70, lifetime: 'entered', needsWorldLooks: false, sections: ['world/scenes'], install: async (ctx, row) => {
     if (row.kind !== 'world.assembly') throw new Error('Invalid world assembly feature');
     const { installClientWorldAssembly } = await import('./clientWorldAssembly');
@@ -483,6 +491,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       const nodes = jsonDataNodes(row);
       if (nodes === undefined || nodes > limit) throw new Error(`Owned stage ${row.kind} exceeds its tier limit of ${limit} operations`);
     }
+    savedRecordsRow(plan.features); // HA21: one saved-record row, state.records or state.adventure
     if (plan.features.some(row => row.kind === 'stealth.entry') && plan.features.some(row => row.kind === 'play.entry')) throw new Error('A stealth entry and a play entry both enter the ride');
     if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
     for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);

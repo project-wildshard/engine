@@ -8,6 +8,7 @@ import type {ObservedRecords} from '../../../shared/game/quest/questObservation'
 import {featOutcome,witnessSavedFeats} from '../../../shared/game/quest/featCounters';
 import {nativeQuestInputs,type NativeQuestInputs} from './nativeInputs';
 import {registerInstalled} from '../shardfile/installedSides';
+import { serverSavedRecords } from './serverSavedRecords';
 
 interface BossRecord { defeated:boolean;rewardTaken:boolean;kills:number }
 /** The actual declared boss field and the existing elite continuation, borrowed
@@ -27,8 +28,8 @@ export interface ChapterRecordIds {readonly step:string;readonly elites:string}
 /** Fresh native sessions start from the admitted field default. Checkpoint
  * restore writes that same validated field; it never manufactures a boss,
  * imports a page's global save, or substitutes zero for a missing owner. */
-export async function prepareChapterRecords(product:Pick<ShardFolder,'json'|'shardfile'>,ids:ChapterRecordIds):Promise<InstallChapterRecords> {
-  const source=product.shardfile,rows=v.parse(AdventurePersistenceSchema,await product.json('quests/persistence.json'));
+export async function prepareChapterRecords(product:Pick<ShardFolder,'json'|'shardfile'|'has'|'section'>,ids:ChapterRecordIds):Promise<InstallChapterRecords> {
+  const source=product.shardfile,rows=v.parse(AdventurePersistenceSchema,await serverSavedRecords(product)); // HA21: the row's policy, else the file's
   const finite=v.pipe(v.number(),v.finite()),number=rows.nonnegative?v.pipe(finite,v.minValue(0)):finite;
   const bosses=v.record(v.string(),v.object({defeated:v.boolean(),rewardTaken:v.boolean(),kills:number}));
   const counts=v.record(v.string(),v.pipe(number,v.integer()));
@@ -89,7 +90,7 @@ export async function prepareChapterRecords(product:Pick<ShardFolder,'json'|'sha
       live();return v.parse(elites,eliteOwner.snapshot()).records;
     }},outcomes:{kill:(kind,variant)=>{featOutcome(counterRows,counterPorts,'kill',kind,variant);},
       feat:(event,total)=>{featOutcome(counterRows,counterPorts,'event',event,undefined,total);}},counts:readCounts};
-    registerInstalled(host,'saves'); // SS3b: the boss record and feat counts of quests/persistence.json, in the room's continuation
+    registerInstalled(host,'saves'); // SS3b: the boss record and feat counts of the saved-record policy, in the room's continuation
     host.onStep(ids.step,()=>{/* Encounters own all writes; this adapter adds no tick work. */}, {
       snapshot:()=>JSON.stringify({version:1,bosses:read(),counts:readCounts()}),restore:value=>{
         if(typeof value!=='string')throw new Error('Chapter boss continuation requires its JSON wire');

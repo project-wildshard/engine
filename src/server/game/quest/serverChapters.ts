@@ -32,6 +32,7 @@ import { mountSeatOf } from '../riding/mountSeat';
 import { mountSessionOf } from '../../../shared/game/riding/mountSession';
 import { registerInstalled } from '../shardfile/installedSides';
 import { productChapterView } from '../../../shared/game/quest/tablePageParts';
+import { serverSavedRecords } from './serverSavedRecords';
 
 const RIDING = 'riding/session.json', ENCOUNTER_ROW = 'encounter:';
 /** How far past a talk's own reach a finished reading still counts: walking off closes it, a beat late. */
@@ -65,7 +66,7 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
   const parts = await productChapterView(product);
   if (parts === undefined) return undefined;
   const content = parts.content, view = content.view, storyInput = parts.story, carriedInput = parts.carried;
-  const [persistence, riding] = await Promise.all([product.json<unknown>('quests/persistence.json'), product.hasFile(RIDING) ? product.json<unknown>(RIDING) : null]);
+  const [persistence, riding] = await Promise.all([serverSavedRecords(product), product.hasFile(RIDING) ? product.json<unknown>(RIDING) : null]);
   const story = parseChapterStoryPresentation(storyInput), carried = parseCarriedQuest(carriedInput), saved = v.parse(AdventurePersistenceSchema, persistence), decision: Decision | undefined = story.decision;
   return (host, file) => {
     const counters = saved.counters, bondedFeat = riding === null ? mountSessionOf(product.shardfile)?.session.naming.bondedFeat ?? null : v.parse(ClientRidingSessionSchema, riding).naming.bondedFeat;
@@ -255,7 +256,7 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
       }
     }, adapter);
     host.scope.onDispose(clearSeats);
-    // SS3b: `state.adventure`'s server half: the same quests/persistence.json rows, each player's feat counts and bond kept as
+    // SS3b: `state.records`' (or `state.adventure`'s) server half: the same saved-record rows, each player's feat counts and bond kept as
     // their own book's flags (saved with the room), where the page keeps one device's records
     if (counters !== undefined || saved.bond !== undefined) registerInstalled(host, 'saves');
     return true;
