@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.149 (2026-12-15)
+
+- Release v0.1.149: 32 green commits since v0.1.148.
+- HA24 stops the peer on a phone fail
+- HA24 walks only grid-cell zones
+- HA24 attack at spawn, game fps
+- HA24 phone walk as a new player
+
 ## v0.1.148 (2026-12-15)
 
 - Release v0.1.148: 23 green commits since v0.1.147.
