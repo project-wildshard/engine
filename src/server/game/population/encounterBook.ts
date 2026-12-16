@@ -13,21 +13,31 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { EncounterIntake } from './encounterIntake';
 
 /** Additional encounter recipes come from the page's complete admitted book.
- * This only preflights metadata: no actor, entropy or outcome is created. */
-export async function readEncounterIntake(product:Pick<ShardFolder,'json'>,kinds:readonly string[],file='actors/sheep.json'):Promise<EncounterIntake> {
+ * This only preflights metadata: no actor, entropy or outcome is created.
+ * HOST-AUDIT HA15 (lane ha15-3): a kind whose declared species row carries its `sim` record (format 0.119) is read from
+ * the row, its body the row's dims, and the shard's own book (`file`) is read only for a kind with no such row. */
+export async function readEncounterIntake(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,kinds:readonly string[],file='actors/sheep.json'):Promise<EncounterIntake> {
   if(kinds.length>16||new Set(kinds).size!==kinds.length)throw new Error('Duplicate native arena species');
-  const actors=v.parse(SpeciesActorsFileSchema,await product.json(file));
-  const rows=kinds.map(kind=>{const row=actors.species.lookBook.rows.find(candidate=>candidate.metadata.kind===kind);
-    if(row===undefined||row.metadata.flight!==undefined)throw new Error('Arena has no admitted grounded species');return row;});
+  const declared=new Map((product.shardfile?.rows.species??[]).flatMap(row=>row.sim===undefined?[]:[[row.kind,{metadata:row.sim,dims:row.dims}] as const]));
+  const actors=kinds.every(kind=>declared.has(kind))?undefined:v.parse(SpeciesActorsFileSchema,await product.json(file));
+  const rows=kinds.map(kind=>{
+    const own=declared.get(kind);
+    if(own!==undefined){if(own.metadata.flight!==undefined)throw new Error('Arena has no admitted grounded species');return {metadata:own.metadata,dims:()=>own.dims};}
+    const entry=actors?.species.lookBook.rows.find(candidate=>candidate.metadata.kind===kind);
+    if(actors===undefined||entry===undefined||entry.metadata.flight!==undefined)throw new Error('Arena has no admitted grounded species');
+    return {metadata:entry.metadata,dims:(variant:string)=>{
+      const mapping=entry.variants[variant];if(mapping===undefined)throw new Error('Arena variant lost its body mapping');
+      const body=actors.species.packedBodies.rows.find(row=>row.kind===entry.family&&row.variant===mapping.body);
+      const skeleton=body===undefined?undefined:actors.species.packedBodies.skeletons[body.skeleton];
+      if(skeleton===undefined)throw new Error('Arena variant lost its actual skeleton dimensions');
+      return skeleton.dims;
+    }};
+  });
   const recipes=rows.flatMap(entry=>[...entry.metadata.variants,...entry.metadata.spawnOnly??[]].map(variant=>{
-    const mapping=entry.variants[variant.id];if(mapping===undefined)throw new Error('Arena variant lost its body mapping');
-    const body=actors.species.packedBodies.rows.find(row=>row.kind===entry.family&&row.variant===mapping.body);
-    const skeleton=body===undefined?undefined:actors.species.packedBodies.skeletons[body.skeleton];
-    if(skeleton===undefined)throw new Error('Arena variant lost its actual skeleton dimensions');
-    const species=entry.metadata;
+    const species=entry.metadata,dims=entry.dims(variant.id);
     return v.parse(nativeBodySchema('axis'),{kind:species.kind,label:variant.label||species.label,variant:variant.id,rarity:variant.rarity,
       hp:variant.hp??species.tuning?.hp??(species.aggressive===true?100:60),aggressive:species.aggressive??false,
-      dims:structuredClone(skeleton.dims),mods:variantMods(species,variant),...(species.lockable===undefined?{}:{lockable:species.lockable})});
+      dims:structuredClone(dims),mods:variantMods(species,variant),...(species.lockable===undefined?{}:{lockable:species.lockable})});
   }));
   return {species:rows.map(row=>row.metadata),recipes};
 }

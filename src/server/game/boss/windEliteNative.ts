@@ -98,7 +98,7 @@ function planRows(product: Pick<ShardFolder, 'section' | 'has'>, elites?: WindEl
   return profile === undefined ? null : { profile, strikes, rock: v.parse(Rock, rock).rock };
 }
 /** The body a world lends it, if it flies at all. It's a grounded body lifted by its law, and a motor would stand at its spawn and stop a player. */
-export async function readWindIntake(product: Pick<ShardFolder, 'section' | 'has' | 'json'>, actors: string, elites?: WindEliteInput): Promise<EncounterIntake> {
+export async function readWindIntake(product: Pick<ShardFolder, 'section' | 'has' | 'json'> & Partial<Pick<ShardFolder, 'shardfile'>>, actors: string, elites?: WindEliteInput): Promise<EncounterIntake> {
   const rows = planRows(product, elites);
   if (rows === null) return { species: [], recipes: [] };
   return { ...await readEncounterIntake(product, [rows.profile.kind], actors), motorless: [rows.profile.kind] };

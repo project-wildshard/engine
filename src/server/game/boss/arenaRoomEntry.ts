@@ -120,7 +120,7 @@ export function arenaEntryBrain(product: Pick<ShardFolder, 'shardfile' | 'has' |
 }
 
 /** The room's body comes from the admitted creature book. Older products carry a server body file. */
-export async function prepareArenaBody(product: Pick<ShardFolder, 'hasFile' | 'file' | 'json'>, { kind, variant }: ArenaEntryRow['body']): Promise<AnimalSimSpec> {
+export async function prepareArenaBody(product: Pick<ShardFolder, 'hasFile' | 'file' | 'json'> & Partial<Pick<ShardFolder, 'shardfile'>>, { kind, variant }: ArenaEntryRow['body']): Promise<AnimalSimSpec> {
   const legacy = 'server/arena-species.json';
   if (product.hasFile(legacy)) {
     const rows: unknown = JSON.parse(new TextDecoder().decode(await product.file(legacy)));

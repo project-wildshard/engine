@@ -52,7 +52,7 @@ const owners = new WeakMap<SimHost, NativeSlots>();
 export function slotsOf(host: SimHost): NativeSlots | undefined { return owners.get(host); }
 
 /** The slot species' place in the population, when these rows have a slot encounter at all. */
-export async function readSlotIntake(product: Pick<ShardFolder, 'json'>, files: Pick<SlotFiles, 'rows' | 'actors'>): Promise<EncounterIntake> {
+export async function readSlotIntake(product: Pick<ShardFolder, 'json'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: Pick<SlotFiles, 'rows' | 'actors'>): Promise<EncounterIntake> {
   const timing = v.parse(TimedEncountersSchema, await product.json<unknown>(files.rows)), kind = timing.slots.actors?.kind;
   return kind === undefined ? { species: [], recipes: [] } : readEncounterIntake(product, [kind], files.actors);
 }

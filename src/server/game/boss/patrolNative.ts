@@ -106,7 +106,7 @@ export interface PatrolLoans {
 
 /** Conditional riders borrow the page's exact metadata and packed skeleton
  * dimensions. No body, random draw, model build or generated output is made. */
-export async function readPatrolIntake(product:Pick<ShardFolder,'json'>,files:Pick<PatrolRow,'rows'|'actors'>):Promise<EncounterIntake> {
+export async function readPatrolIntake(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,files:Pick<PatrolRow,'rows'|'actors'>):Promise<EncounterIntake> {
   const timed = v.parse(TimedEncountersSchema, await product.json(files.rows));
   const riders = timed.patrol.actors;
   if (riders === undefined) throw new Error('Patrol has no admitted rider declarations');
