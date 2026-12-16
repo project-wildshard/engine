@@ -277,10 +277,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     } },
   'world.dressing': {phase:'world',rank:45,lifetime:'entered',sections:['world/scenes'],install:loadFeature(async()=>{
     const {SceneDressing}=await import('./sceneDressing');
-    return async(ctx)=>{
-      const rows=ctx.product.section('world/scenes').dressing;if(rows===undefined)throw new Error('Dressing feature requires its scene rows');
-      await SceneDressing.install(ctx,await ctx.product.json<unknown>(rows[TIER]));
-    };
+    return dressingInstaller((ctx,input)=>SceneDressing.install(ctx,input));
   })},
   'world.scenes': { phase: 'world', rank: 20, lifetime: 'resident', sections: ['world/scenes'],
     install: loadFeature(async () => {
@@ -361,6 +358,14 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     } else ctx.debug.expose(row.name, ctx.game.runtime);
   } },
 };
+/** `world.dressing`: install the tier's dressing book. HOST-AUDIT S52 (lane gaps-2): the installed dressing is the engine's
+ *  own `harness.dressing` handle (the fight harness reads its sites), in place of a zone's `dressing` debug row. */
+export function dressingInstaller(install:(ctx:ShardContext,input:unknown)=>Promise<unknown>):(ctx:ShardContext)=>Promise<void>{
+  return async(ctx)=>{
+    const rows=ctx.product.section('world/scenes').dressing;if(rows===undefined)throw new Error('Dressing feature requires its scene rows');
+    ctx.debug.expose('harness.dressing',await install(ctx,await ctx.product.json<unknown>(rows[TIER])));
+  };
+}
 /** The installer of an admitted row's kind. */
 function featureOf(kind: AdmittedFeatureRow['kind']): ClientFeature {
   return CLIENT_FEATURES[kind];
@@ -577,6 +582,9 @@ export async function installClientPhase(ctx: ShardContext, plan: AdmittedClient
   // HOST-AUDIT HA20: the senses' crouch (and its touch disc) stand on the entered scope, before the plan's play rows: a page,
   // a regional entry and a data cell's stay each get their product's own, and it leaves with them
   if (phase === 'prepare-play' && lifetime !== 'resident' && ctx.product.has('actors/senses')) installSensesView(ctx, ctx.product.section('actors/senses'));
+  // HOST-AUDIT S52 (lane gaps-2): the runtime's objects as the engine's own harness handle (the fight harness and probe
+  // read `ride` here), in place of a zone's `harness.shard.<level>` debug row
+  if (phase === 'play' && lifetime !== 'resident' && ctx.game.runtime !== undefined) ctx.debug.expose('harness.objects', ctx.game.runtime.objects);
   const live = (): void => {
     if (ctx.scope.disposed || ctx.scope.disposing || resident.disposed || resident.disposing) throw new Error('Client feature owner is disposed');
   };

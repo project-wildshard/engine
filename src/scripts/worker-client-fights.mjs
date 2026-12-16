@@ -845,7 +845,7 @@ async function nightJourney(browser, phone, base, step) {
   await page.evaluate(() => { window.__toasts = []; new MutationObserver(list => { for (const row of list) for (const node of row.addedNodes) if (node.classList?.contains('ws-game-toast')) window.__toasts.push(node.textContent); }).observe(document.body, { childList: true, subtree: true }); window.__workerClientHits(60); });
   for (const flag of ['talked:elder', 'tamed:horse', 'won:kokpar', 'told:tulpar', 'talked:elder:2']) await page.evaluate(wanted => { window.__workerClientFlag(wanted); }, flag);
   const awakeRow = () => page.evaluate(() => window.__workerClientRow('slots.awake.0'));
-  const statues = () => page.evaluate(() => { const set = [...window.__wildshard.shard['nalati.dressing'].sites.values()].map(row => row.sites).find(row => typeof row?.isAwake === 'function'); return set.sites.map((site, index) => ({ x: site.x, y: site.y, z: site.z, awake: set.isAwake(index) })); });
+  const statues = () => page.evaluate(() => { const set = [...window.__wildshard.shard['harness.dressing'].sites.values()].map(row => row.sites).find(row => typeof row?.isAwake === 'function'); return set.sites.map((site, index) => ({ x: site.x, y: site.y, z: site.z, awake: set.isAwake(index) })); });
   await step('the page\'s sky follows the server\'s', async () => {
     const drawn = () => page.evaluate(() => window.__wildshard.shard['nalati.weather']?.weather?.state ?? null), was = await drawn();
     await page.evaluate(() => { window.__workerClientSky('storm'); });
@@ -1044,7 +1044,7 @@ async function wordsJourney(browser, phone, base, step) {
     const horse = await until(page, () => bodyOf(page, 'horse'), 20);
     if (horse === null) return { ok: false, why: 'no horse near' };
     await place(page, horse.x + 1.5, horse.y + 0.6, horse.z);
-    const shown = () => page.evaluate(() => { const list = window.__wildshard.shard['harness.shard.nalati-grasslands']?.ride?.mount?.interactables ?? []; return list.length === 0 ? null : list.map(row => row.label); }), labels = await until(page, shown, 12);
+    const shown = () => page.evaluate(() => { const list = window.__wildshard.shard['harness.objects']?.ride?.mount?.interactables ?? []; return list.length === 0 ? null : list.map(row => row.label); }), labels = await until(page, shown, 12);
     return { ok: labels !== null && !labels.some(row => row.includes('creature:')), labels: labels?.slice(0, 4) };
   });
   await step('a tie\'s press gets its line on the page', async () => {
