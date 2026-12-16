@@ -58,3 +58,18 @@ test('G8: a page follows the Titan with the law gone from his program, and draws
     expect(page.tied).toBe(true); expect(page.hp).toBe(780);
   } finally { host.scope.dispose(); }
 });
+
+test('G8: a page follows a brain-run Titan whose build names no attack program at all (titan on)', () => {
+  const host = createSimHost({ ...SIM_LEVEL, entities: [] }, { rapier });
+  try {
+    lendNalatiPasture(host.scope);
+    const rows: ArenaScriptData = { ...data, programs: { wind: data.programs.wind } };
+    expect(() => fight(host, rows, false)).toThrow(/Missing encounter command program/);
+    const page = fight(host, rows, true);
+    expect(page.tied).toBe(false);
+    page.hear(OPEN_ARENA_VIEW.look, [1, 0.8, 0.2, 0, 1, 1, 1, -1, 780, 1, 3, 1, 0.85, -17.8, 25.9, 9, ...page.lookWord().slice(16)]);
+    expect(page.tied).toBe(true); expect(page.hp).toBe(780);
+    for (let i = 0; i < 30; i++) page.followFrame(1 / 30, i / 30);
+    expect(page.hp).toBe(780);
+  } finally { host.scope.dispose(); }
+});

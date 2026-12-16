@@ -200,8 +200,8 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
     this.groundAt = ctx.ground ?? heightAt; this.windNow = ctx.wind ?? wind;
     this.clockRandom=ctx.ai();
     this.scope=ctx.scope;this.data = data; this.pose={...data.pose};
-    // HA18 (format 0.114): a brain-run fight names no attack program; this old fight needs one and says so
-    if(data.programs.attack===undefined)throw new Error('Missing encounter command program');
+    // HA18: a brain-run fight names no attack program. The fight that decides refuses it below; a page that follows needs
+    // none (titan-11), so nothing refuses it here (v0.1.149's page showed its error card on the Titan with `titan` on)
     const clocks=this.data.clocks;
     const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack?.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
     const decides=ctx.follows!==true;
