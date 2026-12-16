@@ -9,3 +9,6 @@ readers (ending at engine `plan/int-0117`) typecheck against 0.117
 alone; then to format `plan/int-0118` after the 0.118 readers. No
 delete commits. When main pins 0.118.0, drop the patch and its
 `patchedDependencies` row. Full record: meta W4-integrate.md.
+
+- dw-books' two SECTION_HOSTS rows (`models/baked-blocks`,
+  `models/displays`) go in with the 0.117 patch, as its checklist asks.

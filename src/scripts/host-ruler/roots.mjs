@@ -23,6 +23,9 @@ export const SECTION_HOSTS = Object.freeze({
   'explore/catalogue': ['src/client/game/models/explorerCatalogue.ts#explorerRoster'],
   'collections/displays': ['src/client/game/models/collectionDisplay.ts#CollectionCatalogue'],
   'models/island-library': ['src/client/game/models/islandLibrary.ts#IslandLibrary'],
+  // HOST-AUDIT HA11 (lane dw-books, 0.117): the generic book sections take the rows of the two above
+  'models/baked-blocks': ['src/client/game/models/islandLibrary.ts#IslandLibrary'],
+  'models/displays': ['src/client/game/models/collectionDisplay.ts#CollectionCatalogue'],
   'models/library': [], // HOST-AUDIT HA11 (0.93.0): admitted; the engine reads it at its E step.
   'world/trees': ['src/client/game/models/treeSet.ts#folderTreeSet', 'src/client/game/shardfile/forestPage.ts#placeForestPageModels'],
   'look/painted': ['src/client/game/looks/paintedLook.ts#folderPaintedLook'],
