@@ -19,6 +19,7 @@ test.skipIf(OFF === undefined || ON === undefined)('Nine with items on reads the
   expect(grapple).toEqual(await off.json<unknown>(JIAN));
   expect(() => { validateRegisteredJson(FEI_ZHUA, grapple); }).not.toThrow();
   const declared = heldArmsOf(off);
+  if (!('primary' in declared)) throw new Error('Nine declares its primary'); // integrate: narrow the arms union
   expect(heldArmsOf(on)).toEqual({ ...declared, primary: { ...declared.primary, file: FEI_ZHUA } });
   expect(armsSlots(on.shardfile.items)?.slots).toEqual([
     { id: 'jian', kind: 'blade', item: 'weapon.jian', source: { kind: 'starter', blade: 'wood', viewmodel: 'declared', framing: FEI_ZHUA } },

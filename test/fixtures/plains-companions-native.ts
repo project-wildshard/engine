@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { pageRidingRows } from '../../src/shared/game/riding/mountSession';
 import {MountCompanions,companionToName} from '../../src/shared/game/riding/companions';
 import {mountedPlayerOf} from '../../src/server/game/riding/native';
 import {nativeTamingOf} from '../../src/server/game/riding/nativeTaming';
@@ -22,7 +23,8 @@ const Saved=v.strictObject({version:v.literal(1),names:v.record(id,v.pipe(v.stri
  * whistle-state assignment. Newly bonded horses must come from real taming. */
 export function withNalatiCompanions(prepare:PrepareHeadlessRuntime):PrepareHeadlessRuntime {return async preparation=>{
   const base=await prepare(preparation);
-  const rows=v.parse(ClientRidingSessionSchema,await preparation.product.json('riding/session.json'));
+  const product=preparation.product,file=product.hasFile('riding/session.json')?v.parse(ClientRidingSessionSchema,await product.json('riding/session.json')):null;
+  const rows=pageRidingRows(product.shardfile,product.has('world/tags')?product.section('world/tags'):undefined,file);
   return {...base,install:(host,context)=>{
     base.install(host,context);
     const mounted=mountedPlayerOf(host),taming=nativeTamingOf(host);

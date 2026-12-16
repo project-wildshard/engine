@@ -7,6 +7,9 @@ import { MOUNTED_FIGURE } from './fixtures/liveRenderRows';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import type { ModelContext } from '../src/client/engine/models/model';
 import type { Rng } from '@wildshard/format/seededRng';
+import type { Shardfile } from '@wildshard/format/shardSchema';
+import type { MountSessionRows } from '../src/shared/game/riding/mountSession';
+import type { MountedSpecimenSeatRows } from '@wildshard/format/mountedSpecimenRows';
 
 
 const row = { model: { id: 'fixture/rider', name: 'A rider', category: 'people', pipeline: ['code'], file: 'test/mounted-specimen-factory.test.ts', defaults: {} },
@@ -17,7 +20,7 @@ const define = (input: unknown, fixture: MountedSpecimenPorts): ReturnType<Retur
 function ports(file: unknown, bones: Record<string, Object3D>): { ports: MountedSpecimenPorts; calls: string[] } {
   const calls: string[] = [];
   return { calls, ports: {
-    product: slug => { calls.push(`product ${slug}`); return Promise.resolve({json:name=>{calls.push(`json ${name}`);return Promise.resolve(file);},file:name=>{const bytes=SHAPE_BYTES.get(name);if(bytes===undefined)throw new Error('Missing fixture raw shape');return Promise.resolve(bytes);}}); },
+    product: slug => { calls.push(`product ${slug}`); return Promise.resolve({shardfile:legacyDouble<Pick<Shardfile,'rows'>>({rows:legacyDouble<Shardfile['rows']>({species:[legacyDouble<Shardfile['rows']['species'][number]>({id:'pony',mount:{gaits:{walk:1,gallop:2},session:legacyDouble<MountSessionRows>({figure:file as MountedSpecimenSeatRows})}})]})}),json:name=>{calls.push(`json ${name}`);return Promise.resolve(file);},file:name=>{const bytes=SHAPE_BYTES.get(name);if(bytes===undefined)throw new Error('Missing fixture raw shape');return Promise.resolve(bytes);}}); },
     rig: (_ctx, species, variant, tint) => { calls.push(`rig ${species}/${variant} ${tint}`); return { bones, mesh: new Group() }; },
     figure: (rows, own) => { calls.push(`figure ${rows.mount}`); own(seated); const root = new Object3D(); root.name = 'seated'; return { root }; },
   } };
@@ -55,4 +58,14 @@ test('a mounted specimen admits its seat file again and seats the figure on the 
   await riderless.prepare?.();
   expect(() => riderless.build(ctx, {}, rng)).toThrow('no seat joint');
   expect(bare.calls.some(call => call.startsWith('figure'))).toBe(false);
+});
+
+test('HA17: a mounted specimen with no seat file is seated by its species\' mount session figure, the same rows', async () => {
+  const seat = new Bone(), { ports: fixture, calls } = ports(MOUNTED_FIGURE, { [MOUNTED_FIGURE.mount]: seat });
+  const { json: _json, ...sessionRow } = row, specimen = define(sessionRow, fixture);
+  await specimen.prepare?.(); specimen.build(ctx, {}, rng);
+  expect(calls).toEqual(['product fixture', 'rig pony/grey 0.25', `figure ${MOUNTED_FIGURE.mount}`]);
+  expect(seat.children.map(child => child.name)).toEqual(['seated']);
+  const unknown = define({ ...sessionRow, species: 'mule' }, fixture);
+  await expect(unknown.prepare?.()).rejects.toThrow('no seat file or mount session figure');
 });

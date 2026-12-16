@@ -1,4 +1,5 @@
 import type { ShardContext } from '../shard/context';
+import { MOUNT_SESSION_FILE, pageRidingRows, type RideSessionRows } from '../../../shared/game/riding/mountSession';
 import { installEnteredLevelService } from '../shard/retainedHooks';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { publishEntryOwner, presentEntryOwner, type WorldFrameOwner } from '../../../shared/game/shardfile/entryOwners';
@@ -275,7 +276,7 @@ export interface PageRidingView {
   readonly mounted: boolean; readonly reins: MountedReins;
   update: (dt: number) => void; late: (dt: number) => void; noteShot: (x: number, z: number) => void;
 }
-interface ClientRidingOwner extends WorldFrameOwner { readonly id: string | undefined; readonly rows: v.InferOutput<typeof ClientRidingSessionSchema>; view: PageRidingView | null }
+interface ClientRidingOwner extends WorldFrameOwner { readonly id: string | undefined; readonly rows: RideSessionRows; view: PageRidingView | null }
 const clientSessions = new WeakMap<Scope, ClientRidingOwner>();
 /** Admit the client session before world wiring; body and equipment authorities
  * arrive through their native stages, never through authored callbacks. */
@@ -286,7 +287,9 @@ export async function installClientRiding(ctx: ShardContext, feature: ClientFeat
   const read = product.json;
   const available = (): void => { active(); if (product.json !== read || clientSessions.has(scope) || (feature.owner !== undefined && presentEntryOwner(scope, 'world-frame', feature.owner) !== null)) throw new Error('Riding admission owner changed or already published'); };
   available();
-  const rows = v.parse(ClientRidingSessionSchema, await read.call(product, feature.file));
+  // HA17: a species mount's session has no file; a file leaves the mount's speeds, thrown hit and roads to the mount
+  const file = feature.file === MOUNT_SESSION_FILE ? null : v.parse(ClientRidingSessionSchema, await read.call(product, feature.file));
+  const rows = pageRidingRows(product.shardfile, product.has('world/tags') ? product.section('world/tags') : undefined, file);
   available();
   ReturnProgram.prepareMemory(rows.programs.approach, scope);
   available();

@@ -2125,6 +2125,7 @@
     "src/shared/game/riding/bindingTypes.ts": "shared",
     "src/shared/game/riding/companions.ts": "shared",
     "src/shared/game/riding/entered.ts": "shared",
+    "src/shared/game/riding/mountSession.ts": "shared",
     "src/shared/game/riding/pagePopulation.ts": "shared",
     "src/shared/game/riding/pastureCues.ts": "shared",
     "src/shared/game/riding/physics.ts": "shared",

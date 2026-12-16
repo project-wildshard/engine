@@ -29,6 +29,7 @@ import { questObservation, type ObservedRecords } from '../../../shared/game/que
 import type { QuestStepEffect } from '../../../shared/game/quest/steps';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { mountSeatOf } from '../riding/mountSeat';
+import { mountSessionOf } from '../../../shared/game/riding/mountSession';
 import { registerInstalled } from '../shardfile/installedSides';
 import { productChapterView } from '../../../shared/game/quest/tablePageParts';
 
@@ -67,7 +68,7 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
   const [persistence, riding] = await Promise.all([product.json<unknown>('quests/persistence.json'), product.hasFile(RIDING) ? product.json<unknown>(RIDING) : null]);
   const story = parseChapterStoryPresentation(storyInput), carried = parseCarriedQuest(carriedInput), saved = v.parse(AdventurePersistenceSchema, persistence), decision: Decision | undefined = story.decision;
   return (host, file) => {
-    const counters = saved.counters, bondedFeat = riding === null ? null : v.parse(ClientRidingSessionSchema, riding).naming.bondedFeat;
+    const counters = saved.counters, bondedFeat = riding === null ? mountSessionOf(product.shardfile)?.session.naming.bondedFeat ?? null : v.parse(ClientRidingSessionSchema, riding).naming.bondedFeat;
     const defs = story.chapters.map(id => { const row = shard.quests.quests.find(entry => entry.id === id); if (row === undefined) throw new Error(`Undeclared chapter ${id}`); return questDef(row); });
     const declared = new Set(shard.quests.flags), books = questBooks(host), routes = actRoutes(host);
     const facts = new Map(shard.quests.quests.flatMap(row => row.onComplete?.fact === undefined ? [] : [[row.id, row.onComplete.fact] as const]));

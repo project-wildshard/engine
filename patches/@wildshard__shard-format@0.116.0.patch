@@ -1,25 +1,42 @@
+diff --git a/package.json b/package.json
+index 299a7b63..99aa4313 100644
+--- a/package.json
++++ b/package.json
+@@ -189,7 +189,9 @@
+     "./heldEquipment": "./src/format/heldEquipment.ts",
+     "./heldFinishes": "./src/format/heldFinishes.ts",
+     "./heldGear": "./src/format/heldGear.ts",
+-    "./heldJianDocument": "./src/format/heldJianDocument.ts",
++    "./heldClassDocuments": "./src/format/held-class-documents.ts",
++    "./heldGrappleDocument": "./src/format/heldGrappleDocument.ts",
++    "./heldJianDocument": "./src/format/held-jian-document.ts",
+     "./heldMelee": "./src/format/heldMelee.ts",
+     "./heldView": "./src/format/heldView.ts",
+     "./heldWeaponDocuments": "./src/format/heldWeaponDocuments.ts",
 diff --git a/src/format/clientPlan.ts b/src/format/clientPlan.ts
-index af345df8..678da394 100644
+index af345df8..b3f22498 100644
 --- a/src/format/clientPlan.ts
 +++ b/src/format/clientPlan.ts
 @@ -21,6 +21,12 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
  const finite=v.pipe(v.number(),v.finite()),rgb=v.tuple([finite,finite,finite]);
  const label=v.pipe(v.string(),v.minLength(1),v.maxLength(512));
  const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128), v.regex(/^[a-zA-Z][a-zA-Z0-9.-]*$/u));
-+// HOST-AUDIT HA19 (lane dw-quests, 0.118): a page's entry row names its composition `file` or `pages` row (`table`), once
++// HOST-AUDIT HA19 (lane dw-quests, 0.118): a page's entry row names its composition `file` or `pages` row (`table`), once; (lane nal-quests) a chapter view its two files or its `chapterViews` row
 +const pageFile = v.exactOptional(label), pageRow = v.exactOptional(id);
 +const questContinuationRow = v.pipe(v.strictObject({ kind: v.literal('quest.continuation'), file: pageFile, table: pageRow }), v.check((row): boolean => (row.file === undefined) !== (row.table === undefined), 'a page entry names its file or its table row'));
-+const questWorldRow = v.pipe(v.strictObject({ kind: v.literal('quest.world'), file: pageFile, table: pageRow, ambient: v.exactOptional(id) }), v.check((row): boolean => (row.file === undefined) !== (row.table === undefined), 'a page entry names its file or its table row'));
++const questWorldRow = v.pipe(v.strictObject({ kind: v.literal('quest.world'), file: pageFile, table: pageRow, ambient: v.exactOptional(id) }), v.check((row): boolean => (row.file === undefined) !== (row.table === undefined), 'a page entry names its file or its table row')); const questChapterViewRow = v.pipe(v.strictObject({ kind: v.literal('quest.chapter-view'), chapterView: pageFile, story: pageFile, table: pageRow, arena: id, fight: id, taming: v.exactOptional(id) }), v.check((row): boolean => row.table === undefined ? row.chapterView !== undefined && row.story !== undefined : row.chapterView === undefined && row.story === undefined, 'a chapter view names its two files or its table row'));
 +// HOST-AUDIT HA22 (HA11, HA13): a quest composition's figure rows, and the catalogue and model rows it reads them by
 +const questFigureFiles=v.strictObject({ file: pageFile, draws: id, catalogue: v.exactOptional(label), models: v.exactOptional(label) });
  /** A page-mode texture cap (game/shard/pagePolicy pageModeCap): inputs through `through` are held to `max`. */
  const PageCapSchema = v.strictObject({ through: v.pipe(finite, v.minValue(0)), max: v.pipe(finite, v.minValue(0)) });
  const attribute = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[_a-zA-Z][_a-zA-Z0-9]*$/u));
-@@ -115,15 +121,19 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+@@ -114,16 +120,20 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+   v.strictObject({ kind: v.literal('arena-room.entry'), owner: id, claims: id, reward: id, publish: id, equipment: v.exactOptional(v.literal('held-finishes')) }),
    v.strictObject({ kind: v.literal('taming.entry'), riding: id, publish: id, object: v.exactOptional(id) }),
    v.strictObject({ kind: v.literal('elite.entry'), owner: id, adventure: id, body: id, rock: v.strictObject({ x: finite, z: finite, top: finite }), taming: v.exactOptional(id) }),
-   v.strictObject({ kind: v.literal('quest.chapter-view'), chapterView: label, story: label, arena: id, fight: id, taming: v.exactOptional(id) }),
+-  v.strictObject({ kind: v.literal('quest.chapter-view'), chapterView: label, story: label, arena: id, fight: id, taming: v.exactOptional(id) }),
 -  v.strictObject({ kind: v.literal('quest.continuation'), file: label }),
++  questChapterViewRow,
 +  questContinuationRow,
    v.strictObject({ kind: v.literal('quest.views'), file: label }),
    v.strictObject({ kind: v.literal('view.program'), id, rows: ViewProgramSchema, module: label }),
@@ -40,11 +57,13 @@ index af345df8..678da394 100644
    v.strictObject({kind:v.literal('world.water'),rows:v.pipe(v.array(v.union([v.strictObject({id,surface:WaterSurfaceSchema,geometry:v.pipe(v.string(),v.minLength(1),v.maxLength(256))}),v.strictObject({id,surface:WaterSurfaceSchema,draw:WaterDrawSchema})])),v.minLength(1),v.maxLength(8),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length))}),
    v.strictObject({ kind: v.literal('world.scenes') }),
    v.strictObject({ kind: v.literal('world.baked'), rows: v.pipe(v.array(BakedTilesSchema), v.minLength(1), v.maxLength(4), v.check(rows => new Set(rows.map(row => row.id)).size === rows.length, 'unique baked tile ids')) }),
-@@ -183,12 +193,12 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+@@ -182,13 +192,13 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+   'arena-room.entry'; owner: string; claims: string; reward: string; publish: string; equipment?:
    'held-finishes'; } | { kind: 'taming.entry'; riding: string; publish: string; object?: string; } | { kind:
    'elite.entry'; owner: string; adventure: string; body: string; rock: { x: number; z: number; top: number; };
-   taming?: string; } | { kind: 'quest.chapter-view'; chapterView: string; story: string; arena: string; fight:
+-  taming?: string; } | { kind: 'quest.chapter-view'; chapterView: string; story: string; arena: string; fight:
 -  string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
++  taming?: string; } | { kind: 'quest.chapter-view'; chapterView?: string; story?: string; table?: string; arena: string; fight:
 +  string; taming?: string; } | { kind: 'quest.continuation'; file?: string; table?: string; } | { kind: 'quest.views'; file:
    string; } | { kind: 'view.program'; id: string; rows: v.InferInput<typeof ViewProgramSchema>; module: string;
 -  } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
@@ -58,11 +77,13 @@ index af345df8..678da394 100644
    id: string; surface: v.InferInput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferInput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferInput<typeof BakedSourceSchema>;
    desktop: v.InferInput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number; floor?:
-@@ -243,12 +253,12 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+@@ -242,13 +252,13 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+   'arena-room.entry'; owner: string; claims: string; reward: string; publish: string; equipment?:
    'held-finishes'; } | { kind: 'taming.entry'; riding: string; publish: string; object?: string; } | { kind:
    'elite.entry'; owner: string; adventure: string; body: string; rock: { x: number; z: number; top: number; };
-   taming?: string; } | { kind: 'quest.chapter-view'; chapterView: string; story: string; arena: string; fight:
+-  taming?: string; } | { kind: 'quest.chapter-view'; chapterView: string; story: string; arena: string; fight:
 -  string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
++  taming?: string; } | { kind: 'quest.chapter-view'; chapterView?: string; story?: string; table?: string; arena: string; fight:
 +  string; taming?: string; } | { kind: 'quest.continuation'; file?: string; table?: string; } | { kind: 'quest.views'; file:
    string; } | { kind: 'view.program'; id: string; rows: v.InferOutput<typeof ViewProgramSchema>; module: string;
 -  } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
@@ -76,6 +97,524 @@ index af345df8..678da394 100644
    id: string; surface: v.InferOutput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferOutput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferOutput<typeof BakedSourceSchema>;
    desktop: v.InferOutput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number;
+diff --git a/src/format/creature-mount-session.ts b/src/format/creature-mount-session.ts
+new file mode 100644
+index 00000000..1731089e
+--- /dev/null
++++ b/src/format/creature-mount-session.ts
+@@ -0,0 +1,195 @@
++// oxlint-disable unicorn/max-nested-calls, eslint/id-length -- valibot schemas nest their pieces; x and z are the ground's axes
++/**
++ * HOST-AUDIT HA17 (G9): a mount's page session, on its species `mount` row. Any zone with a mount writes it in place of
++ * a `riding.session` plan row with its `riding/session.json`, a `riding/mounted-figure.json` and a `taming.entry` row:
++ * the programs the page runs (the approach, the breaking, the ride, their initial values) and the reins' look, the
++ * preset (mode, labels, taming and action rows), where a bonded mount rests and the taming rail, the naming panel, the
++ * owner other plan rows name it by, the taming it publishes, and the figure seated on it. Its speeds, thrown hit and
++ * roads are the mount's own `gaits`, `thrown` and `roads`; a mount whose server never throws its rider (no `thrown`)
++ * names the page's thrown hit on its session instead.
++ */
++import {
++  check,
++  exactOptional,
++  integer,
++  intersect,
++  maxLength,
++  maxValue,
++  minLength,
++  minValue,
++  number,
++  pipe,
++  record,
++  regex,
++  strictObject,
++  string,
++  unknown,
++} from 'valibot'
++
++import { MOUNT_RIDE_FIELDS } from './creature-mount-ride.ts'
++import { isJsonData } from './json.ts'
++import { MountedSpecimenSeatSchema } from './mountedSpecimenRows.ts'
++import { ReturnProgramSchema } from './namedJsonContracts.ts'
++import { PanelDefinitionSchema } from './panelTemplate.ts'
++import { ReturnProgramDocumentSchema } from './returnProgramDocument.ts'
++import {
++  PageRidingPresetSchema,
++  PageTamingBindingSchema,
++  ReinPresentationSchema,
++} from './riding.ts'
++
++import type { MountedSpecimenSeatRows } from './mountedSpecimenRows.ts'
++import type { PanelDefinition } from './panelTemplate.ts'
++import type { ReturnProgramDocument } from './returnProgramDocument.ts'
++import type {
++  ClientRidingSessionRows,
++  PageRidingPresetRows,
++  PageTamingBindingRows,
++  ReinPresentationRows,
++} from './riding.ts'
++import type { GenericSchema } from 'valibot'
++
++/** A point on the ground (metres), and a resting one facing a point. */
++type MountPoint = ClientRidingSessionRows['taming']['rail']
++type MountRest = ClientRidingSessionRows['rest']
++/** HA17: a mount's page session (above). */
++interface MountSession {
++  /** The entry owner other plan rows name the ride by (a stealth or elite entry's `riding`) */
++  owner?: string
++  preset: PageRidingPresetRows
++  programs: {
++    approach: ReturnProgramDocument
++    breaking: ReturnProgramDocument
++    riding: ReturnProgramDocument
++    initial: Record<string, number>
++    reins: ReinPresentationRows
++  }
++  rest: MountRest
++  /** The taming binding and rail; `publish` names the taming owner (under the session's owner), `object` its debug name */
++  taming: {
++    binding: PageTamingBindingRows
++    rail: MountPoint
++    publish?: string
++    object?: string
++  }
++  naming: {
++    panel: PanelDefinition
++    action: string
++    maximum: number
++    notice: string
++    bondedFeat: string
++  }
++  /** The figure seated on the mount (the page's rider and the Explorer's specimen) */
++  figure?: MountedSpecimenSeatRows
++  /** The page's thrown hit, for a mount with no `thrown` of its own */
++  thrown?: { damage: number; label: string }
++}
++
++const ONE = 1
++const point = strictObject({ x: number(), z: number() })
++const MAX_NAME = 128
++const MAX_ID = 128
++/** An entry owner id (`clientPlan.ts`'s). */
++const id = pipe(
++  string(),
++  minLength(ONE),
++  maxLength(MAX_ID),
++  regex(/^[a-zA-Z][a-zA-Z0-9.-]*$/u),
++)
++const returnProgram: GenericSchema<unknown, ReturnProgramDocument> = pipe(
++  unknown(),
++  check(isJsonData),
++  intersect([ReturnProgramSchema, ReturnProgramDocumentSchema]),
++)
++/** HA17: a mount's page session (above). */
++const MountSessionSchema: GenericSchema<unknown, MountSession> = pipe(
++  unknown(),
++  check(isJsonData),
++  strictObject(
++    {
++      owner: exactOptional(id),
++      preset: PageRidingPresetSchema,
++      programs: strictObject({
++        approach: returnProgram,
++        breaking: returnProgram,
++        riding: returnProgram,
++        initial: record(string(), number()),
++        reins: ReinPresentationSchema,
++      }),
++      rest: strictObject({ ...point.entries, face: point }),
++      taming: strictObject({
++        binding: PageTamingBindingSchema,
++        rail: point,
++        publish: exactOptional(id),
++        object: exactOptional(id),
++      }),
++      naming: strictObject({
++        panel: PanelDefinitionSchema,
++        action: string(),
++        maximum: pipe(number(), integer(), minValue(ONE), maxValue(MAX_NAME)),
++        notice: string(),
++        bondedFeat: string(),
++      }),
++      figure: exactOptional(MountedSpecimenSeatSchema),
++      thrown: MOUNT_RIDE_FIELDS.thrown,
++    },
++    'Unknown mount session field',
++  ),
++)
++
++/** The parts of a species row the session rules read. */
++interface SessionSpecies {
++  readonly id: string
++  readonly mount?: {
++    readonly thrown?: unknown
++    readonly session?: {
++      readonly owner?: string
++      readonly thrown?: unknown
++      readonly taming?: { readonly publish?: string; readonly object?: string }
++    }
++  }
++}
++
++/** One session's refusals. */
++function sessionRules(row: SessionSpecies): string[] {
++  const session = row.mount?.session
++  const thrown = row.mount?.thrown !== undefined
++  const own = session?.thrown !== undefined
++  const checks: readonly (readonly [boolean, string])[] = [
++    [!thrown && !own, 'needs a thrown hit'],
++    [thrown && own, "repeats the mount's thrown hit"],
++    [
++      session?.taming?.publish !== undefined && session.owner === undefined,
++      'publishes its taming with no owner',
++    ],
++    [
++      session?.taming?.object !== undefined &&
++        session.taming.publish === undefined,
++      'names a taming object it does not publish',
++    ],
++  ]
++  return checks
++    .filter(([refused]: readonly [boolean, string]): boolean => refused)
++    .map(
++      ([, why]: readonly [boolean, string]): string =>
++        `Mount session on ${row.id} ${why}`,
++    )
++}
++
++/** HA17: one session a shard, with one thrown hit (the mount's or its own); a published taming under the session's owner. */
++function mountSessionRules(species: readonly SessionSpecies[]): string[] {
++  const sessions = species.filter(
++    (row: SessionSpecies): boolean => row.mount?.session !== undefined,
++  )
++  return [
++    ...(sessions.length > ONE
++      ? [
++          `One mount session a shard: ${sessions.map((row: SessionSpecies): string => row.id).join(', ')}`,
++        ]
++      : []),
++    ...sessions.flatMap((row: SessionSpecies): string[] => sessionRules(row)),
++  ]
++}
++
++export { MountSessionSchema, mountSessionRules }
++export type { MountPoint, MountSession }
+diff --git a/src/format/creature-mount.ts b/src/format/creature-mount.ts
+index ff1f6b84..e99ef197 100644
+--- a/src/format/creature-mount.ts
++++ b/src/format/creature-mount.ts
+@@ -11,11 +11,16 @@ import {
+ } from 'valibot'
+ 
+ import { MOUNT_RIDE_FIELDS } from './creature-mount-ride.ts'
++import {
++  MountSessionSchema,
++  mountSessionRules,
++} from './creature-mount-session.ts'
+ import { creatureContract } from './creature-skeletons.ts'
+ import { CreatureSocketNameSchema } from './creature-volumes.ts'
+ 
+ import type { CreatureSkeleton } from './creature-layers.ts'
+ import type { MountRelease, MountSpook } from './creature-mount-ride.ts'
++import type { MountSession } from './creature-mount-session.ts'
+ import type { CreatureTrail } from './creature-skeletons.ts'
+ import type { GenericSchema } from 'valibot'
+ 
+@@ -63,8 +68,13 @@ interface CreatureMount {
+   dismount?: { side: number; thrown?: number }
+   /** HA17: the creature signals that spook it, and how long it bolts. */
+   spook?: MountSpook
++  /** HA17: the page's session for riding it (`creature-mount-session.ts`): one a shard. */
++  session?: MountSession
+ }
+ 
++/** A mount row as written: its session is admitted JSON. */
++type CreatureMountInput = Omit<CreatureMount, 'session'> & { session?: unknown }
++
+ const gait = pipe(number(), finite(), minValue(ZERO), maxValue(MAX_GAIT))
+ const gaitsObject = strictObject(
+   {
+@@ -84,23 +94,33 @@ function rising(gaits: Readonly<MountGaits>): boolean {
+       at === ZERO || step > (steps[at - PREVIOUS] ?? step),
+   )
+ }
+-const CreatureMountSchema: GenericSchema<CreatureMount> = strictObject(
+-  {
+-    seat: exactOptional(CreatureSocketNameSchema),
+-    gaits: pipe(
+-      gaitsObject,
+-      check(rising, 'Mount gaits rise from walk to gallop'),
+-    ),
+-    fly: exactOptional(boolean()),
+-    ...MOUNT_RIDE_FIELDS,
+-  },
+-  'Unknown mount field',
+-)
++const CreatureMountSchema: GenericSchema<CreatureMountInput, CreatureMount> =
++  strictObject(
++    {
++      seat: exactOptional(CreatureSocketNameSchema),
++      gaits: pipe(
++        gaitsObject,
++        check(rising, 'Mount gaits rise from walk to gallop'),
++      ),
++      fly: exactOptional(boolean()),
++      ...MOUNT_RIDE_FIELDS,
++      session: exactOptional(MountSessionSchema),
++    },
++    'Unknown mount field',
++  )
+ 
+ /** The parts of a species row the mount rules read. */
+ interface MountedSpecies {
+   readonly id: string
+-  readonly mount?: { readonly seat?: string; readonly fly?: boolean }
++  readonly mount?: {
++    readonly seat?: string
++    readonly fly?: boolean
++    readonly thrown?: unknown
++    readonly session?: {
++      readonly owner?: string
++      readonly taming?: { readonly publish?: string; readonly object?: string }
++    }
++  }
+   readonly flight?: unknown
+   readonly body?: {
+     readonly skeleton?: CreatureSkeleton
+@@ -130,7 +150,8 @@ function seatKnown(seat: string, body: MountedSpecies['body']): boolean {
+ }
+ 
+ /** Each mount's references, as named refusals: a body to sit on, a seat it has, and a flight row to fly with. */
+-function creatureMountRules(species: readonly MountedSpecies[]): string[] {
++
++function seatRules(species: readonly MountedSpecies[]): string[] {
+   return species.flatMap((row: MountedSpecies): string[] => {
+     const { mount, body, id } = row
+     if (mount === undefined) {
+@@ -149,6 +170,11 @@ function creatureMountRules(species: readonly MountedSpecies[]): string[] {
+   })
+ }
+ 
+-export type { CreatureMount, MountGaits }
++/** The mount rows' refusals: each seat's, and the session's (one a shard). */
++function creatureMountRules(species: readonly MountedSpecies[]): string[] {
++  return [...seatRules(species), ...mountSessionRules(species)]
++}
++
++export type { CreatureMount, CreatureMountInput, MountGaits }
+ export type { MountRelease } from './creature-mount-ride.ts'
+ export { CreatureMountSchema, DEFAULT_SEAT, creatureMountRules }
+diff --git a/src/format/eliteFeature.ts b/src/format/eliteFeature.ts
+index d65b2b8f..2b9f0cc0 100644
+--- a/src/format/eliteFeature.ts
++++ b/src/format/eliteFeature.ts
+@@ -14,6 +14,21 @@ const definition: v.GenericSchema<RawRowsInput['fights'][number]['def'], RawRows
+   once: v.exactOptional(v.boolean()), signature: text, phase2: text,
+   drop: v.strictObject({ skin: v.nullable(id), skinName: text, weapon: id, blurb: text, trophyName: v.exactOptional(text) }),
+ });
++/**
++ * HOST-AUDIT HA18 (format 0.118): an elite fight's own rows on its `combat/encounters` row (its `elite` piece), so a
++ * fight whose law is a brain needs no `actors/elites` row: its definition (name, lair, radii, rule, respawn, drop), what
++ * its body observes (the program's `observed` fields), its forced moves (`forces`, the `act` entry's signals) and its
++ * modes (the brain memory slot `mode` names them, by index).
++ */
++type EliteRowKeys = 'def' | 'kind' | 'variant' | 'observations' | 'forces' | 'defaultForce' | 'modes' | 'mode';
++/** An encounter row's `elite` piece (HA18 0.118): an `actors/elites` fight's own rows. */
++export type EncounterElite = Pick<RawRows['fights'][number], EliteRowKeys>;
++export const EncounterEliteSchema: v.GenericSchema<Pick<RawRowsInput['fights'][number], EliteRowKeys>, EncounterElite> = v.strictObject({
++  def: definition, kind: id, variant: id,
++  observations: v.pipe(v.array(v.strictObject({ field: id, source: v.picklist(['engaged', 'leashing', 'phase2', 'clock', 'god', 'dusk', 'night']) })), v.maxLength(16)),
++  forces: v.record(id, finite), defaultForce: finite,
++  modes: v.pipe(v.array(id), v.minLength(1), v.maxLength(32)), mode: id,
++});
+ /** Entered elite pickup and score presentation; rewards and bodies retain their callers. */
+ export const EliteEnteredPresentationSchema: v.GenericSchema<EliteEnteredPresentationInput, EliteEnteredPresentation> = v.record(id, v.strictObject({
+   prompt: text, toast: text, hum: v.boolean(),
+diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
+index 7fb9279d..8e7c2b14 100644
+--- a/src/format/encounter-brain.ts
++++ b/src/format/encounter-brain.ts
+@@ -46,6 +46,7 @@ import { returnProjectionV2Layout } from './returnProjectionV2.ts'
+ 
+ import type { ReturnProjectionV2Batch } from './returnProjectionV2.ts'
+ import type { ExactOptionalSchema, GenericSchema } from 'valibot'
++import { EncounterEliteSchema, type EncounterElite } from './eliteFeature.ts'
+ 
+ const NONE = 0
+ const ONE = 1
+@@ -133,6 +134,7 @@ type Brain = {
+   wind?: true
+   elite?: true
+   howler?: true
++  script?: BrainScript
+   arrows?: BrainArrows
+   variants?: string[]
+ }
+@@ -179,7 +181,13 @@ type BrainShares = {
+   batch?: ReturnProjectionV2Batch
+ }
+ /** What an encounter row gains. */
+-type BrainFight = { brain?: Brain; floor?: Floor }
++/**
++ * HA18 (0.118): a brain in a spawn-script guest's place (Pine's elites): the guest's reads the frame had no names for
++ * (`SCRIPT_FIELDS`), and with `bank: 'guest'` its draws are the guest's own stream (the binding's v2 RNG continuation,
++ * algorithm 2, lent in the projection's rng bank) rather than the shared creature stream's Mulberry32.
++ */
++type BrainScript = { bank?: 'guest' }
++type BrainFight = { brain?: Brain; floor?: Floor; elite?: EncounterElite }
+ 
+ type Optional<Value> = ExactOptionalSchema<GenericSchema<Value>, undefined>
+ type BrainFightEntries = {
+@@ -401,6 +409,27 @@ function clockFields(brain: Readonly<Brain>): string[] {
+   ]
+ }
+ 
++/**
++ * HA18 (0.118): a `script` brain's guest reads, after every earlier piece's fields: the guest's strike clock, its body's
++ * seed and last hit, the target's yaw, the calling body's handle (one law may answer several: the Imperial Bull's main
++ * and rivals), the target's handle (0: none), the distance to it, and the program's `clock`, `call`, `callYaw`, `dusk`
++ * and `night` fields (0 when the program has none).
++ */
++const SCRIPT_FIELDS: readonly string[] = Object.freeze([
++  'script.strikeTime',
++  'script.seed',
++  'script.lastHit',
++  'script.targetYaw',
++  'script.self',
++  'script.target',
++  'script.distance',
++  'script.clock',
++  'script.call',
++  'script.callYaw',
++  'script.dusk',
++  'script.night',
++])
++
+ /** HA18 (0.114): the fields a brain's pieces add, after the add slots, so a brain without them keeps its frame. */
+ function pieceFields(brain: Readonly<Brain>): string[] {
+   const tracked = Array.from(
+@@ -418,6 +447,7 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+     ]),
+     ...presenceFields(brain),
+     ...clockFields(brain),
++    ...(brain.script === undefined ? [] : SCRIPT_FIELDS),
+   ]
+ }
+ 
+@@ -576,6 +606,9 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+     elite: exactOptional(literal(true)),
+     // HA18 (0.116): a howler elite (Nalati's Kokbori) reads its target's look, crouch and grass, and its last hit
+     howler: exactOptional(literal(true)),
++    // HA18 (0.118): a brain in a spawn-script guest's place (Pine's elites) reads the guest's reads (`script.*`), and
++    // with `bank: 'guest'` draws the guest's own stream
++    script: exactOptional(strictObject({ bank: exactOptional(literal('guest')) })),
+     // HA18 (0.115): arrows its adds loose (`loose`, the `shot` entry, `aim`), flown by the host from its rows
+     arrows: exactOptional(strictObject({ rows: ref })),
+     // HA18 (0.115): the spawn variants its `add` verb stands, by spot (a patrol's rider and its captain); unsaid, an
+@@ -622,6 +655,8 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+ const BRAIN_FIGHT_ENTRIES: BrainFightEntries = {
+   brain: exactOptional(BrainSchema),
+   floor: exactOptional(FloorSchema),
++  // HA18 (0.118): an elite fight's own rows (`eliteFeature.ts`), so its fight needs no `actors/elites` row
++  elite: exactOptional(EncounterEliteSchema),
+ }
+ 
+ /**
+@@ -920,13 +955,17 @@ function brainProgramErrors(
+     : [`${where} brain program is compiled to its brain's frame`]
+ }
+ 
+-/** Whether a brain names no more strikes than the file has rows for (cross-section). */
++/**
++ * Whether a brain names no more strikes than the file has rows for (cross-section). HA18 (0.118, lane pine-elites-4):
++ * a `script` brain's strikes are its spawn-script guest's own (the program's `strikes`, each with its inline row), which
++ * the engine resolves from the guest's rows, so the file's strike rows do not hold them.
++ */
+ function brainStrikeErrors(
+   where: string,
+   brain: Readonly<Brain> | undefined,
+   strikes: ReadonlySet<string> | undefined,
+ ): string[] {
+-  if (brain === undefined || strikes === undefined) {
++  if (brain === undefined || strikes === undefined || brain.script !== undefined) {
+     return []
+   }
+   return brain.strikes
+@@ -946,6 +985,7 @@ export {
+   brainFrame,
+   brainProgramErrors,
+   brainStrikeErrors,
++  SCRIPT_FIELDS,
+ }
+ export type {
+   Brain,
+@@ -955,6 +995,7 @@ export type {
+   BrainFight,
+   BrainProgram,
+   BrainRows,
++  BrainScript,
+   BrainWeather,
+   Floor,
+   Raised,
+diff --git a/src/format/explorerCatalogue.ts b/src/format/explorerCatalogue.ts
+index 28a5d35a..bea570d8 100644
+--- a/src/format/explorerCatalogue.ts
++++ b/src/format/explorerCatalogue.ts
+@@ -3,11 +3,19 @@ import { isJsonData } from './json.ts';
+ import { SocketRigCreatureSchema } from './socketRigCreature.ts';
+ import { FigureAtlasSchema } from './figures.ts';
+ import { MountedSpecimenSchema } from './mountedSpecimenRows.ts';
++import { HeldGearSchema } from './heldGear.ts';
++import type { HeldGearRows } from './heldGear.ts';
++import { HeldGraphCardsSchema } from './heldArms.ts';
++import type { HeldGraphCardsRows } from './heldArms.ts';
+ 
+ const text = v.pipe(v.string(), v.minLength(1), v.maxLength(512));
+ const finite = v.pipe(v.number(), v.finite(), v.minValue(-1e6), v.maxValue(1e6));
+ const count = v.pipe(finite, v.integer(), v.minValue(0));
+ const pipeline = v.picklist(['code', 'blender', 'trellis', 'hunyuan', 'cc0']);
++/** HOST-AUDIT HA14: the held gear cards and models an equipment row may carry (the `held/gear` section's rows). */
++const heldGear = v.exactOptional(HeldGearSchema);
++/** HOST-AUDIT HA14 (lane ha14-3): the card book a held row may carry (a held cards file's rows). */
++const heldBook = v.exactOptional(HeldGraphCardsSchema);
+ const meta = {
+   id: v.exactOptional(text), name: v.exactOptional(text), file: v.exactOptional(text),
+   category: v.exactOptional(v.picklist(['buildings', 'nature', 'creatures', 'people', 'gear', 'props'])),
+@@ -22,7 +30,8 @@ export const ExplorerCatalogueSchema: v.GenericSchema<ExplorerCatalogueInput, Ex
+   v.strictObject({ version: v.literal(1), entries: v.pipe(v.array(v.variant('kind', [
+     v.strictObject({ ...meta, kind: v.literal('species'), species: text, spawnOnly: v.exactOptional(v.boolean()) }),
+     v.strictObject({ ...meta, kind: v.literal('rigs'), library: text }),
+-    v.strictObject({ ...meta, kind: v.literal('held'), item: text, cards: v.exactOptional(text) }),
++    // HOST-AUDIT HA14 (lane ha14-3): the row's own card `book` in place of a one-zone cards file (Nine's models/held-cards.json); the book wins over a file
++    v.strictObject({ ...meta, kind: v.literal('held'), item: text, cards: v.exactOptional(text), book: heldBook }),
+     v.strictObject({ ...meta, kind: v.literal('npc'), npc: text }),
+     v.strictObject({ ...meta, kind: v.literal('scene'), part: text }),
+     v.strictObject({ ...meta, kind: v.literal('library'), library: text, model: text }),
+@@ -35,7 +44,7 @@ export const ExplorerCatalogueSchema: v.GenericSchema<ExplorerCatalogueInput, Ex
+     v.strictObject({ ...meta, kind: v.literal('kit-figure'), atlases: v.pipe(v.record(text, v.strictObject({ label: text, phone: FigureAtlasSchema, desktop: FigureAtlasSchema })),
+       v.check(rows => Object.keys(rows).length > 0, 'at least one figure atlas'), v.maxEntries(16)) }),
+     v.strictObject({ ...meta, kind: v.literal('socket-creature'), rows: SocketRigCreatureSchema }),
+-    v.strictObject({ ...meta, kind: v.literal('equipment') }),
++    v.strictObject({ ...meta, kind: v.literal('equipment'), gear: heldGear }),
+     v.strictObject({ ...meta, kind: v.literal('specimen'), books:v.strictObject({phone:text,desktop:text}), model:text,tierCopies:v.exactOptional(v.strictObject({phone:count,desktop:count})) }),
+     // a cloud body's specimen (game/boss/encounterView `cloudBodySpecimen`) from its product rows (format/encounterRows CloudSpecimenSchema)
+     v.strictObject({ ...meta, kind: v.literal('cloud'), json: text }),
+@@ -85,6 +94,8 @@ interface ExplorerCatalogueFields {
+         item: string;
+         /** Existing graph card book; its product, primary and view must match. */
+         cards?: string;
++        /** The card book itself, in place of a cards file (HOST-AUDIT HA14). */
++        book?: HeldGraphCardsRows;
+     } & {
+         id?: string;
+         name?: string;
+@@ -237,6 +248,7 @@ interface ExplorerCatalogueFields {
+         drawnAs?: 'single' | 'merged' | 'instanced' | 'skinned' | 'batched';
+     }) | ({
+         kind: 'equipment';
++        gear?: HeldGearRows;
+     } & {
+         id?: string;
+         name?: string;
 diff --git a/src/format/format-migration-population.ts b/src/format/format-migration-population.ts
 index 78ff3acc..1787750e 100644
 --- a/src/format/format-migration-population.ts
@@ -89,8 +628,852 @@ index 78ff3acc..1787750e 100644
      migration: undefined,
      uses: (shard: Readonly<{ index: unknown }>): boolean => {
        const { index } = shard
+diff --git a/src/format/held-class-documents.ts b/src/format/held-class-documents.ts
+new file mode 100644
+index 00000000..0c517603
+--- /dev/null
++++ b/src/format/held-class-documents.ts
+@@ -0,0 +1,130 @@
++/**
++ * HOST-AUDIT HA14 (G7): the held class documents a ranged item's held presentation is written in, so no zone needs a
++ * `held/equipment` section of its own. A `combat/items` row names its document by `held`
++ * (`items/held/<class>/<id>.json`); the class picks the schema:
++ *
++ * - **launcher**: a string-and-stock launcher (a crossbow): its model pool, hierarchy, view, hands, string, tracer and
++ *   glance rows (`launcher`) and their tuning (`tuning`). One launcher document may also carry the shard's held
++ *   **rig** (`rig`): the hands, coat and the playback, input, sight and action programs every held item is posed by,
++ *   and the hand tool's look.
++ * - **firearm**: either a mounted firearm page (`HeldFirearmPageSchema`) or a cartridge firearm's rows (`firearm`, its
++ *   pool, model, hands, view and asset) and their tuning (`tuning`).
++ *
++ * The engine assembles the held presentation from the rows' documents; the parts are the `held/equipment` section's,
++ * one owner each. Plain data, no engine.
++ */
++import { exactOptional, strictObject, union } from 'valibot'
++
++import { HeldEquipmentSchema } from './heldEquipment.ts'
++import { HeldFirearmPageSchema } from './weaponProfiles.ts'
++
++import type { HeldEquipmentInput, HeldEquipmentRows } from './heldEquipment.ts'
++import type { GenericSchema, InferInput, InferOutput } from 'valibot'
++
++const parts = HeldEquipmentSchema.entries
++
++/** The held rig parts: what poses and dresses every held item, owned by one launcher document. */
++type HeldRigPart =
++  | 'playback'
++  | 'inputs'
++  | 'sights'
++  | 'action'
++  | 'tool'
++  | 'hands'
++  | 'coatTextures'
++  | 'handNames'
++/** The held rig, as admitted. */
++type HeldRig = Pick<HeldEquipmentRows, HeldRigPart>
++/** The held rig, as written. */
++type HeldRigInput = Pick<HeldEquipmentInput, HeldRigPart>
++/** The held rig: hands, coat, the posing programs and the hand tool. */
++const HeldRigSchema: GenericSchema<HeldRigInput, HeldRig> = strictObject({
++  playback: parts.playback,
++  inputs: parts.inputs,
++  sights: parts.sights,
++  action: parts.action,
++  tool: parts.tool,
++  hands: parts.hands,
++  coatTextures: parts.coatTextures,
++  handNames: parts.handNames,
++})
++
++/** A launcher class document, as admitted. */
++interface HeldLauncherDocument {
++  launcher: HeldEquipmentRows['launcher']
++  tuning: HeldEquipmentRows['launcherTuning']
++  rig?: HeldRig
++}
++/** A launcher class document, as written. */
++interface HeldLauncherDocumentInput {
++  launcher: HeldEquipmentInput['launcher']
++  tuning: HeldEquipmentInput['launcherTuning']
++  rig?: HeldRigInput
++}
++/** The launcher held class (`items/held/launcher/<id>.json`). */
++const HeldLauncherDocumentSchema: GenericSchema<
++  HeldLauncherDocumentInput,
++  HeldLauncherDocument
++> = strictObject({
++  launcher: parts.launcher,
++  tuning: parts.launcherTuning,
++  rig: exactOptional(HeldRigSchema),
++})
++
++/** A cartridge firearm's rows, as admitted. */
++interface HeldFirearmRowsDocument {
++  firearm: HeldEquipmentRows['firearm']
++  tuning: HeldEquipmentRows['firearmTuning']
++}
++/** A cartridge firearm's rows, as written. */
++interface HeldFirearmRowsDocumentInput {
++  firearm: HeldEquipmentInput['firearm']
++  tuning: HeldEquipmentInput['firearmTuning']
++}
++/** A cartridge firearm's rows: the firearm class's second form. */
++const HeldFirearmRowsDocumentSchema: GenericSchema<
++  HeldFirearmRowsDocumentInput,
++  HeldFirearmRowsDocument
++> = strictObject({ firearm: parts.firearm, tuning: parts.firearmTuning })
++
++/** A firearm class document, as admitted: a mounted firearm page or a cartridge firearm's rows. */
++type HeldFirearmDocument =
++  | InferOutput<typeof HeldFirearmPageSchema>
++  | HeldFirearmRowsDocument
++/** A firearm class document, as written: the page form is checked from any value, so either form is written as one. */
++type HeldFirearmDocumentInput = InferInput<typeof HeldFirearmPageSchema>
++/** The firearm held class (`items/held/firearm/<id>.json`): either form, told apart by `firearm`. */
++const HeldFirearmDocumentSchema: GenericSchema<
++  HeldFirearmDocumentInput,
++  HeldFirearmDocument
++> = union([HeldFirearmRowsDocumentSchema, HeldFirearmPageSchema])
++/** Whether a firearm class document is the cartridge rows form. */
++function isFirearmRowsDocument(
++  document: unknown,
++): document is HeldFirearmRowsDocument {
++  return (
++    typeof document === 'object' &&
++    document !== null &&
++    Object.hasOwn(document, 'firearm') &&
++    Object.hasOwn(document, 'tuning')
++  )
++}
++
++export {
++  HeldFirearmDocumentSchema,
++  HeldFirearmRowsDocumentSchema,
++  HeldLauncherDocumentSchema,
++  HeldRigSchema,
++  isFirearmRowsDocument,
++}
++export type {
++  HeldFirearmDocument,
++  HeldFirearmDocumentInput,
++  HeldFirearmRowsDocument,
++  HeldFirearmRowsDocumentInput,
++  HeldLauncherDocument,
++  HeldLauncherDocumentInput,
++  HeldRig,
++  HeldRigInput,
++  HeldRigPart,
++}
+diff --git a/src/format/held-jian-document.ts b/src/format/held-jian-document.ts
+new file mode 100644
+index 00000000..6cfe9571
+--- /dev/null
++++ b/src/format/held-jian-document.ts
+@@ -0,0 +1,7 @@
++/** `weapons/jian-row.json`'s contract, Nine Dragon's one-zone name for the grapple held class (HOST-AUDIT HA14). The
++ *  schema is the grapple class's own (`heldGrappleDocument.ts`); this name borrows it until the HA14 delete. */
++export {
++  HeldGrappleDocumentSchema as HeldJianDocumentSchema,
++  type HeldGrappleDocument as HeldJianDocument,
++  type HeldGrappleDocumentInput as HeldJianDocumentInput,
++} from './heldGrappleDocument.ts'
+diff --git a/src/format/heldGrappleDocument.ts b/src/format/heldGrappleDocument.ts
+new file mode 100644
+index 00000000..58455642
+--- /dev/null
++++ b/src/format/heldGrappleDocument.ts
+@@ -0,0 +1,216 @@
++import * as v from 'valibot'
++
++import { GraphArmsSchema } from './graphArmsRows.ts'
++import { GrappleFilamentSchema, type GrappleRows } from './grapple.ts'
++import { PostGraphLookSchema } from './postGraphLook.ts'
++import { UniformRowsSchema } from './uniformRows.ts'
++
++const finite = v.pipe(v.number(), v.finite())
++const text = v.pipe(v.string(), v.maxLength(512))
++const id = v.pipe(text, v.minLength(1))
++const natural = v.pipe(finite, v.integer(), v.minValue(0))
++const triple = v.tuple([finite, finite, finite])
++type Storage =
++  | 'Int8Array'
++  | 'Uint8Array'
++  | 'Uint8ClampedArray'
++  | 'Int16Array'
++  | 'Uint16Array'
++  | 'Int32Array'
++  | 'Uint32Array'
++  | 'Float32Array'
++  | 'Float64Array'
++interface RibbonGeometry {
++  metadata: { version: number; type: 'BufferGeometry'; generator: string }
++  uuid: string
++  type: 'BufferGeometry'
++  name: string
++  data: {
++    attributes: Record<
++      string,
++      {
++        itemSize: number
++        type: Storage
++        array: number[]
++        normalized: boolean
++        name?: string
++        usage?: number
++        gpuType?: number
++      }
++    >
++    index: { type: 'Uint16Array' | 'Uint32Array'; array: number[] }
++  }
++}
++const ribbon: v.GenericSchema<RibbonGeometry, RibbonGeometry> = v.pipe(
++  v.strictObject({
++    metadata: v.strictObject({
++      version: finite,
++      type: v.literal('BufferGeometry'),
++      generator: id,
++    }),
++    uuid: id,
++    type: v.literal('BufferGeometry'),
++    name: text,
++    data: v.strictObject({
++      attributes: v.pipe(
++        v.record(
++          id,
++          v.strictObject({
++            itemSize: v.pipe(natural, v.minValue(1), v.maxValue(16)),
++            type: v.picklist([
++              'Int8Array',
++              'Uint8Array',
++              'Uint8ClampedArray',
++              'Int16Array',
++              'Uint16Array',
++              'Int32Array',
++              'Uint32Array',
++              'Float32Array',
++              'Float64Array',
++            ]),
++            array: v.pipe(v.array(finite), v.maxLength(2_000_000)),
++            normalized: v.boolean(),
++            name: v.exactOptional(text),
++            usage: v.exactOptional(natural),
++            gpuType: v.exactOptional(natural),
++          }),
++        ),
++        v.maxEntries(32),
++      ),
++      index: v.strictObject({
++        type: v.picklist(['Uint16Array', 'Uint32Array']),
++        array: v.pipe(
++          v.array(v.pipe(natural, v.maxValue(0xffff_ffff))),
++          v.maxLength(2_000_000),
++        ),
++      }),
++    }),
++  }),
++  v.check(row => {
++    const position = row.data.attributes['position']
++    if (position?.itemSize !== 3 || position.array.length % 3 !== 0)
++      return false
++    const count = position.array.length / 3,
++      limit = row.data.index.type === 'Uint16Array' ? 65535 : 0xffff_ffff
++    return (
++      Object.values(row.data.attributes).every(
++        attribute => attribute.array.length === count * attribute.itemSize,
++      ) && row.data.index.array.every(index => index < count && index <= limit)
++    )
++  }, 'Complete native ribbon attributes and index range'),
++)
++interface BlendState {
++  blending: number
++  blendEquation: number
++  blendEquationAlpha: number
++  blendSrc: number
++  blendDst: number
++  blendSrcAlpha: number
++  blendDstAlpha: number
++}
++type Aim = Omit<GrappleRows['aim'], 'ribbon'> & {
++  ribbon: RibbonGeometry
++  filamentState: BlendState
++}
++export interface HeldGrappleDocumentInput {
++  portraitFov: number
++  aim: Aim
++  bursts: GrappleRows['bursts']
++  view: v.InferInput<typeof GraphArmsSchema>
++  look: {
++    vm: v.InferInput<typeof UniformRowsSchema>
++    post: v.InferInput<typeof PostGraphLookSchema>
++  }
++}
++export interface HeldGrappleDocument {
++  portraitFov: number
++  aim: Aim
++  bursts: GrappleRows['bursts']
++  view: v.InferOutput<typeof GraphArmsSchema>
++  look: {
++    vm: v.InferOutput<typeof UniformRowsSchema>
++    post: v.InferOutput<typeof PostGraphLookSchema>
++  }
++}
++const hint = v.strictObject({
++  label: text,
++  icon: v.exactOptional(text),
++  tone: text,
++  accent: v.exactOptional(text),
++})
++const style = v.pipe(v.record(id, text), v.maxEntries(32))
++const burst = v.strictObject({
++  name: id,
++  shape: v.picklist(['flake', 'streak']),
++  count: v.pipe(natural, v.minValue(1), v.maxValue(24)),
++  life: v.pipe(finite, v.minValue(Number.MIN_VALUE), v.maxValue(1)),
++})
++
++/** The grapple held class (HOST-AUDIT HA14, `items/held/grapple/<id>.json`): a held hook-and-rope view document. Models, GLB accessors,
++ * graph arms, post graphs and native grapple owners keep their own admission;
++ * no callback, arbitrary aim bag, uniform bag or geometry blob is opaque here. */
++export const HeldGrappleDocumentSchema: v.GenericSchema<
++  HeldGrappleDocumentInput,
++  HeldGrappleDocument
++> = v.strictObject({
++  portraitFov: v.pipe(finite, v.minValue(1), v.maxValue(179)),
++  aim: v.strictObject({
++    scanPerFrame: v.pipe(natural, v.minValue(1), v.maxValue(4096)),
++    landingStale: finite,
++    marks: v.pipe(natural, v.maxValue(4096)),
++    hints: v.strictObject({
++      rest: hint,
++      ready: hint,
++      locked: hint,
++      zip: hint,
++      armed: hint,
++      fire: hint,
++    }),
++    chip: v.strictObject({
++      className: id,
++      style,
++      candidate: text,
++      lockedTouch: text,
++      lockedDesk: text,
++      color: text,
++      lockedColor: text,
++    }),
++    mark: v.strictObject({ className: id, style, glyph: text, color: text }),
++    toasts: v.strictObject({
++      miss: text,
++      armedTouch: text,
++      armedDesk: text,
++      lockedTouch: text,
++      lockedDesk: text,
++    }),
++    muzzle: triple,
++    slack: v.strictObject({ fire: finite, reel: finite, hold: finite }),
++    ropePoints: v.pipe(natural, v.minValue(1), v.maxValue(4096)),
++    claw: natural,
++    halo: natural,
++    flashes: v.strictObject({ muzzle: natural, bite: natural, dock: natural }),
++    sparks: v.pipe(natural, v.maxValue(4096)),
++    name: id,
++    systems: v.strictObject({ input: id, rope: id, update: id }),
++    debug: id,
++    ribbon,
++    filament: GrappleFilamentSchema,
++    filamentState: v.strictObject({
++      blending: natural,
++      blendEquation: natural,
++      blendEquationAlpha: natural,
++      blendSrc: natural,
++      blendDst: natural,
++      blendSrcAlpha: natural,
++      blendDstAlpha: natural,
++    }),
++  }),
++  bursts: v.strictObject({
++    muzzle: burst,
++    bite: burst,
++    dock: burst,
++    sparks: burst,
++  }),
++  view: GraphArmsSchema,
++  look: v.strictObject({ vm: UniformRowsSchema, post: PostGraphLookSchema }),
++})
+diff --git a/src/format/heldJianDocument.ts b/src/format/heldJianDocument.ts
+deleted file mode 100644
+index e1c7eea3..00000000
+--- a/src/format/heldJianDocument.ts
++++ /dev/null
+@@ -1,75 +0,0 @@
+-import * as v from 'valibot';
+-import { GraphArmsSchema } from './graphArmsRows.ts';
+-import { GrappleFilamentSchema, type GrappleRows } from './grapple.ts';
+-import { UniformRowsSchema } from './uniformRows.ts';
+-import { PostGraphLookSchema } from './postGraphLook.ts';
+-
+-const finite = v.pipe(v.number(), v.finite());
+-const text = v.pipe(v.string(), v.maxLength(512));
+-const id = v.pipe(text, v.minLength(1));
+-const natural = v.pipe(finite, v.integer(), v.minValue(0));
+-const triple = v.tuple([finite, finite, finite]);
+-type Storage = 'Int8Array' | 'Uint8Array' | 'Uint8ClampedArray' | 'Int16Array' | 'Uint16Array' | 'Int32Array' | 'Uint32Array' | 'Float32Array' | 'Float64Array';
+-interface RibbonGeometry {
+-  metadata: { version: number; type: 'BufferGeometry'; generator: string };
+-  uuid: string; type: 'BufferGeometry'; name: string;
+-  data: { attributes: Record<string, { itemSize: number; type: Storage; array: number[]; normalized: boolean; name?: string; usage?: number; gpuType?: number }>;
+-    index: { type: 'Uint16Array' | 'Uint32Array'; array: number[] } };
+-}
+-const ribbon: v.GenericSchema<RibbonGeometry, RibbonGeometry> = v.pipe(v.strictObject({
+-  metadata: v.strictObject({ version: finite, type: v.literal('BufferGeometry'), generator: id }),
+-  uuid: id, type: v.literal('BufferGeometry'), name: text,
+-  data: v.strictObject({ attributes: v.pipe(v.record(id, v.strictObject({
+-    itemSize: v.pipe(natural, v.minValue(1), v.maxValue(16)),
+-    type: v.picklist(['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array']),
+-    array: v.pipe(v.array(finite), v.maxLength(2_000_000)), normalized: v.boolean(),
+-    name: v.exactOptional(text), usage: v.exactOptional(natural), gpuType: v.exactOptional(natural),
+-  })), v.maxEntries(32)), index: v.strictObject({ type: v.picklist(['Uint16Array', 'Uint32Array']),
+-    array: v.pipe(v.array(v.pipe(natural, v.maxValue(0xffff_ffff))), v.maxLength(2_000_000)) }) }),
+-}), v.check(row => {
+-  const position = row.data.attributes['position'];
+-  if (position?.itemSize !== 3 || position.array.length % 3 !== 0) return false;
+-  const count = position.array.length / 3, limit = row.data.index.type === 'Uint16Array' ? 65535 : 0xffff_ffff;
+-  return Object.values(row.data.attributes).every(attribute => attribute.array.length === count * attribute.itemSize)
+-    && row.data.index.array.every(index => index < count && index <= limit);
+-}, 'Complete native ribbon attributes and index range'));
+-interface BlendState {
+-  blending: number; blendEquation: number; blendEquationAlpha: number;
+-  blendSrc: number; blendDst: number; blendSrcAlpha: number; blendDstAlpha: number;
+-}
+-type Aim = Omit<GrappleRows['aim'], 'ribbon'> & { ribbon: RibbonGeometry; filamentState: BlendState };
+-export interface HeldJianDocumentInput {
+-  portraitFov: number; aim: Aim; bursts: GrappleRows['bursts'];
+-  view: v.InferInput<typeof GraphArmsSchema>;
+-  look: { vm: v.InferInput<typeof UniformRowsSchema>; post: v.InferInput<typeof PostGraphLookSchema> };
+-}
+-export interface HeldJianDocument {
+-  portraitFov: number; aim: Aim; bursts: GrappleRows['bursts'];
+-  view: v.InferOutput<typeof GraphArmsSchema>;
+-  look: { vm: v.InferOutput<typeof UniformRowsSchema>; post: v.InferOutput<typeof PostGraphLookSchema> };
+-}
+-const hint = v.strictObject({ label: text, icon: v.exactOptional(text), tone: text, accent: v.exactOptional(text) });
+-const style = v.pipe(v.record(id, text), v.maxEntries(32));
+-const burst = v.strictObject({ name: id, shape: v.picklist(['flake', 'streak']),
+-  count: v.pipe(natural, v.minValue(1), v.maxValue(24)), life: v.pipe(finite, v.minValue(Number.MIN_VALUE), v.maxValue(1)) });
+-
+-/** The complete held Jian/dragon-hook view document. Models, GLB accessors,
+- * graph arms, post graphs and native grapple owners keep their own admission;
+- * no callback, arbitrary aim bag, uniform bag or geometry blob is opaque here. */
+-export const HeldJianDocumentSchema: v.GenericSchema<HeldJianDocumentInput, HeldJianDocument> = v.strictObject({
+-  portraitFov: v.pipe(finite, v.minValue(1), v.maxValue(179)),
+-  aim: v.strictObject({ scanPerFrame: v.pipe(natural, v.minValue(1), v.maxValue(4096)), landingStale: finite,
+-    marks: v.pipe(natural, v.maxValue(4096)), hints: v.strictObject({ rest: hint, ready: hint, locked: hint, zip: hint, armed: hint, fire: hint }),
+-    chip: v.strictObject({ className: id, style, candidate: text, lockedTouch: text, lockedDesk: text, color: text, lockedColor: text }),
+-    mark: v.strictObject({ className: id, style, glyph: text, color: text }),
+-    toasts: v.strictObject({ miss: text, armedTouch: text, armedDesk: text, lockedTouch: text, lockedDesk: text }),
+-    muzzle: triple, slack: v.strictObject({ fire: finite, reel: finite, hold: finite }),
+-    ropePoints: v.pipe(natural, v.minValue(1), v.maxValue(4096)), claw: natural, halo: natural,
+-    flashes: v.strictObject({ muzzle: natural, bite: natural, dock: natural }), sparks: v.pipe(natural, v.maxValue(4096)),
+-    name: id, systems: v.strictObject({ input: id, rope: id, update: id }), debug: id, ribbon, filament: GrappleFilamentSchema,
+-    filamentState: v.strictObject({ blending: natural, blendEquation: natural, blendEquationAlpha: natural,
+-      blendSrc: natural, blendDst: natural, blendSrcAlpha: natural, blendDstAlpha: natural }),
+-  }),
+-  bursts: v.strictObject({ muzzle: burst, bite: burst, dock: burst, sparks: burst }),
+-  view: GraphArmsSchema, look: v.strictObject({ vm: UniformRowsSchema, post: PostGraphLookSchema }),
+-});
+diff --git a/src/format/item-arms.ts b/src/format/item-arms.ts
+index b533ae17..30d44aab 100644
+--- a/src/format/item-arms.ts
++++ b/src/format/item-arms.ts
+@@ -5,7 +5,9 @@
+  *
+  * - `id`: the arms' stable id, which the arms' steps and saves key off (the old document's `id`).
+  * - `slots`: each held item row (`item`, a row with a `held` document) under a stable slot `id`, in construction
+- *   order; `registration` the order they register in (default: the same).
++ *   order; `registration` the order they register in (default: the same). A `starter` slot (lane ha14-3, Nine's wood
++ *   jian) holds a weapon row with no held document: a starter `blade` (`wood` or `iron`), its `viewmodel` (`wood`,
++ *   `iron`, or `declared` by the shard) and an optional `framing` document, the held slot grammar's starter form.
+  * - `bindAt` (`equipment`, the default, or `entered`) and `pause` (the loader yields between slot constructions).
+  * - `primary`, `rifle` (a firearm), `secondary`, `extras` and `order`: where each slot goes among the hands, every
+  *   weapon slot once (`order` the display order).
+@@ -48,13 +50,23 @@ const MAX_SLOTS = 32
+ const MAX_CHANGES = 16
+ 
+ const slotId = pipe(string(), regex(/^[a-z][a-z0-9.-]*$/u), maxLength(MAX_ID))
++const fileName = pipe(
++  string(),
++  regex(/^[a-z0-9][a-z0-9_./-]*\.json$/u),
++  maxLength(MAX_NAME),
++)
+ const itemId = pipe(string(), minLength(ONE), maxLength(MAX_ID))
+ const WEAPON_ITEM = /^weapon\.[a-zA-Z0-9][a-zA-Z0-9.-]*$/u
+ /** The longest trail a charged bow power draws. */
+ const MAX_TRAIL_POINTS = 48
+ const slotList = pipe(array(slotId), maxLength(MAX_SLOTS))
+ 
+-type ArmsSlot = { id: string; item: string }
++type ArmsStarter = {
++  blade: 'wood' | 'iron'
++  viewmodel: 'wood' | 'iron' | 'declared'
++  framing?: string
++}
++type ArmsSlot = { id: string; item: string; starter?: ArmsStarter }
+ type ArmsRefill = { slot: string; kind: 'add-magazine' | 'fill-capacity' }
+ type ArmsUpgrade = {
+   id: string
+@@ -91,7 +103,19 @@ type ItemArmsInput = Omit<ItemArms, 'upgrades'> & {
+ const ItemArmsSchema: GenericSchema<ItemArmsInput, ItemArms> = strictObject({
+   id: slotId,
+   slots: pipe(
+-    array(strictObject({ id: slotId, item: itemId })),
++    array(
++      strictObject({
++        id: slotId,
++        item: itemId,
++        starter: exactOptional(
++          strictObject({
++            blade: picklist(['wood', 'iron']),
++            viewmodel: picklist(['wood', 'iron', 'declared']),
++            framing: exactOptional(fileName),
++          }),
++        ),
++      }),
++    ),
+     minLength(ONE),
+     maxLength(MAX_SLOTS),
+   ),
+@@ -164,6 +188,8 @@ const REFILL_CLASS: Readonly<Record<ArmsRefill['kind'], string>> = {
+   'add-magazine': 'bow',
+   'fill-capacity': 'polearm',
+ }
++/** A starter slot's class (a blade with no held document). */
++const STARTER = 'starter'
+ const UPGRADE_CLASS: Readonly<Record<ArmsUpgrade['kind'], string>> = {
+   bow: 'bow',
+   'blade-pass': 'blade',
+@@ -214,10 +240,13 @@ function itemArmsRules(
+       classOf(row),
+     ]),
+   )
++  // A starter slot's class is `starter`: a hand's blade with no held document, never mounted, refilled or upgraded
++  const slotClass = (slot: ArmsSlot): string | undefined =>
++    slot.starter === undefined ? classes.get(slot.item) : STARTER
+   const slots = new Map(
+     arms.slots.map((slot: ArmsSlot): [string, string | undefined] => [
+       slot.id,
+-      classes.get(slot.item),
++      slotClass(slot),
+     ]),
+   )
+   const errors: string[] = []
+@@ -230,11 +259,26 @@ function itemArmsRules(
+   }
+   if (
+     arms.slots.some(
+-      (slot: ArmsSlot): boolean => classes.get(slot.item) === undefined,
++      (slot: ArmsSlot): boolean =>
++        slot.starter === undefined && classes.get(slot.item) === undefined,
+     )
+   ) {
+     errors.push('an arms slot names an item row with a held document')
+   }
++  if (
++    arms.slots.some(
++      (slot: ArmsSlot): boolean =>
++        slot.starter !== undefined &&
++        !rows.some(
++          (row: ArmsItem): boolean =>
++            row.id === slot.item &&
++            row.kind === 'weapon' &&
++            row.held === undefined,
++        ),
++    )
++  ) {
++    errors.push('an arms starter slot names a weapon row with no held document')
++  }
+   const used = new Set(arms.slots.map((slot: ArmsSlot): string => slot.item))
+   if (
+     rows.some((row: ArmsItem): boolean => used.has(row.id) && !itemFits(row))
+@@ -340,6 +384,7 @@ export type {
+   ArmsItem,
+   ArmsRefill,
+   ArmsSlot,
++  ArmsStarter,
+   ArmsUpgrade,
+   ItemArms,
+   ItemArmsInput,
+diff --git a/src/format/item-loadout.ts b/src/format/item-loadout.ts
+new file mode 100644
+index 00000000..1159aeac
+--- /dev/null
++++ b/src/format/item-loadout.ts
+@@ -0,0 +1,24 @@
++/**
++ * The `combat/items` `loadout` members that are other documents' rows: `level`, the page-start loadout the level
++ * manifest carried (ONE-FORMAT OF9b3), and `ranged` (HOST-AUDIT HA14, lane ha14-2), the ranged loadout's slot owners,
++ * pouch and saved state, which the one-zone `held/loadout` section held.
++ */
++import { exactOptional } from 'valibot'
++
++import { LevelLoadoutSchema } from './level-start-rows.ts'
++import { LoadoutSchema } from './loadout.ts'
++
++import type { ExactOptionalSchema } from 'valibot'
++
++/** The loadout's borrowed members, each optional. */
++const ITEM_LOADOUT_MEMBERS: {
++  readonly level: ExactOptionalSchema<typeof LevelLoadoutSchema, undefined>
++  readonly ranged: ExactOptionalSchema<typeof LoadoutSchema, undefined>
++} = {
++  level: exactOptional(LevelLoadoutSchema),
++  ranged: exactOptional(LoadoutSchema),
++}
++
++export { ITEM_LOADOUT_MEMBERS }
++export type { LevelLoadout } from './level-start-rows.ts'
++export type { LoadoutRows } from './loadout.ts'
+diff --git a/src/format/item-template.ts b/src/format/item-template.ts
+index 7eed0021..f8cb1abf 100644
+--- a/src/format/item-template.ts
++++ b/src/format/item-template.ts
+@@ -6,7 +6,7 @@
+  * - **slots**: the shard's declared equip-slot table (`combat/items` `slots`), which a row names by `equip`. No fixed
+  *   union of hands, saddles or boards: a shard declares the slots it has.
+  * - **held**: the row's held presentation document, a named file of one class (`items/held/<class>/<id>.json`): a
+- *   `bow`, `firearm`, `blade`, `polearm` or `grapple`. The class picks the document's schema; the row names the file.
++ *   `bow`, `firearm`, `launcher`, `blade`, `polearm` or `grapple`. The class picks the document's schema; the row names the file.
+  * - **ammo kind** (`equipment.ui.ammo.kind`): how a ranged item loads, which the HUD reads: `draw` (one from a pool per
+  *   shot), `single` (one shot loaded at a time) or `magazine` (rounds in a magazine, a reserve behind it).
+  * - **touch verbs** (`equipment.ui.verbs`): the thumb buttons the item puts on a touch screen, first the primary. The
+@@ -147,10 +147,17 @@ const ItemSlotsSchema: GenericSchema<ItemSlot[]> = pipe(
+ // Held documents
+ 
+ /** The held presentation classes: each a document schema a named file under `items/held/<class>/` is checked by. */
+-const HELD_CLASSES = ['bow', 'firearm', 'blade', 'polearm', 'grapple'] as const
++const HELD_CLASSES = [
++  'bow',
++  'firearm',
++  'launcher',
++  'blade',
++  'polearm',
++  'grapple',
++] as const
+ type HeldClass = (typeof HELD_CLASSES)[number]
+ const HELD_FILE =
+-  /^items\/held\/(?<heldClass>bow|firearm|blade|polearm|grapple)\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u
++  /^items\/held\/(?<heldClass>bow|firearm|launcher|blade|polearm|grapple)\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u
+ /** A row's held document: the named file of its class. */
+ const ItemHeldSchema: GenericSchema<string> = pipe(string(), regex(HELD_FILE))
+ /** The class a held file's path names, or `undefined` for a path outside the family. */
+diff --git a/src/format/items.ts b/src/format/items.ts
+index db3b295d..13819b37 100644
+--- a/src/format/items.ts
++++ b/src/format/items.ts
+@@ -5,8 +5,8 @@ import * as v from 'valibot';
+ import { ItemArmsSchema, itemArmsRules } from './item-arms.ts';
+ import type { ItemArms, ItemArmsInput } from './item-arms.ts';
+ import { AtlasCellSchema } from './ui-icons.ts';
+-import { LevelLoadoutSchema } from './level-start-rows.ts';
+-import type { LevelLoadout } from './level-start-rows.ts';
++import { ITEM_LOADOUT_MEMBERS } from './item-loadout.ts';
++import type { LevelLoadout, LoadoutRows } from './item-loadout.ts';
+ import { MeleeContactsSchema, NativeMeleeRowSchema, WeaponProfileSchema, type MeleeContactRow } from './weaponProfiles.ts';
+ import { isJsonData } from './json.ts';
+ import { AmmoKindSchema, ItemHeldSchema, ItemSlotsSchema, ItemUpgradesSchema, KillCreditSchema, STRIKE_PARTS, TouchVerbsSchema, itemTemplateRules } from './item-template.ts';
+@@ -135,7 +135,9 @@ const raw: v.StrictObjectSchema<{ readonly version: v.GenericSchema<ShardItemsIn
+     pause: v.boolean(), sliceMs: v.exactOptional(v.pipe(finite, v.minValue(1), v.maxValue(1000))),
+     owners: v.pipe(v.array(v.strictObject({ item: weaponId, slot: v.picklist(['primary', 'rifle', 'secondary', 'extra']),
+       row: v.picklist(['native', 'declared']), presentation: v.exactOptional(v.boolean()) })), v.minLength(1), v.maxLength(16)),
+-  })), native: v.exactOptional(NativeLoadoutRowSchema), inventory: v.exactOptional(inventory), primary: v.nullable(weaponId), secondary: v.nullable(weaponId), tools: v.pipe(v.array(toolId), v.maxLength(16)), level: v.exactOptional(LevelLoadoutSchema) }) });
++  })), native: v.exactOptional(NativeLoadoutRowSchema), inventory: v.exactOptional(inventory), primary: v.nullable(weaponId), secondary: v.nullable(weaponId), tools: v.pipe(v.array(toolId), v.maxLength(16)),
++    // HOST-AUDIT HA14: `ranged`, the ranged loadout's slot owners, pouch and saved state (the `held/loadout` section's rows)
++    ...ITEM_LOADOUT_MEMBERS }) });
+ /** Admit an item's JSON-only contacts without copying its original event-lifetime tag arrays. */
+ export function parseMeleeContacts(input: unknown): readonly MeleeContactRow[] {
+   v.assert(v.custom(isJsonData, 'JSON-only melee contacts'), input);
+@@ -265,8 +267,8 @@ export interface ToolItemRowsInput { id: `tool.${string}`; kind: 'tool'; family:
+ export interface ToolItemRows { id: `tool.${string}`; kind: 'tool'; family: ItemFamilyNameRows; ui: { name: string; icon: ItemFamilyNameRows; swapIcon: string; blurb: string; }; view: { asset?: string; recipe: ItemFamilyNameRows; colour: string; position: [number, number, number]; rotation: [number, number, number]; }; hook: ({ module: string; entity: number; event: number; }) | null; equipment?: { id: `tool.${string}`; meta: { category: string; } & Omit<v.InferOutput<typeof equipment.entries.meta>, "category">; } & Omit<ItemEquipmentRows, "id" | "meta">; action: (`${string}.${string}`) | null; fuelSeconds: number; intensity: number; equip?: string; held?: string; upgrades?: ItemUpgrade[]; }
+ export interface ItemAttackRowsInput extends StrikeParts { id: ItemFamilyNameRowsInput; damage: number; cooldown: number; range: number; width: number; tags: (`${string}.${string}`)[]; effect: (`effect.${string}`) | null; }
+ export interface ItemAttackRows extends StrikeParts { id: ItemFamilyNameRows; damage: number; cooldown: number; range: number; width: number; tags: (`${string}.${string}`)[]; effect: (`effect.${string}`) | null; }
+-export interface ShardItemsInput { version: 1; catalogue?: ({ id: ItemFamilyNameRowsInput; label: string; icon: CatalogueIconNameInput; travels: boolean; })[]; kept?: KeptItemRowsInput[]; rows: ((WeaponItemRowsInput) | (ToolItemRowsInput))[]; launches?: Record<string, v.InferInput<typeof BodyLaunchSchema>>; pickups?: Record<string, v.InferInput<typeof ClaimedPickupSchema>>; contexts: (ItemContextRowsInput)[]; runtimeContexts?: (ItemFamilyNameRowsInput)[]; loadout: { effects?: { statuses: boolean; player: v.InferInput<typeof LootEconomySchema.entries.grants.entries.player>; worn: v.InferInput<typeof LootEconomySchema.entries.grants.entries.worn>; weapons: ({ items: (`weapon.${string}`)[]; grants: v.InferInput<typeof LootEconomySchema.entries.grants.entries.weapons>; })[]; hitCap?: `effect.${string}`; }; runtime?: { pause: boolean; sliceMs?: number; owners: ({ item: `weapon.${string}`; slot: 'primary' | 'rifle' | 'secondary' | 'extra'; row: 'native' | 'declared'; presentation?: boolean; })[]; }; native?: v.InferInput<typeof NativeLoadoutRowSchema>; inventory?: { kinds: (ItemFamilyNameRowsInput)[]; slots: number; counts: { min: number; max: number; integer: boolean; complete: boolean; }; quantity: 'unchecked' | 'positive-safe-integer'; snapshot: 'order' | 'roster'; stackLimit?: number; restoreError: string; }; primary: (`weapon.${string}`) | null; secondary: (`weapon.${string}`) | null; tools: (`tool.${string}`)[]; level?: LevelLoadout; }; slots?: ItemSlot[]; arms?: ItemArmsInput; credit?: KillCredit; swept?: NativeSweptPolicyRows; }
+-export interface ShardItems { version: 1; catalogue?: ({ id: ItemFamilyNameRows; label: string; icon: CatalogueIconName; travels: boolean; })[]; kept?: KeptItemRows[]; rows: ((WeaponItemRows) | (ToolItemRows))[]; launches?: Record<string, v.InferOutput<typeof BodyLaunchSchema>>; pickups?: Record<string, v.InferOutput<typeof ClaimedPickupSchema>>; contexts: (ItemContextRows)[]; runtimeContexts?: (ItemFamilyNameRows)[]; loadout: { effects?: { statuses: boolean; player: v.InferOutput<typeof LootEconomySchema.entries.grants.entries.player>; worn: v.InferOutput<typeof LootEconomySchema.entries.grants.entries.worn>; weapons: ({ items: (`weapon.${string}`)[]; grants: v.InferOutput<typeof LootEconomySchema.entries.grants.entries.weapons>; })[]; hitCap?: `effect.${string}`; }; runtime?: { pause: boolean; sliceMs?: number; owners: ({ item: `weapon.${string}`; slot: 'primary' | 'rifle' | 'secondary' | 'extra'; row: 'native' | 'declared'; presentation?: boolean; })[]; }; native?: v.InferOutput<typeof NativeLoadoutRowSchema>; inventory?: { kinds: (ItemFamilyNameRows)[]; slots: number; counts: { min: number; max: number; integer: boolean; complete: boolean; }; quantity: 'unchecked' | 'positive-safe-integer'; snapshot: 'order' | 'roster'; stackLimit?: number; restoreError: string; }; primary: (`weapon.${string}`) | null; secondary: (`weapon.${string}`) | null; tools: (`tool.${string}`)[]; level?: LevelLoadout; }; slots?: ItemSlot[]; arms?: ItemArms; credit?: KillCredit; swept?: NativeSweptPolicyRows; }
++export interface ShardItemsInput { version: 1; catalogue?: ({ id: ItemFamilyNameRowsInput; label: string; icon: CatalogueIconNameInput; travels: boolean; })[]; kept?: KeptItemRowsInput[]; rows: ((WeaponItemRowsInput) | (ToolItemRowsInput))[]; launches?: Record<string, v.InferInput<typeof BodyLaunchSchema>>; pickups?: Record<string, v.InferInput<typeof ClaimedPickupSchema>>; contexts: (ItemContextRowsInput)[]; runtimeContexts?: (ItemFamilyNameRowsInput)[]; loadout: { effects?: { statuses: boolean; player: v.InferInput<typeof LootEconomySchema.entries.grants.entries.player>; worn: v.InferInput<typeof LootEconomySchema.entries.grants.entries.worn>; weapons: ({ items: (`weapon.${string}`)[]; grants: v.InferInput<typeof LootEconomySchema.entries.grants.entries.weapons>; })[]; hitCap?: `effect.${string}`; }; runtime?: { pause: boolean; sliceMs?: number; owners: ({ item: `weapon.${string}`; slot: 'primary' | 'rifle' | 'secondary' | 'extra'; row: 'native' | 'declared'; presentation?: boolean; })[]; }; native?: v.InferInput<typeof NativeLoadoutRowSchema>; inventory?: { kinds: (ItemFamilyNameRowsInput)[]; slots: number; counts: { min: number; max: number; integer: boolean; complete: boolean; }; quantity: 'unchecked' | 'positive-safe-integer'; snapshot: 'order' | 'roster'; stackLimit?: number; restoreError: string; }; primary: (`weapon.${string}`) | null; secondary: (`weapon.${string}`) | null; tools: (`tool.${string}`)[]; level?: LevelLoadout; ranged?: LoadoutRows; }; slots?: ItemSlot[]; arms?: ItemArmsInput; credit?: KillCredit; swept?: NativeSweptPolicyRows; }
++export interface ShardItems { version: 1; catalogue?: ({ id: ItemFamilyNameRows; label: string; icon: CatalogueIconName; travels: boolean; })[]; kept?: KeptItemRows[]; rows: ((WeaponItemRows) | (ToolItemRows))[]; launches?: Record<string, v.InferOutput<typeof BodyLaunchSchema>>; pickups?: Record<string, v.InferOutput<typeof ClaimedPickupSchema>>; contexts: (ItemContextRows)[]; runtimeContexts?: (ItemFamilyNameRows)[]; loadout: { effects?: { statuses: boolean; player: v.InferOutput<typeof LootEconomySchema.entries.grants.entries.player>; worn: v.InferOutput<typeof LootEconomySchema.entries.grants.entries.worn>; weapons: ({ items: (`weapon.${string}`)[]; grants: v.InferOutput<typeof LootEconomySchema.entries.grants.entries.weapons>; })[]; hitCap?: `effect.${string}`; }; runtime?: { pause: boolean; sliceMs?: number; owners: ({ item: `weapon.${string}`; slot: 'primary' | 'rifle' | 'secondary' | 'extra'; row: 'native' | 'declared'; presentation?: boolean; })[]; }; native?: v.InferOutput<typeof NativeLoadoutRowSchema>; inventory?: { kinds: (ItemFamilyNameRows)[]; slots: number; counts: { min: number; max: number; integer: boolean; complete: boolean; }; quantity: 'unchecked' | 'positive-safe-integer'; snapshot: 'order' | 'roster'; stackLimit?: number; restoreError: string; }; primary: (`weapon.${string}`) | null; secondary: (`weapon.${string}`) | null; tools: (`tool.${string}`)[]; level?: LevelLoadout; ranged?: LoadoutRows; }; slots?: ItemSlot[]; arms?: ItemArms; credit?: KillCredit; swept?: NativeSweptPolicyRows; }
+ export interface NativeSweptPolicyRowsInput { kind: 'swept'; step: ItemFamilyNameRowsInput; selection?: v.InferInput<typeof NativeLoadoutRowSchema>; eye: number; initial: number; source: 'env' | 'owner'; slots: ({ item: `weapon.${string}`; weapon: `weapon.${string}`; tags: (`${string}.${string}`)[]; combo: (ItemFamilyNameRowsInput)[]; heavy: ItemFamilyNameRowsInput; })[]; contact: { slack: number; direction: [number, number, number]; push: [number, number]; running: number; }; lunge: { maxHeight: number; minDistance: number; minRadius: number; lengthScale: number; }; }
+ export interface NativeSweptPolicyRows { kind: 'swept'; step: ItemFamilyNameRows; selection?: v.InferOutput<typeof NativeLoadoutRowSchema>; eye: number; initial: number; source: 'env' | 'owner'; slots: ({ item: `weapon.${string}`; weapon: `weapon.${string}`; tags: (`${string}.${string}`)[]; combo: (ItemFamilyNameRows)[]; heavy: ItemFamilyNameRows; })[]; contact: { slack: number; direction: [number, number, number]; push: [number, number]; running: number; }; lunge: { maxHeight: number; minDistance: number; minRadius: number; lengthScale: number; }; }
+ export interface ItemEquipmentRowsInput { id: string; ui: { name: string; icon: CatalogueIconNameInput; swapIcon: string; touch: 'melee' | 'bow' | 'ranged' | 'throwing'; lockOn: boolean; melee: boolean; tracers: boolean; inputContext?: ItemFamilyNameRowsInput; swapName?: string; huntersEye?: boolean; verbs?: TouchVerb[]; ammo?: { label: string; segments: number; magazine?: boolean; kind?: AmmoKind; bagLabel?: string; bagLabelFor?: string; }; }; meta: { name: string; icon: CatalogueIconNameInput; blurb: string; category: ItemFamilyNameRowsInput; }; cues?: { fire: string; reload: string; impact: string; dry?: string; hit?: string; heavy?: string; charge?: Record<string, string>; }; hitStop?: { body: number; head: number; kill: number; }; rangedFeel?: { kick: { body: number; head: number; kill: number; side: number; killSide: number; }; trauma: { kill: number; head: number; killKinds: (ItemFamilyNameRowsInput)[]; headKinds: (ItemFamilyNameRowsInput)[]; }; }; tags?: (`${string}.${string}`)[]; }
+diff --git a/src/format/json-schema.ts b/src/format/json-schema.ts
+index 6d518b08..00f3e557 100644
+--- a/src/format/json-schema.ts
++++ b/src/format/json-schema.ts
+@@ -125,13 +125,19 @@ import {
+   GrazerSchema,
+ } from './grazers.ts'
+ import { GroupBrainSchema } from './groupBrains.ts'
++import {
++  HeldFirearmDocumentSchema,
++  HeldLauncherDocumentSchema,
++} from './held-class-documents.ts'
++import { HeldJianDocumentSchema } from './held-jian-document.ts'
+ import {
+   ToonArmsLookSchema,
+   HeldArmsSchema,
+   HeldGraphCardsSchema,
+ } from './heldArms.ts'
++import { HeldEquipmentSchema } from './heldEquipment.ts'
+ import { HeldFinishesSchema } from './heldFinishes.ts'
+-import { HeldJianDocumentSchema } from './heldJianDocument.ts'
++import { HeldGrappleDocumentSchema } from './heldGrappleDocument.ts'
+ import { HeldCueSchema, ArcWeaponItemSchema } from './heldMelee.ts'
+ import {
+   BladeDocumentSchema,
+@@ -147,6 +153,7 @@ import { LedgerFactSchema, LedgerRulesSchema } from './ledger.ts'
+ import { LiftRiderSchema } from './liftRider.ts'
+ import { LimbCollisionBake } from './limbCollision.ts'
+ import { LimbRigSchema, LimbBlendSchema, BakedClipTable } from './limbRig.ts'
++import { LoadoutSchema } from './loadout.ts'
+ import { LootBagSchema } from './lootBag.ts'
+ import { MeshCollisionSchema } from './meshCollision.ts'
+ import { LogicalStateSchema, MigrationsSchema } from './migrations.ts'
+@@ -457,6 +464,36 @@ customSchemas.set(ScaledPostInputSchema, {
+     '@wildshard/format/scaledPostContract#parseScaledPostRow',
+   ],
+ } satisfies FormatJsonSchema)
++// HOST-AUDIT HA14: the ranged loadout's action and cue checks (loadout.ts), reached through its entries
++const loadoutEntries = (
++  LoadoutSchema as unknown as {
++    readonly entries: {
++      readonly input: { readonly entries: { readonly action: object } }
++      readonly audio: { readonly entries: { readonly cycleCue: object } }
++    }
++  }
++).entries
++customSchemas.set(loadoutEntries.input.entries.action, {
++  type: 'string',
++  pattern: '^[^.]+\\..+$',
++})
++customSchemas.set(loadoutEntries.audio.entries.cycleCue, {
++  type: 'string',
++  pattern: '^cue\\..+$',
++})
++customSchemas.set(
++  (
++    HeldEquipmentSchema as unknown as {
++      readonly entries: {
++        readonly tool: { readonly entries: { readonly loadSystemId: object } }
++      }
++    }
++  ).entries.tool.entries.loadSystemId,
++  {
++    type: 'string',
++    pattern: '^shard\\.',
++  },
++)
+ customSchemas.set(HeldCueSchema, {
+   type: 'string',
+   pattern: '^cue\\.[a-z][a-zA-Z0-9.-]*$',
+@@ -854,6 +891,10 @@ const wireRoots: Readonly<Record<string, GenericSchema>> = {
+   'heldWeaponDocuments.PolearmDocument': PolearmDocumentSchema,
+   'heldWeaponDocuments.HeldSlotsDocument': HeldSlotsDocumentSchema,
+   'heldJianDocument.HeldJianDocument': HeldJianDocumentSchema,
++  // HOST-AUDIT HA14 (lane ha14-3): the held class contracts' own roots; the grapple's is the jian-row's object
++  'heldGrappleDocument.HeldGrappleDocument': HeldGrappleDocumentSchema,
++  'heldClassDocuments.HeldLauncherDocument': HeldLauncherDocumentSchema,
++  'heldClassDocuments.HeldFirearmDocument': HeldFirearmDocumentSchema,
+   'questInteractionSource.QuestInteractionSource': QuestInteractionSourceSchema,
+   'questRuntime.QuestRuntimeDocument': QuestRuntimeDocumentSchema,
+   'questStoryBindings.QuestStoryBindings': QuestStoryBindingsSchema,
+@@ -1209,20 +1250,20 @@ const namedSchemas = new WeakMap<
+  * its source identity. The default preserves every existing schema byte. */
+ export function namedJsonSchema(
+   schema: GenericSchema,
+-  options: { provenance?: boolean } = {},
++  options: { provenance?: boolean; source?: string } = {},
+ ): Readonly<Record<string, unknown>> {
+   if (options.provenance === true) {
+-    const entry = Object.entries(wireRoots).find(([, root]) => root === schema)
+-    if (entry === undefined)
++    // One object may root two names (the jian-row borrows the grapple's): the caller's source picks its own
++    const sources = Object.entries(wireRoots)
++      .filter(([, root]) => root === schema)
++      .map(([key]) => wireSource(key))
++    const source =
++      sources.find(candidate => candidate === options.source) ?? sources[0]
++    if (source === undefined)
+       throw new Error(
+         'Named JSON provenance requires a defining shared format root',
+       )
+-    const [key] = entry,
+-      split = key.indexOf('.')
+-    return {
+-      ...namedJsonSchema(schema),
+-      $comment: `@wildshard/format/${key.slice(0, split)}#${key.slice(split + 1)}Schema`,
+-    }
++    return { ...namedJsonSchema(schema), $comment: source }
+   }
+   const previous = namedSchemas.get(schema)
+   if (previous !== undefined) return previous
+@@ -1272,14 +1313,21 @@ export function namedFormatJsonSchema(
+   return namedJsonSchema(namedFormatSchema(name))
+ }
+ 
++/** A wire root key's defining source (`module.Name` to `@wildshard/format/module#NameSchema`). */
++function wireSource(key: string): string {
++  const split = key.indexOf('.')
++  return `@wildshard/format/${key.slice(0, split)}#${key.slice(split + 1)}Schema`
++}
++
+ /** Build-only provenance catalogue from the defining format objects, independently checked by the product freeze. */
+ export function namedFormatJsonSchemas(): Readonly<
+   Record<string, Readonly<Record<string, unknown>>>
+ > {
+   return Object.fromEntries(
+-    Object.values(wireRoots).map(schema => {
+-      const document = namedJsonSchema(schema, { provenance: true })
+-      return [String(document['$comment']), document]
++    Object.entries(wireRoots).map(([key, schema]) => {
++      const source = wireSource(key),
++        document = namedJsonSchema(schema, { provenance: true, source })
++      return [source, document]
+     }),
+   )
+ }
+@@ -1297,7 +1345,10 @@ export function registeredJsonSchema(
+ ): Readonly<Record<string, unknown>> | undefined {
+   const contract = registeredJsonContract(name)
+   if (contract === undefined) return undefined
+-  const document = namedJsonSchema(contract.schema, { provenance: true })
++  const document = namedJsonSchema(contract.schema, {
++    provenance: true,
++    source: contract.source,
++  })
+   if (document['$comment'] !== contract.source)
+     throw new Error(`Registered JSON defining binding differs: ${name}`)
+   return document
+diff --git a/src/format/mountedSpecimenRows.ts b/src/format/mountedSpecimenRows.ts
+index 3d34b205..027dd907 100644
+--- a/src/format/mountedSpecimenRows.ts
++++ b/src/format/mountedSpecimenRows.ts
+@@ -18,7 +18,7 @@ export const MountedSpecimenSeatSchema: v.GenericSchema<MountedSpecimenSeatRowsI
+ 
+ /** A mounted specimen (G603 L10): its model card, the product (slug) and file of its seat rows, the species rig and variant
+  * it sits on, and the rig's fur tint (0..1). */
+-export const MountedSpecimenSchema: v.GenericSchema<MountedSpecimenRowsInput, MountedSpecimenRows>=v.pipe(v.unknown(),v.check(isJsonData),v.strictObject({model:SpecimenModelMetadataSchema,slug:id,json:id,
++export const MountedSpecimenSchema: v.GenericSchema<MountedSpecimenRowsInput, MountedSpecimenRows>=v.pipe(v.unknown(),v.check(isJsonData),v.strictObject({model:SpecimenModelMetadataSchema,slug:id,json:v.exactOptional(id),
+   species:id,variant:id,tint:v.pipe(number,v.minValue(0),v.maxValue(1))}));
+ 
+ /** Admitted data contracts, independent of validator implementation metadata. */
+@@ -56,7 +56,8 @@ export type MountedSpecimenRowsInput = unknown;
+ interface MountedSpecimenRowsFields {
+     model: v.InferOutput<typeof SpecimenModelMetadataSchema>;
+     slug: string;
+-    json: string;
++    /** HA17: the seat file; absent, the species row's mount session figure */
++    json?: string;
+     species: string;
+     variant: string;
+     tint: number;
 diff --git a/src/format/nativeAssembly.ts b/src/format/nativeAssembly.ts
-index 0c85d3f1..f9e972be 100644
+index 0c85d3f1..776b6107 100644
 --- a/src/format/nativeAssembly.ts
 +++ b/src/format/nativeAssembly.ts
 @@ -20,6 +20,8 @@ export type NativeAssemblyFeature =
@@ -102,7 +1485,22 @@ index 0c85d3f1..f9e972be 100644
      contracts?: NativeAssemblyRead; props?: NativeAssemblyRead; readSpots?: boolean; placed?: boolean; nativeFeats?: boolean; barter?: boolean; director?: boolean | string; restoring?: boolean }
    | { host: 'quest.chapter'; id: string; rows: NativeAssemblyRead; reward: unknown; population?: string }
    | { host: 'quest.kill-steps'; rows: NativeAssemblyRead; counters: NativeAssemblyRead }
-@@ -91,7 +93,7 @@ const grants = v.pipe(v.array(grant), v.maxLength(MAX_GRANTS));
+@@ -73,6 +75,14 @@ export interface NativeAssemblyPlan {
+   boot?: NativeAssemblyRead;
+   /** A native riding world's field and its named masks. */
+   field?: { rows: NativeAssemblyRead; pond: string };
++  /**
++   * HOST-AUDIT HA17 (0.118): the environment brain over the world's field (the plan's, or the meadow a roster stands), an
++   * `actors/return-scripts` program row that answers `grassWind` (channels `grassWindX`, `grassWindZ`,
++   * `grassWindStrength`: the wind the world starts in) and `grassHeight` (fields `grassBase`, `grassAmount`: the standing
++   * grass and its trampled share; channel `grassHeight`: the height the senses see). It stands in the
++   * `riding.environment` host's place.
++   */
++  environment?: NativeAssemblyRead;
+   features: NativeAssemblyFeature[];
+ }
+ 
+@@ -91,7 +101,7 @@ const grants = v.pipe(v.array(grant), v.maxLength(MAX_GRANTS));
  /** The quest family's four hosts (FORMAT-PRUNE FP16, ONE-FORMAT OF17b3); `quest-server.ts` admits the same rows for the
   *  `server/quest` section (`quest-server-section.test.ts` holds the two together), and outlives this plan (FP21). */
  const QUEST_HOST_ROWS = [
@@ -111,6 +1509,14 @@ index 0c85d3f1..f9e972be 100644
      readSpots: flag, nativeFeats: flag, barter: flag, restoring: flag,
      // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
      placed: flag,
+@@ -144,6 +154,7 @@ export const NativeAssemblySchema: v.GenericSchema<unknown, NativeAssemblyPlan>
+   collision: v.exactOptional(collisionSchema),
+   entries: entriesSchema,
+   boot: v.exactOptional(read), field: v.exactOptional(v.strictObject({ rows: read, pond: key })),
++  environment: v.exactOptional(read),
+   // FORMAT-PRUNE FP16: a plan may name no host; each family stands from its `server/*` section
+   features: v.pipe(v.array(feature), v.maxLength(64)),
+ }));
 diff --git a/src/format/nativeQuestComposition.ts b/src/format/nativeQuestComposition.ts
 index 92436786..bd3f5f7a 100644
 --- a/src/format/nativeQuestComposition.ts
@@ -176,17 +1582,20 @@ index 7e9ca363..c9b34a3d 100644
    'explore/catalogue': { schema: ExplorerCatalogueSchema },
    'look/toon': { schema: ToonLookSchema },
 diff --git a/src/format/platformFileFamilies.ts b/src/format/platformFileFamilies.ts
-index 41633a9b..472939b7 100644
+index 41633a9b..6ca1eb0a 100644
 --- a/src/format/platformFileFamilies.ts
 +++ b/src/format/platformFileFamilies.ts
-@@ -1,6 +1,5 @@
+@@ -1,23 +1,21 @@
  import { SpeciesActorsFileSchema } from './speciesActorsFile.ts';
  import { QuestRuntimeDocumentSchema } from './questRuntime.ts';
 -import { QuestStoryBindingsSchema } from './questStoryBindings.ts';
  import { PerchBodyFileSchema } from './mixedPopulation.ts';
  import { QuestInteractionSourceSchema } from './questInteractionSource.ts';
- import { HeldJianDocumentSchema } from './heldJianDocument.ts';
-@@ -8,16 +7,13 @@ import { BladeDocumentSchema, PolearmDocumentSchema, HeldSlotsDocumentSchema } f
+-import { HeldJianDocumentSchema } from './heldJianDocument.ts';
++import { HeldJianDocumentSchema } from './held-jian-document.ts';
++import { HeldGrappleDocumentSchema } from './heldGrappleDocument.ts';
++import { HeldFirearmDocumentSchema, HeldLauncherDocumentSchema } from './held-class-documents.ts';
+ import { BladeDocumentSchema, PolearmDocumentSchema, HeldSlotsDocumentSchema } from './heldWeaponDocuments.ts';
  import { HeldBowFileSchema, HeldFirearmPageSchema } from './weaponProfiles.ts';
  import { WaterWorldSchema } from './waterWorld.ts';
  import { currentSchemaSource } from './schema-source.ts';
@@ -203,7 +1612,7 @@ index 41633a9b..472939b7 100644
  import { EliteFeatureSchema } from './eliteFeature.ts';
  import { NativePopulationRowsSchema, TamingPoseFileSchema } from './populationRoster.ts';
  import { ClientRidingSessionSchema } from './riding.ts';
-@@ -53,7 +49,6 @@ import { QuestPageCompositionSchema, ChapterViewSchema } from './questPageCompos
+@@ -53,7 +51,6 @@ import { QuestPageCompositionSchema, ChapterViewSchema } from './questPageCompos
  import { AdventurePersistenceSchema, PosedLibrarySchema, QuestTraderSchema, PageReturnRowsSchema } from './namedJsonContracts.ts';
  import { PackedCreatureLooksSchema } from './speciesLooks.ts';
  import { QuestStorySchema, ChapterStoryPresentationSchema, AdventureContentSchema } from './questStory.ts';
@@ -211,7 +1620,7 @@ index 41633a9b..472939b7 100644
  import { ChapterDirectorSchema } from './chapterDirector.ts';
  import { QuestPageInteractionsSchema } from './questInteractions.ts';
  import { QuestServiceActionsSchema, QuestHintRowsSchema, CarriedQuestSchema } from './questSteps.ts';
-@@ -87,8 +82,6 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+@@ -87,8 +84,6 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
    { pattern: /^server\/[a-z0-9][a-z0-9.-]*\.json$/u, schema: NativeAssemblyDataSchema, source: NATIVE_ASSEMBLY_DATA_SCHEMA, reader: 'src/game/shardfile/nativeAssembly.ts' },
    { pattern: /^quests\/runtime\.json$/u, schema: QuestRuntimeDocumentSchema,
      source: '@wildshard/format/questRuntime#QuestRuntimeDocumentSchema', reader: 'src/game/quest/chapterDirector.ts' },
@@ -220,7 +1629,7 @@ index 41633a9b..472939b7 100644
    { pattern: /^quests\/content\.json$/u, schema: ChapterViewSchema,
      source: '@wildshard/format/questPageComposition#ChapterViewSchema', reader: 'src/game/quest/pageComposition.ts' },
  
-@@ -110,16 +103,12 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+@@ -110,16 +105,12 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
      source: '@wildshard/format/questSteps#QuestHintRowsSchema', reader: 'src/game/quest/hints.ts' },
    { pattern: /^quests\/carried\.json$/u, schema: CarriedQuestSchema,
      source: '@wildshard/format/questSteps#CarriedQuestSchema', reader: 'src/game/quest/carriedProp.ts' },
@@ -237,7 +1646,7 @@ index 41633a9b..472939b7 100644
    { pattern: /^actors\/sheep\.json$/u, schema: SpeciesActorsFileSchema,
      source: '@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema', reader: 'src/game/population/wildlife.ts' },
    { pattern: /^actors\/wildlife\.json$/u, schema: WildlifePopulationSchema,
-@@ -137,18 +126,18 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+@@ -137,18 +128,18 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
      source: '@wildshard/format/arenaScriptRows#ArenaScriptFightFileSchema', reader: 'src/game/boss/openArenaFight.ts' },
    { pattern: /^combat\/titan-geometry\.json$/u, schema: ArenaScriptGeometrySchema,
      source: '@wildshard/format/arenaScriptRows#ArenaScriptGeometrySchema', reader: 'src/game/boss/openArenaFight.ts' },
@@ -260,7 +1669,7 @@ index 41633a9b..472939b7 100644
      source: '@wildshard/format/specimenCatalogue#SpecimenBookSchema', reader: 'src/game/models/explorerCatalogue.ts' },
    { pattern: /^models\/cover-desktop\.json$/u, schema: SpecimenBookSchema,
      source: '@wildshard/format/specimenCatalogue#SpecimenBookSchema', reader: 'src/game/models/explorerCatalogue.ts' },
-@@ -162,29 +151,29 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+@@ -162,29 +153,29 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
    { pattern: /^world\/island\/plan-(?:phone|desktop)\.json$/u, schema: BakedPlacementPlanSchema,
      source: '@wildshard/format/bakedTiles#BakedPlacementPlanSchema', reader: 'src/game/shardfile/bakedTiles.ts' },
    // G1004: exact single-user documents approved with their existing native owners.
@@ -296,7 +1705,7 @@ index 41633a9b..472939b7 100644
      source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema', reader: 'src/game/shardfile/worldSceneWeld.ts' },
    { pattern: /^world\/placement-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u, schema: WorldScenePlacementPageSchema,
      source: '@wildshard/format/worldScenePlacement#WorldScenePlacementPageSchema', reader: 'src/game/shardfile/worldScenePlacementPages.ts' },
-@@ -192,24 +181,22 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+@@ -192,24 +183,22 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
      source: '@wildshard/format/clientChannels#WorldSceneSchema', reader: 'src/game/shardfile/worldScenes.ts' },
    { pattern: /^world\/(?:fields\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}|cards\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}|portals\/sparks)\.json$/u, schema: SceneBuffersSchema,
      source: '@wildshard/format/sceneBuffers#SceneBuffersSchema', reader: 'src/game/shardfile/sceneDraws.ts' },
@@ -324,7 +1733,7 @@ index 41633a9b..472939b7 100644
    { pattern: /^quests\/chapter-director\.json$/u, schema: ChapterDirectorSchema,
      source: '@wildshard/format/chapterDirector#ChapterDirectorSchema', reader: 'src/game/quest/chapterDirector.ts' },
    { pattern: /^quests\/(?:trader|mill-door|lanterns)\.json$/u, schema: QuestPageInteractionsSchema,
-@@ -225,35 +212,33 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+@@ -225,35 +214,33 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
    { pattern: /^quests\/persistence\.json$/u, schema: AdventurePersistenceSchema,
      source: '@wildshard/format/namedJsonContracts#AdventurePersistenceSchema', reader: 'src/game/quest/persistence.ts' },
    // G1004: Jake approved these exact complete one-user documents; not a prefix waiver.
@@ -370,12 +1779,25 @@ index 41633a9b..472939b7 100644
      source: '@wildshard/format/waterWorld#WaterWorldSchema', reader: 'src/game/practice/registration.ts' },
    { pattern: /^weapons\/bow-page\.json$/u, schema: HeldBowFileSchema,
      source: '@wildshard/format/weaponProfiles#HeldBowFileSchema', reader: 'src/game/loadout/claims.ts' },
+@@ -267,9 +254,10 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+     source: '@wildshard/format/heldWeaponDocuments#HeldSlotsDocumentSchema', reader: 'src/game/loadout/claims.ts' },
+   { pattern: /^weapons\/jian-row\.json$/u, schema: HeldJianDocumentSchema,
+     source: '@wildshard/format/heldJianDocument#HeldJianDocumentSchema', reader: 'src/game/loadout/claims.ts' },
+-  { pattern: /^items\/held\/bow\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldBowFileSchema, source: '@wildshard/format/weaponProfiles#HeldBowFileSchema', reader: 'src/game/loadout/claims.ts' }, { pattern: /^items\/held\/firearm\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldFirearmPageSchema, source: '@wildshard/format/weaponProfiles#HeldFirearmPageSchema', reader: 'src/game/loadout/claims.ts' },
++  { pattern: /^items\/held\/bow\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldBowFileSchema, source: '@wildshard/format/weaponProfiles#HeldBowFileSchema', reader: 'src/game/loadout/claims.ts' }, { pattern: /^items\/held\/firearm\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldFirearmDocumentSchema, source: '@wildshard/format/heldClassDocuments#HeldFirearmDocumentSchema', reader: 'src/game/weapons/heldEquipment.ts' },
++  { pattern: /^items\/held\/launcher\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldLauncherDocumentSchema, source: '@wildshard/format/heldClassDocuments#HeldLauncherDocumentSchema', reader: 'src/game/weapons/heldEquipment.ts' },
+   { pattern: /^items\/held\/blade\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: BladeDocumentSchema, source: '@wildshard/format/heldWeaponDocuments#BladeDocumentSchema', reader: 'src/game/weapons/mountedBlade.ts' }, { pattern: /^items\/held\/polearm\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: PolearmDocumentSchema, source: '@wildshard/format/heldWeaponDocuments#PolearmDocumentSchema', reader: 'src/game/weapons/heldPolearm.ts' },
+-  { pattern: /^items\/held\/grapple\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldJianDocumentSchema, source: '@wildshard/format/heldJianDocument#HeldJianDocumentSchema', reader: 'src/game/loadout/claims.ts' },
++  { pattern: /^items\/held\/grapple\/[a-z0-9][a-z0-9_.-]{0,127}\.json$/u, schema: HeldGrappleDocumentSchema, source: '@wildshard/format/heldGrappleDocument#HeldGrappleDocumentSchema', reader: 'src/game/loadout/claims.ts' },
+ ];
+ 
+ /** Match both logical name and defining schema identity. An unregistered or
 diff --git a/src/format/quest-page-parts.ts b/src/format/quest-page-parts.ts
 new file mode 100644
-index 00000000..c27a68b6
+index 00000000..23c69929
 --- /dev/null
 +++ b/src/format/quest-page-parts.ts
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,236 @@
 +// oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/max-nested-calls -- valibot's output rows have mutable types and nothing here writes them; a valibot schema nests its pipes
 +import {
 +  array,
@@ -392,9 +1814,20 @@ index 00000000..c27a68b6
 +import { QuestTraderSchema } from './namedJsonContracts.ts'
 +import { QuestPageInteractionsSchema } from './questInteractions.ts'
 +import { QuestInteractionSourceSchema } from './questInteractionSource.ts'
-+import { QuestPageCompositionSchema } from './questPageComposition.ts'
-+import { QuestHintRowsSchema, QuestServiceActionsSchema } from './questSteps.ts'
-+import { AdventureContentSchema, QuestStorySchema } from './questStory.ts'
++import {
++  ChapterViewSchema,
++  QuestPageCompositionSchema,
++} from './questPageComposition.ts'
++import {
++  CarriedQuestSchema,
++  QuestHintRowsSchema,
++  QuestServiceActionsSchema,
++} from './questSteps.ts'
++import {
++  AdventureContentSchema,
++  ChapterStoryPresentationSchema,
++  QuestStorySchema,
++} from './questStory.ts'
 +
 +import type { GenericSchema } from 'valibot'
 +
@@ -451,7 +1884,7 @@ index 00000000..c27a68b6
 + *  publishes to, and the table spawns it draws on its animals and sounds, each under the owner id its moments carry. */
 +interface QuestTablePageEntry {
 +  equipment?: { ranged: string; animals: string; sounds: string }
-+  figures?: { file: string; draws: string }
++  figures?: { file?: string; draws: string }
 +  reference?: string
 +  spawns?: { id: string; spawn: string }[]
 +}
@@ -462,7 +1895,10 @@ index 00000000..c27a68b6
 +      equipment: exactOptional(
 +        strictObject({ ranged: id, animals: id, sounds: id }),
 +      ),
-+      figures: exactOptional(strictObject({ file: label, draws: id })),
++      // HA19 (lane dw-quests-2): figures with no `file` read the page row's own rows, as a composition row's do
++      figures: exactOptional(
++        strictObject({ file: exactOptional(label), draws: id }),
++      ),
 +      reference: exactOptional(id),
 +      spawns: exactOptional(
 +        pipe(
@@ -523,6 +1959,49 @@ index 00000000..c27a68b6
 +const QuestTableHintsSchema: GenericSchema<unknown, QuestTableHints> =
 +  strictObject({ id, hints: QuestHintRowsSchema })
 +
++// HOST-AUDIT HA19 (lane nal-quests, 0.118): a chapter view's three files, one row each in the file's own schema
++/** The owners a chapter view borrows: its arena and fight rooms and its taming owner, as its plan row named them. */
++interface QuestTableChapterEntry {
++  arena: string
++  fight: string
++  taming?: string
++}
++const QuestTableChapterEntrySchema: GenericSchema<
++  unknown,
++  QuestTableChapterEntry
++> = strictObject({ arena: id, fight: id, taming: exactOptional(id) })
++/** A chapter view (the content file's rows): its speakers, places, program and view. The view's `story` names a
++ *  `chapterStories` row and its `carried` a `carriedProps` row. It installs by itself with the owners its entry names. */
++interface QuestTableChapterView {
++  id: string
++  view: unknown
++  entry: QuestTableChapterEntry
++}
++const QuestTableChapterViewSchema: GenericSchema<
++  unknown,
++  QuestTableChapterView
++> = strictObject({
++  id,
++  view: ChapterViewSchema,
++  entry: QuestTableChapterEntrySchema,
++})
++/** A chapter view's presentation, its chapters, talks and rewards (the chapters file's rows). */
++interface QuestTableChapterStory {
++  id: string
++  story: unknown
++}
++const QuestTableChapterStorySchema: GenericSchema<
++  unknown,
++  QuestTableChapterStory
++> = strictObject({ id, story: ChapterStoryPresentationSchema })
++/** A chapter view's carried prop, its model, program, home and goals (the carried file's rows). */
++interface QuestTableCarried {
++  id: string
++  carried: unknown
++}
++const QuestTableCarriedSchema: GenericSchema<unknown, QuestTableCarried> =
++  strictObject({ id, carried: CarriedQuestSchema })
++
 +export {
 +  QuestTableStallSchema,
 +  QuestTableServicesSchema,
@@ -534,6 +2013,10 @@ index 00000000..c27a68b6
 +  QuestTableInteractionSourceSchema,
 +  QuestTableDiscoverySchema,
 +  QuestTableHintsSchema,
++  QuestTableChapterEntrySchema,
++  QuestTableChapterViewSchema,
++  QuestTableChapterStorySchema,
++  QuestTableCarriedSchema,
 +}
 +export type {
 +  QuestTableStall,
@@ -546,13 +2029,17 @@ index 00000000..c27a68b6
 +  QuestTableInteractionSource,
 +  QuestTableDiscovery,
 +  QuestTableHints,
++  QuestTableChapterEntry,
++  QuestTableChapterView,
++  QuestTableChapterStory,
++  QuestTableCarried,
 +}
 diff --git a/src/format/quest-runtime-parts.ts b/src/format/quest-runtime-parts.ts
 new file mode 100644
-index 00000000..85f8e004
+index 00000000..c25425c5
 --- /dev/null
 +++ b/src/format/quest-runtime-parts.ts
-@@ -0,0 +1,503 @@
+@@ -0,0 +1,537 @@
 +// oxlint-disable typescript/prefer-readonly-parameter-types, eslint/max-lines, unicorn/max-nested-calls, eslint/id-length -- valibot's output rows have mutable types and nothing here writes them; the runtime parts read as one; a valibot schema nests its pipes; x, y, z, w and h are the wire's own keys
 +import {
 +  array,
@@ -575,19 +2062,22 @@ index 00000000..85f8e004
 +  strictObject,
 +  string,
 +  tuple,
++  unknown,
 +  variant,
 +} from 'valibot'
 +
++import { isJsonData } from './json.ts'
 +import { NativeQuestFrameSchema } from './nativeQuestComposition.ts'
 +import { NpcDialogueRowSchema } from './npcs.ts'
 +import {
++  QuestKillRowsSchema,
 +  QuestStepRowsSchema,
 +  QuestLeadPageSchema,
 +  QuestEffectSchema,
 +} from './questSteps.ts'
 +import { ReturnProgramWireDocumentSchema } from './returnProgramDocument.ts'
 +
-+import type { QuestEffect } from './questSteps.ts'
++import type { QuestEffect, QuestKillRows } from './questSteps.ts'
 +import type { ReturnProgramDocumentInput } from './returnProgramDocument.ts'
 +import type { GenericSchema, InferOutput } from 'valibot'
 +
@@ -976,6 +2466,11 @@ index 00000000..85f8e004
 +  director?: true
 +  frame?: InferOutput<typeof NativeQuestFrameSchema>
 +  secret?: QuestServerSecret
++  spots?: unknown
++  props?: unknown
++  kills?: QuestKillRows
++  nativeFeats?: true
++  restoring?: true
 +}
 +/** HA19 (lane quest-wasm-3, 0.118): a chapter signal asked near a declared place for every player: the table's `stories`
 + *  row whose chapter decision answers it, the signal, the place (`at`) and its floor, and the program that decides it
@@ -995,6 +2490,21 @@ index 00000000..85f8e004
 +  floorY: finiteValue,
 +  program: exactOptional(ReturnProgramWireDocumentSchema),
 +})
++/** HA19 (lane dw-quests-2, 0.118): the rest of a server quest's files, each beside the frame: the composition's own spot
++ *  table (`spots`, the host's read spots) and its props (`props`), both plain bounded data as their files were; the kill
++ *  steps the quest counts (`kills`, the kill steps file's rows); `nativeFeats` (the counters' unkinded feats count
++ *  natively) and `restoring` (the props restore with a restored world). */
++const serverData = pipe(
++  unknown(),
++  check(isJsonData, 'Server quest data must be plain bounded JSON'),
++)
++const FRAME_PARTS = [
++  'spots',
++  'props',
++  'kills',
++  'nativeFeats',
++  'restoring',
++] as const
 +const QuestTableServerSchema: GenericSchema<unknown, QuestTableServer> = pipe(
 +  strictObject({
 +    id,
@@ -1023,10 +2533,21 @@ index 00000000..85f8e004
 +    director: exactOptional(literal(true)),
 +    frame: exactOptional(NativeQuestFrameSchema),
 +    secret: exactOptional(serverSecret),
++    spots: exactOptional(serverData),
++    props: exactOptional(serverData),
++    kills: exactOptional(QuestKillRowsSchema),
++    nativeFeats: exactOptional(literal(true)),
++    restoring: exactOptional(literal(true)),
 +  }),
 +  check(
 +    (row): boolean => row.trade === undefined || row.board !== undefined,
 +    'A server trader needs its board',
++  ),
++  check(
++    (row): boolean =>
++      row.frame !== undefined ||
++      FRAME_PARTS.every((part): boolean => row[part] === undefined),
++    'A server row needs its frame for its spots, props, kill steps and switches',
 +  ),
 +)
 +
@@ -1073,10 +2594,10 @@ index 7d1577fa..38bce1ad 100644
      readSpots: flag,
      // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
 diff --git a/src/format/quest-table.ts b/src/format/quest-table.ts
-index 7a4a9df6..94c80de9 100644
+index 7a4a9df6..fe55526f 100644
 --- a/src/format/quest-table.ts
 +++ b/src/format/quest-table.ts
-@@ -30,6 +30,24 @@
+@@ -30,6 +30,27 @@
   * - **spots**: where a quest composition's things stand (HA19, 0.116): each a `world/tags` point by id, in a role the
   *   composition reads (an interactable row of a kind, a person, the board, a signal, the cable's ends), so no zone
   *   ships a spots file of its own.
@@ -1098,10 +2619,13 @@ index 7a4a9df6..94c80de9 100644
 + *   A page row names them by id (`table`, a page's `row`, a plan row's `table`), so no zone ships a quest page file.
 + * - **interactionSources**, **discoveries**, **hintSets**: the rest of a page's named files (HA19, 0.118), the same way:
 + *   its interaction source (interactables and prompt spots), its discovery list and its first hints.
++ * - **chapterViews**, **chapterStories**, **carriedProps**: a chapter view's three files (HA19, 0.118), the same way: the
++ *   view (speakers, places, program), its chapters' presentation and its carried prop. The view row's `entry` names the
++ *   owners its plan row named, so a zone with a chapter view ships no `quest.chapter-view` row and no chapter file.
   *
   * What a quest does (a photo, a scan, a sabotage, a fallback) is the zone's WASM on a quest-bound decision row, which
   * raises the flags these rows read. Plain data and checks.
-@@ -41,6 +59,7 @@ import {
+@@ -41,6 +62,7 @@ import {
    exactOptional,
    finite,
    integer,
@@ -1109,7 +2633,7 @@ index 7a4a9df6..94c80de9 100644
    maxLength,
    maxValue,
    minLength,
-@@ -52,12 +71,53 @@ import {
+@@ -52,12 +74,59 @@ import {
    strictObject,
    string,
    tuple,
@@ -1129,6 +2653,9 @@ index 7a4a9df6..94c80de9 100644
 +  QuestTableServicesSchema,
 +  QuestTableStallSchema,
 +  QuestTableStorySchema,
++  QuestTableCarriedSchema,
++  QuestTableChapterStorySchema,
++  QuestTableChapterViewSchema,
 +} from './quest-page-parts.ts'
 +import {
 +  QuestTableDeathsSchema,
@@ -1151,6 +2678,9 @@ index 7a4a9df6..94c80de9 100644
 +  QuestTableServices,
 +  QuestTableStall,
 +  QuestTableStory,
++  QuestTableCarried,
++  QuestTableChapterStory,
++  QuestTableChapterView,
 +} from './quest-page-parts.ts'
 +import type {
 +  QuestTableDeaths,
@@ -1163,7 +2693,7 @@ index 7a4a9df6..94c80de9 100644
  import type { ExactOptionalSchema, GenericSchema } from 'valibot'
  
  const SENSES = ['noticed', 'seen', 'lost'] as const
-@@ -236,6 +296,24 @@ type QuestSpot = {
+@@ -236,6 +305,24 @@ type QuestSpot = {
    prompt?: string
    label?: string
  }
@@ -1188,7 +2718,7 @@ index 7a4a9df6..94c80de9 100644
  /** HA19: the lists the table gains. */
  type QuestTable = {
    events?: string[]
-@@ -246,6 +324,23 @@ type QuestTable = {
+@@ -246,6 +333,26 @@ type QuestTable = {
    guides?: Guide[]
    placeGuides?: PlaceGuide[]
    spots?: QuestSpot[]
@@ -1209,10 +2739,13 @@ index 7a4a9df6..94c80de9 100644
 +  interactionSources?: QuestTableInteractionSource[]
 +  discoveries?: QuestTableDiscovery[]
 +  hintSets?: QuestTableHints[]
++  chapterViews?: QuestTableChapterView[]
++  chapterStories?: QuestTableChapterStory[]
++  carriedProps?: QuestTableCarried[]
  }
  
  type Optional<Value> = ExactOptionalSchema<GenericSchema<Value>, undefined>
-@@ -278,6 +373,14 @@ const MAX_PAUSE = 600
+@@ -278,6 +385,14 @@ const MAX_PAUSE = 600
  const MAX_SPEED = 80
  const MAX_TURN = 50
  const MAX_SPOTS = 512
@@ -1227,7 +2760,7 @@ index 7a4a9df6..94c80de9 100644
  /** HA19 (0.116): the roles a quest composition reads its spots in. */
  const SPOT_ROLES = [
    'row',
-@@ -667,7 +770,64 @@ const QuestSpotSchema: GenericSchema<QuestSpot> = strictObject({
+@@ -667,7 +782,64 @@ const QuestSpotSchema: GenericSchema<QuestSpot> = strictObject({
    label: exactOptional(text),
  })
  
@@ -1292,7 +2825,7 @@ index 7a4a9df6..94c80de9 100644
  function questTableEntries(
    condition: GenericSchema<QuestCondition>,
  ): QuestTableEntries {
-@@ -682,6 +842,29 @@ function questTableEntries(
+@@ -682,6 +854,32 @@ function questTableEntries(
      spots: exactOptional(
        pipe(array(QuestSpotSchema), minLength(ONE), maxLength(MAX_SPOTS)),
      ),
@@ -1319,10 +2852,13 @@ index 7a4a9df6..94c80de9 100644
 +    ),
 +    discoveries: exactOptional(partRows(QuestTableDiscoverySchema, ONE)),
 +    hintSets: exactOptional(partRows(QuestTableHintsSchema, ONE)),
++    chapterViews: exactOptional(partRows(QuestTableChapterViewSchema, ONE)),
++    chapterStories: exactOptional(partRows(QuestTableChapterStorySchema, ONE)),
++    carriedProps: exactOptional(partRows(QuestTableCarriedSchema, ONE)),
    }
  }
  
-@@ -1416,6 +1599,7 @@ export type {
+@@ -1416,6 +1614,7 @@ export type {
    GuideMoment,
    Happening,
    QuestCondition,
@@ -1547,7 +3083,7 @@ index 86623cad..93a0bef7 100644
  export interface QuestTradeRow {
    id:string;label:string;short:string;blurb:string;give:{item:string;n:number}[];
 diff --git a/src/format/registeredJson.ts b/src/format/registeredJson.ts
-index 1e84b1b5..a79a4fba 100644
+index 1e84b1b5..7c8eb414 100644
 --- a/src/format/registeredJson.ts
 +++ b/src/format/registeredJson.ts
 @@ -1,14 +1,11 @@
@@ -1556,7 +3092,8 @@ index 1e84b1b5..a79a4fba 100644
 -import { QuestStoryBindingsSchema } from './questStoryBindings.ts';
  import { PerchBodyFileSchema } from './mixedPopulation.ts';
  import { QuestInteractionSourceSchema } from './questInteractionSource.ts';
- import { HeldJianDocumentSchema } from './heldJianDocument.ts';
+-import { HeldJianDocumentSchema } from './heldJianDocument.ts';
++import { HeldJianDocumentSchema } from './held-jian-document.ts';
  import { BladeDocumentSchema, PolearmDocumentSchema, HeldSlotsDocumentSchema } from './heldWeaponDocuments.ts';
  import { HeldBowFileSchema, HeldFirearmPageSchema } from './weaponProfiles.ts';
  import { WaterWorldSchema } from './waterWorld.ts';
@@ -1582,7 +3119,7 @@ index 1e84b1b5..a79a4fba 100644
  import { CoverCompositionSchema } from './streamedCover.ts';
  import { PopulationFieldSchema, PopulationHabitatSchema } from './populationEnvironment.ts';
  import { SceneDressingSchema, SceneScatterPageSchema } from './sceneDressing.ts';
-@@ -55,19 +51,113 @@ import {ForestWeatherSchema} from './forestWeather.ts';
+@@ -55,25 +51,135 @@ import {ForestWeatherSchema} from './forestWeather.ts';
  import {WorldSceneModelsSchema,parseWorldSceneModels} from './worldSceneModels.ts';
  import { AchievementCounterDataSchema,parseAchievementCounterData } from './achievementCounters.ts';
  import { QuestPageCompositionSchema, ChapterViewSchema } from './questPageComposition.ts';
@@ -1599,7 +3136,15 @@ index 1e84b1b5..a79a4fba 100644
  import { PackedCreatureLooksSchema } from './speciesLooks.ts';
  import { heldClassOf } from './item-template.ts';
  import type { HeldClass } from './item-template.ts';
++import { HeldGrappleDocumentSchema } from './heldGrappleDocument.ts';
++import { HeldFirearmDocumentSchema, HeldLauncherDocumentSchema } from './held-class-documents.ts';
  import { isDirectorFile } from './director-file.ts';
+-/** The registered name whose contract checks a held class's documents (HOST-AUDIT HA14): the class's one-shard file. */
+-const HELD_CLASS_CONTRACTS:Readonly<Record<HeldClass,string>>={bow:'weapons/bow-page.json',firearm:'weapons/rifle-page.json',blade:'weapons/sabre.json',polearm:'weapons/spear.json',grapple:'weapons/jian-row.json'};
+-/** The contract name an `items/held/<class>/<id>.json` document is checked by, or `undefined` for any other name. */
+-function heldDocumentContractName(name:string):string|undefined{
+-  const heldClass=heldClassOf(name);
+-  return heldClass===undefined?undefined:HELD_CLASS_CONTRACTS[heldClass];
 +
 +/** HOST-AUDIT HA22 (lane ha22-2): a generic home for a fixed name is a folder family: `<folder>/<id>.json` under any
 + *  bounded id, checked by the one contract the old name had. An old exact name stays above while a served head carries
@@ -1696,10 +3241,30 @@ index 1e84b1b5..a79a4fba 100644
 +  const family=folderFamily(name);
 +  return family===undefined?undefined:family.contract;
 +}
- /** The registered name whose contract checks a held class's documents (HOST-AUDIT HA14): the class's one-shard file. */
- const HELD_CLASS_CONTRACTS:Readonly<Record<HeldClass,string>>={bow:'weapons/bow-page.json',firearm:'weapons/rifle-page.json',blade:'weapons/sabre.json',polearm:'weapons/spear.json',grapple:'weapons/jian-row.json'};
- /** The contract name an `items/held/<class>/<id>.json` document is checked by, or `undefined` for any other name. */
-@@ -81,7 +171,6 @@ function heldDocumentContractName(name:string):string|undefined{
++/** Each held class's own contract (HOST-AUDIT HA14): a document under `items/held/<class>/` is checked by its class's
++ *  schema, never by a one-zone file's registered name. */
++interface HeldClassContracts {
++  readonly bow:{readonly schema:typeof HeldBowFileSchema;readonly source:'@wildshard/format/weaponProfiles#HeldBowFileSchema'};
++  readonly firearm:{readonly schema:typeof HeldFirearmDocumentSchema;readonly source:'@wildshard/format/heldClassDocuments#HeldFirearmDocumentSchema'};
++  readonly launcher:{readonly schema:typeof HeldLauncherDocumentSchema;readonly source:'@wildshard/format/heldClassDocuments#HeldLauncherDocumentSchema'};
++  readonly blade:{readonly schema:typeof BladeDocumentSchema;readonly source:'@wildshard/format/heldWeaponDocuments#BladeDocumentSchema'};
++  readonly polearm:{readonly schema:typeof PolearmDocumentSchema;readonly source:'@wildshard/format/heldWeaponDocuments#PolearmDocumentSchema'};
++  readonly grapple:{readonly schema:typeof HeldGrappleDocumentSchema;readonly source:'@wildshard/format/heldGrappleDocument#HeldGrappleDocumentSchema'};
++}
++const HELD_CLASS_SCHEMAS:HeldClassContracts={bow:{schema:HeldBowFileSchema,source:'@wildshard/format/weaponProfiles#HeldBowFileSchema'},
++  firearm:{schema:HeldFirearmDocumentSchema,source:'@wildshard/format/heldClassDocuments#HeldFirearmDocumentSchema'},
++  launcher:{schema:HeldLauncherDocumentSchema,source:'@wildshard/format/heldClassDocuments#HeldLauncherDocumentSchema'},
++  blade:{schema:BladeDocumentSchema,source:'@wildshard/format/heldWeaponDocuments#BladeDocumentSchema'},polearm:{schema:PolearmDocumentSchema,source:'@wildshard/format/heldWeaponDocuments#PolearmDocumentSchema'},
++  grapple:{schema:HeldGrappleDocumentSchema,source:'@wildshard/format/heldGrappleDocument#HeldGrappleDocumentSchema'}};
++/** A held class document's own contract (HOST-AUDIT HA14). */
++type RegisteredHeldClassContract=HeldClassContracts[keyof HeldClassContracts];
++/** The held class an `items/held/<class>/<id>.json` name is checked as, or `undefined` for any other name. */
++function heldDocumentClass(name:string):HeldClass|undefined{
++  return name.endsWith('.json')&&name.startsWith('items/held/')?heldClassOf(name):undefined;
+ }
+ 
+ /** Shared logical documents keep their existing names and defining parsers.
+@@ -81,7 +187,6 @@ function heldDocumentContractName(name:string):string|undefined{
  export interface RegisteredJsonContracts {
    readonly 'actors/sheep.json':{readonly schema:typeof SpeciesActorsFileSchema;readonly source:'@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema'};
    readonly 'poses/monkey.json':{readonly schema:typeof PerchBodyFileSchema;readonly source:'@wildshard/format/mixedPopulation#PerchBodyFileSchema'};
@@ -1707,7 +3272,7 @@ index 1e84b1b5..a79a4fba 100644
    readonly 'world/water.json':{readonly schema:typeof WaterWorldSchema;readonly source:'@wildshard/format/waterWorld#WaterWorldSchema'};
    readonly 'weapons/bow-page.json':{readonly schema:typeof HeldBowFileSchema;readonly source:'@wildshard/format/weaponProfiles#HeldBowFileSchema'};
    readonly 'weapons/rifle-page.json':{readonly schema:typeof HeldFirearmPageSchema;readonly source:'@wildshard/format/weaponProfiles#HeldFirearmPageSchema'};
-@@ -94,7 +183,6 @@ export interface RegisteredJsonContracts {
+@@ -94,7 +199,6 @@ export interface RegisteredJsonContracts {
    readonly 'sim/population-metadata.json':{readonly schema:typeof PopulationHabitatSchema;readonly source:'@wildshard/format/populationEnvironment#PopulationHabitatSchema'};
    readonly 'sim/taming-poses.json':{readonly schema:typeof TamingPoseFileSchema;readonly source:'@wildshard/format/populationRoster#TamingPoseFileSchema'};
    readonly 'quests/discovery.json':{readonly schema:typeof AdventureContentSchema;readonly source:'@wildshard/format/questStory#AdventureContentSchema'};
@@ -1715,7 +3280,7 @@ index 1e84b1b5..a79a4fba 100644
    readonly 'actors/wildlife.json':{readonly schema:typeof WildlifePopulationSchema;readonly source:'@wildshard/format/wildlifePopulation#WildlifePopulationSchema'};
    readonly 'combat/roaming.json':{readonly schema:typeof RoamingCombatSchema;readonly source:'@wildshard/format/roamingCombat#RoamingCombatSchema'};
    readonly 'client/ranged-page.json':{readonly schema:typeof RangedPageSchema;readonly source:'@wildshard/format/rangedPage#RangedPageSchema'};
-@@ -115,19 +203,15 @@ export interface RegisteredJsonContracts {
+@@ -115,19 +219,15 @@ export interface RegisteredJsonContracts {
    readonly 'look/cover-appearance.json':{readonly schema:typeof CoverAppearanceSchema;readonly source:'@wildshard/format/coverAppearance#CoverAppearanceSchema'};
    readonly 'quests/interaction-source.json':{readonly schema:typeof QuestInteractionSourceSchema;readonly source:'@wildshard/format/questInteractionSource#QuestInteractionSourceSchema'};
    readonly 'quests/runtime.json':{readonly schema:typeof QuestRuntimeDocumentSchema;readonly source:'@wildshard/format/questRuntime#QuestRuntimeDocumentSchema'};
@@ -1735,7 +3300,7 @@ index 1e84b1b5..a79a4fba 100644
    readonly 'quests/hints.json':{readonly schema:typeof QuestHintRowsSchema;readonly source:'@wildshard/format/questSteps#QuestHintRowsSchema'};
    readonly 'world/cover-composition.json':{readonly schema:typeof CoverCompositionSchema;readonly source:'@wildshard/format/streamedCover#CoverCompositionSchema'};
    readonly 'world/meadow.json':{readonly schema:typeof PopulationFieldSchema;readonly source:'@wildshard/format/populationEnvironment#PopulationFieldSchema'};
-@@ -135,29 +219,8 @@ export interface RegisteredJsonContracts {
+@@ -135,29 +235,8 @@ export interface RegisteredJsonContracts {
    readonly 'world/dressing-phone.json':{readonly schema:typeof SceneDressingSchema;readonly source:'@wildshard/format/sceneDressing#SceneDressingSchema'};
    readonly 'world/building-sites.json':{readonly schema:typeof LivingPageSitesSchema;readonly source:'@wildshard/format/forestPage#LivingPageSitesSchema'};
    readonly 'models/shape-book.json':{readonly schema:typeof FixedDrawRowsSchema;readonly source:'@wildshard/format/fixedDraws#FixedDrawRowsSchema'};
@@ -1765,7 +3330,7 @@ index 1e84b1b5..a79a4fba 100644
    readonly 'audio/scene.json':{readonly schema:typeof AudioSceneSchema;readonly source:'@wildshard/format/audioScene#AudioSceneSchema'};
    readonly 'world/weather.json':{readonly schema:typeof WeatherDocumentSchema;readonly source:'@wildshard/format/weatherBundle#WeatherDocumentSchema'};
    readonly 'world/weather-fx.json':{readonly schema:typeof WeatherEffectsSchema;readonly source:'@wildshard/format/weatherEffects#WeatherEffectsSchema'};
-@@ -169,11 +232,8 @@ export interface RegisteredJsonContracts {
+@@ -169,11 +248,8 @@ export interface RegisteredJsonContracts {
    readonly 'world/forest-page.json':{readonly schema:typeof ForestPageSchema;readonly source:'@wildshard/format/forestPage#ForestPageSchema'};
    readonly 'world/crag-cave.json':{readonly schema:typeof CaveFileSchema;readonly source:'@wildshard/format/caveInterior#CaveFileSchema'};
    readonly 'world/cave-interior.json':{readonly schema:typeof CaveInteriorSchema;readonly source:'@wildshard/format/caveInterior#CaveInteriorSchema'};
@@ -1777,7 +3342,7 @@ index 1e84b1b5..a79a4fba 100644
    readonly 'actors/species-looks.json':{readonly schema:typeof PackedCreatureLooksSchema;readonly source:'@wildshard/format/speciesLooks#PackedCreatureLooksSchema'};
    readonly 'people/catalogue.json':{readonly schema:typeof FigureCatalogueSchema;readonly source:'@wildshard/format/figures#FigureCatalogueSchema'};
    readonly 'quests/chapter-director.json':{readonly schema:typeof ChapterDirectorSchema;readonly source:'@wildshard/format/chapterDirector#ChapterDirectorSchema'};
-@@ -191,13 +251,9 @@ export interface RegisteredJsonContracts {
+@@ -191,13 +267,9 @@ export interface RegisteredJsonContracts {
    readonly 'world/casts.json': { readonly schema: typeof WorldSceneWeldSchema; readonly source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' };
    readonly 'world/fabric.json': { readonly schema: typeof WorldSceneWeldSchema; readonly source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' };
    readonly 'world/sources/bakes.json': { readonly schema: typeof SceneBakeSourceSchema; readonly source: '@wildshard/format/sceneSources#SceneBakeSourceSchema' };
@@ -1791,7 +3356,7 @@ index 1e84b1b5..a79a4fba 100644
    'world/water.json':{schema:WaterWorldSchema,source:'@wildshard/format/waterWorld#WaterWorldSchema'},
    'weapons/bow-page.json':{schema:HeldBowFileSchema,source:'@wildshard/format/weaponProfiles#HeldBowFileSchema'},
    'weapons/rifle-page.json':{schema:HeldFirearmPageSchema,source:'@wildshard/format/weaponProfiles#HeldFirearmPageSchema'},
-@@ -210,7 +266,6 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+@@ -210,7 +282,6 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
    'sim/population-metadata.json':{schema:PopulationHabitatSchema,source:'@wildshard/format/populationEnvironment#PopulationHabitatSchema'},
    'sim/taming-poses.json':{schema:TamingPoseFileSchema,source:'@wildshard/format/populationRoster#TamingPoseFileSchema'},
    'quests/discovery.json':{schema:AdventureContentSchema,source:'@wildshard/format/questStory#AdventureContentSchema'},
@@ -1799,7 +3364,7 @@ index 1e84b1b5..a79a4fba 100644
    'actors/sheep.json':{schema:SpeciesActorsFileSchema,source:'@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema'},
    'actors/wildlife.json':{schema:WildlifePopulationSchema,source:'@wildshard/format/wildlifePopulation#WildlifePopulationSchema'},
    'combat/roaming.json':{schema:RoamingCombatSchema,source:'@wildshard/format/roamingCombat#RoamingCombatSchema'},
-@@ -232,19 +287,15 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+@@ -232,19 +303,15 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
    'look/cover-appearance.json':{schema:CoverAppearanceSchema,source:'@wildshard/format/coverAppearance#CoverAppearanceSchema'},
    'quests/interaction-source.json':{schema:QuestInteractionSourceSchema,source:'@wildshard/format/questInteractionSource#QuestInteractionSourceSchema'},
    'quests/runtime.json':{schema:QuestRuntimeDocumentSchema,source:'@wildshard/format/questRuntime#QuestRuntimeDocumentSchema'},
@@ -1819,7 +3384,7 @@ index 1e84b1b5..a79a4fba 100644
    'quests/hints.json':{schema:QuestHintRowsSchema,source:'@wildshard/format/questSteps#QuestHintRowsSchema'},
    'world/cover-composition.json':{schema:CoverCompositionSchema,source:'@wildshard/format/streamedCover#CoverCompositionSchema'},
    'world/meadow.json':{schema:PopulationFieldSchema,source:'@wildshard/format/populationEnvironment#PopulationFieldSchema'},
-@@ -252,29 +303,8 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+@@ -252,29 +319,8 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
    'world/dressing-phone.json':{schema:SceneDressingSchema,source:'@wildshard/format/sceneDressing#SceneDressingSchema'},
    'world/building-sites.json':{schema:LivingPageSitesSchema,source:'@wildshard/format/forestPage#LivingPageSitesSchema'},
    'models/shape-book.json':{schema:FixedDrawRowsSchema,source:'@wildshard/format/fixedDraws#FixedDrawRowsSchema'},
@@ -1849,7 +3414,7 @@ index 1e84b1b5..a79a4fba 100644
    'audio/scene.json':{schema:AudioSceneSchema,source:'@wildshard/format/audioScene#AudioSceneSchema'},
    'world/weather.json':{schema:WeatherDocumentSchema,source:'@wildshard/format/weatherBundle#WeatherDocumentSchema'},
    'world/weather-fx.json':{schema:WeatherEffectsSchema,source:'@wildshard/format/weatherEffects#WeatherEffectsSchema'},
-@@ -286,11 +316,8 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+@@ -286,11 +332,8 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
    'world/forest-page.json':{schema:ForestPageSchema,source:'@wildshard/format/forestPage#ForestPageSchema'},
    'world/crag-cave.json':{schema:CaveFileSchema,source:'@wildshard/format/caveInterior#CaveFileSchema'},
    'world/cave-interior.json':{schema:CaveInteriorSchema,source:'@wildshard/format/caveInterior#CaveInteriorSchema'},
@@ -1861,7 +3426,7 @@ index 1e84b1b5..a79a4fba 100644
    'actors/species-looks.json': {schema:PackedCreatureLooksSchema,source:'@wildshard/format/speciesLooks#PackedCreatureLooksSchema'},
    'people/catalogue.json': {schema:FigureCatalogueSchema,source:'@wildshard/format/figures#FigureCatalogueSchema'},
    'quests/chapter-director.json': {schema:ChapterDirectorSchema,source:'@wildshard/format/chapterDirector#ChapterDirectorSchema'},
-@@ -308,22 +335,22 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+@@ -308,22 +351,22 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
    'world/casts.json': { schema: WorldSceneWeldSchema, source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' },
    'world/fabric.json': { schema: WorldSceneWeldSchema, source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' },
    'world/sources/bakes.json': { schema: SceneBakeSourceSchema, source: '@wildshard/format/sceneSources#SceneBakeSourceSchema' },
@@ -1892,7 +3457,7 @@ index 1e84b1b5..a79a4fba 100644
  export interface RegisteredPlacementContract {
    readonly schema:typeof WorldScenePlacementSchema;
    readonly source:'@wildshard/format/worldScenePlacement#WorldScenePlacementSchema';
-@@ -344,45 +371,62 @@ export interface RegisteredWorldSceneContract {
+@@ -344,56 +387,73 @@ export interface RegisteredWorldSceneContract {
    readonly schema:typeof WorldSceneSchema;
    readonly source:'@wildshard/format/clientChannels#WorldSceneSchema';
  }
@@ -1905,7 +3470,7 @@ index 1e84b1b5..a79a4fba 100644
 +  readonly schema:typeof PosedLibrarySchema;
 +  readonly source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema';
 +}
-+export type RegisteredJsonContract=RegisteredJsonContracts[RegisteredJsonName]|RegisteredFolderContracts|RegisteredDirectorContract|RegisteredDrawContract|RegisteredScenePageContract|RegisteredPlacementContract|RegisteredPlacementPageContract|RegisteredFieldContract|RegisteredWorldSceneContract;
++export type RegisteredJsonContract=RegisteredJsonContracts[RegisteredJsonName]|RegisteredHeldClassContract|RegisteredFolderContracts|RegisteredDirectorContract|RegisteredDrawContract|RegisteredScenePageContract|RegisteredPlacementContract|RegisteredPlacementPageContract|RegisteredFieldContract|RegisteredWorldSceneContract;
  const scenePageContract:RegisteredScenePageContract={schema:WorldScenePageSchema,source:'@wildshard/format/worldScenePages#WorldScenePageSchema'};
  const worldSceneContract:RegisteredWorldSceneContract={schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'};
 -const directorContract:RegisteredJsonContracts['directors/main.json']={schema:DirectorDocumentSchema,source:'@wildshard/format/directorDocument#DirectorDocumentSchema'};
@@ -1973,8 +3538,14 @@ index 1e84b1b5..a79a4fba 100644
        throw new Error('Field JSON requires one bounded platform id');
      return fieldContract;
    }
-@@ -393,7 +437,7 @@ export function registeredJsonContract(name:string):RegisteredJsonContract|undef
-     return registeredJsonContract(legacy);
+   // HOST-AUDIT HA14 (G7): an item's held document is checked as the class its folder names, by that class's contract
+   if(name.endsWith('.json')&&name.startsWith('items/held/')){
+-    const legacy=heldDocumentContractName(name);
+-    if(legacy===undefined){throw new Error('Held item JSON requires a held class and one bounded id');}
+-    return registeredJsonContract(legacy);
++    const heldClass=heldDocumentClass(name);
++    if(heldClass===undefined){throw new Error('Held item JSON requires a held class and one bounded id');}
++    return HELD_CLASS_SCHEMAS[heldClass];
    }
    if(name.endsWith('.json')&&placementPrefixes.some(prefix=>name.startsWith(prefix))){
 -    if(!/^(?:world\/placements|scenes\/placements|world\/foliage|world\/piers)\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
@@ -1982,15 +3553,22 @@ index 1e84b1b5..a79a4fba 100644
        throw new Error('Placement JSON requires one bounded platform id');
      return placementContract;
    }
-@@ -410,7 +454,6 @@ export function validateRegisteredJson(name:string,value:unknown):void {
-   if(held!==undefined){validateRegisteredJson(held,value);return;}
+@@ -406,11 +466,11 @@ export function isRegisteredJsonName(name:string):name is RegisteredJsonName {re
+ /** Verify the original consumer contracts without replacing or rewriting the
+  * caller's decoded document. Existing semantic checks remain authoritative. */
+ export function validateRegisteredJson(name:string,value:unknown):void {
+-  const held=heldDocumentContractName(name);
+-  if(held!==undefined){validateRegisteredJson(held,value);return;}
++  const heldClass=heldDocumentClass(name);
++  if(heldClass==='grapple'){parsePostGraphDocument(v.parse(HeldGrappleDocumentSchema,value).look.post);return;}
++  if(heldClass!==undefined){v.parse(HELD_CLASS_SCHEMAS[heldClass].schema,value);return;}
    switch(name){
      case 'poses/monkey.json':v.parse(PerchBodyFileSchema,value);break;
 -    case 'data/physics.generated.json':v.parse(ForestNativeInputsSchema,value);break;
      case 'world/water.json':v.parse(WaterWorldSchema,value);break;
      case 'weapons/bow-page.json':v.parse(HeldBowFileSchema,value);break;
      case 'weapons/rifle-page.json':v.parse(HeldFirearmPageSchema,value);break;
-@@ -423,7 +466,6 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+@@ -423,7 +483,6 @@ export function validateRegisteredJson(name:string,value:unknown):void {
      case 'sim/population-metadata.json':v.parse(PopulationHabitatSchema,value);break;
      case 'sim/taming-poses.json':v.parse(TamingPoseFileSchema,value);break;
      case 'quests/discovery.json':v.parse(AdventureContentSchema,value);break;
@@ -1998,7 +3576,7 @@ index 1e84b1b5..a79a4fba 100644
      case 'actors/sheep.json':v.parse(SpeciesActorsFileSchema,value);break;
      case 'actors/wildlife.json':v.parse(WildlifePopulationSchema,value);break;
      case 'combat/roaming.json':v.parse(RoamingCombatSchema,value);break;
-@@ -444,45 +486,20 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+@@ -444,45 +503,20 @@ export function validateRegisteredJson(name:string,value:unknown):void {
      case 'models/held-cards.json':v.parse(HeldGraphCardsSchema,value);break;
      case 'look/cover-appearance.json':v.parse(CoverAppearanceSchema,value);break;
      case 'world/sources/bakes.json':v.parse(SceneBakeSourceSchema,value);break;
@@ -2044,7 +3622,7 @@ index 1e84b1b5..a79a4fba 100644
      case 'audio/scene.json':v.parse(AudioSceneSchema,value);break;
      case 'world/weather.json':parseWeatherDocument(value);break;
      case 'world/weather-fx.json':parseWeatherEffects(value);break;
-@@ -490,10 +507,8 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+@@ -490,10 +524,8 @@ export function validateRegisteredJson(name:string,value:unknown):void {
      case 'world/weather-observations.json':v.parse(ForestWeatherObservationSchema,value);break;
      case 'look/post.json':parsePostGraphDocument(value);break;
      case 'people/cards.json':v.parse(KitFigureCardsSchema,value);break;
@@ -2055,7 +3633,7 @@ index 1e84b1b5..a79a4fba 100644
      case 'sim/returns.json':v.parse(PageReturnRowsSchema,value);break;
      case 'quests/persistence.json':v.parse(AdventurePersistenceSchema,value);break;
      case 'world/building-sites.json':v.parse(LivingPageSitesSchema,value);break;
-@@ -503,18 +518,14 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+@@ -503,18 +535,14 @@ export function validateRegisteredJson(name:string,value:unknown):void {
      case 'world/forest-page.json':v.parse(ForestPageSchema,value);break;
      case 'world/crag-cave.json':v.parse(CaveFileSchema,value);break;
      case 'world/cave-interior.json':v.parse(CaveInteriorSchema,value);break;
@@ -2074,7 +3652,7 @@ index 1e84b1b5..a79a4fba 100644
      case 'quests/content.json':v.parse(ChapterViewSchema,value);break;
      case 'quests/chapters.json':parseChapterStoryPresentation(value);break;
      case 'quests/stall.json':v.parse(QuestTraderSchema,value);break;
-@@ -532,6 +543,8 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+@@ -532,6 +560,8 @@ export function validateRegisteredJson(name:string,value:unknown):void {
        }
        if(registeredJsonContract(name)===worldSceneContract){parseWorldScene(value);break;}
        if(registeredJsonContract(name)===directorContract){v.parse(DirectorDocumentSchema,value);break;}
@@ -2083,6 +3661,67 @@ index 1e84b1b5..a79a4fba 100644
        if(registeredJsonContract(name)===fieldContract){parseSceneBuffers(value);break;}
        if(registeredJsonContract(name)===placementPageContract){parseWorldScenePlacementPage(value);break;}
        if(registeredJsonContract(name)===placementContract){parseWorldScenePlacement(value);break;}
+diff --git a/src/format/riding.ts b/src/format/riding.ts
+index f5a591db..cb9823b9 100644
+--- a/src/format/riding.ts
++++ b/src/format/riding.ts
+@@ -99,11 +99,15 @@ export const PageRidingPresetSchema: v.GenericSchema<PageRidingPresetRowsInput,
+ const returnProgram: v.GenericSchema<unknown, ReturnProgramDocument> = v.pipe(v.unknown(), v.check(isJsonData), v.intersect([ReturnProgramSchema, ReturnProgramDocumentSchema]));
+ 
+ const point = v.strictObject({ x: v.number(), z: v.number() });
++const profileRows = v.strictObject({ speeds: v.strictObject({ walk: v.number(), trot: v.number(), canter: v.number(), gallop: v.number() }), thrownDamage: v.number(), thrownLabel: v.string() });
++const roadLine = v.array(v.tuple([v.number(), v.number()]));
++const roadLines = v.array(roadLine);
+ export const ClientRidingSessionSchema: v.GenericSchema<ClientRidingSessionRowsInput, ClientRidingSessionRows> = v.pipe(v.unknown(), v.check(isJsonData), v.strictObject({
+   preset: PageRidingPresetSchema, programs: v.object({ approach: returnProgram, breaking: returnProgram, riding: returnProgram,
+     initial: v.record(v.string(), v.number()), reins: ReinPresentationSchema }),
+-  profile: v.strictObject({ speeds: v.strictObject({ walk: v.number(), trot: v.number(), canter: v.number(), gallop: v.number() }), thrownDamage: v.number(), thrownLabel: v.string() }),
+-  roads: v.array(v.array(v.tuple([v.number(), v.number()]))), rest: v.strictObject({ ...point.entries, face: point }),
++  /** HA17: optional where a species `mount` row carries them (its `gaits`, `thrown` and `roads` tag) */
++  profile: v.exactOptional(profileRows),
++  roads: v.exactOptional(roadLines), rest: v.strictObject({ ...point.entries, face: point }),
+   taming: v.strictObject({ binding: PageTamingBindingSchema, rail: point }),
+   naming: v.strictObject({ panel: PanelDefinitionSchema, action: v.string(), maximum: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(128)), notice: v.string(), bondedFeat: v.string() }),
+   /** the product file of a figure seated on the pasture raid's mount (format/mountedSpecimenRows), gesturing on its cues */
+@@ -335,7 +339,7 @@ interface ClientRidingSessionRowsFields {
+         initial: Record<string, number>;
+         reins: ReinPresentationRows;
+     };
+-    profile: {
++    profile?: {
+         speeds: {
+             walk: number;
+             trot: number;
+@@ -345,7 +349,7 @@ interface ClientRidingSessionRowsFields {
+         thrownDamage: number;
+         thrownLabel: string;
+     };
+-    roads: (([
++    roads?: (([
+         number,
+         number
+     ])[])[];
+diff --git a/src/format/rows.ts b/src/format/rows.ts
+index 3e88faac..1e041b03 100644
+--- a/src/format/rows.ts
++++ b/src/format/rows.ts
+@@ -13,6 +13,7 @@ import type { SpeciesParts, StrikePartEntries, StrikeParts } from './item-templa
+ import { sketchReference } from './sketch.ts';
+ import { JournalRowSchema, journalRowRules } from './compendiumRows.ts';
+ import { ActorProjectionV2Schema, CreatureAttackableSchema, CreatureMountSchema, creatureMountRules, CreatureTypeSchema, CreatureBodySchema, CreatureTemperamentSchema, CreatureSensesSchema, CreatureAbilitySchema, CreaturePresentationSchema } from './creature-layers.ts';
++import type { CreatureMountInput } from './creature-mount.ts';
+ import type { ActorProjectionV2Rows, CreatureAbilityInput, CreatureLayers } from './creature-layers.ts';
+ import { creatureSizeRules } from './creature-sizes.ts';
+ import { SKIN_CLIPS_RECIPE, SkinClipMapSchema } from './skins.ts';
+@@ -216,7 +217,7 @@ interface ShardRowsInput { strikes: (StrikeRowsInput)[]; weather: (({ id: string
+ // oxlint-disable-next-line typescript/consistent-type-definitions -- Object.values needs the original implicit dictionary contract for row validation.
+ type ShardRows = { strikes: (StrikeRows)[]; weather: (({ id: string; states: ({ id: string; next: string; length: [number, number]; first?: [number, number]; numbers: { overcast: number; rain: number; wet: number; wind: number; fog: number; }; })[]; initial: { overcast: number; rain: number; wet: number; wind: number; fog: number; }; soak: number; dry: number; seed?: number; modes: ({ id: string; hold: (string) | null; at: number; dry: boolean; })[]; climate?: WeatherClimate; }) | ({ id: string; program: string; }))[]; days: ({ id: string; units: 'hour' | 'phase'; start: number; dayFraction?: number; pauseOnPin?: boolean; times?: Record<string, number>; mode?: DayMode; rate?: number; ease?: number; night?: DayPhase[]; path?: DayPath; sky?: DaySky; schedule: ({ phase: 'dawn' | 'day' | 'golden' | 'dusk' | 'night'; from: number; to: number; minutes: number; })[]; sun: { maxElevation: number; azimuthOffset: number; }; fixed: { midday: number; golden: number; sunset: number; night: number; }; presets: { dawn: number; noon: number; dusk: number; night: number; }; })[]; species: SpeciesRow[]; looks: ({ id: string; species: string; recipe: string; material: (string) | null; parameters: Record<string, (number) | (boolean) | (string) | ((number)[])>; animation: { recipe: string; parameters: Record<string, (number) | (boolean) | (string) | ((number)[])>; clipMap?: SkinClipMap; }; })[]; compendiums: (({ id: string; className: string; title: string; tabs: ({ id: string; label: string; })[]; stamp: string; stats: ({ label: string; value: string; })[]; entries: ({ id: string; kind: 'species'; tab: string; name: string; notes: string; sketch: string; species: string; })[]; }) | (v.InferOutput<typeof JournalRowSchema>))[]; loot: (({ id: string; gear: 'purse.coins'; finds: null; marks: null; charted: boolean; chime: string; economy?: v.InferOutput<typeof LootEconomySchema>; }) | ({ id: string; economy: v.InferOutput<typeof BarterEconomySchema>; }))[]; };
+ 
+-type SpeciesRowInput = Omit<SpeciesRow, "abilities"> & { abilities?: CreatureAbilityInput[] };
++type SpeciesRowInput = Omit<SpeciesRow, "abilities" | "mount"> & { abilities?: CreatureAbilityInput[]; mount?: CreatureMountInput };
+ 
+ /** A species keeps its old fields, with optional explicit creature layers. */
+ interface SpeciesRow extends CreatureLayers, SpeciesParts { capExempt?: boolean; projection?: ActorProjectionV2Rows; harvest?: HarvestDrop[]; harvestTime?: HarvestTime; id: string; kind: string; label: string; aggressive: boolean; lockable: boolean; dims: { bodyY: number; bodyHalfLen: number; bodyRadius: number; headRadius: number; legLen: number; feet: ([number, number])[]; halfWidth: number; capsuleAxis?: 'y' | 'z'; }; flight?: { altitude: number; above?: 'ground' | 'world'; climbRate: number; diveRate: number; lockRange?: number; bank?: number; }; variants: ({ id: string; label: string; rarity: 'common' | 'uncommon' | 'rare' | 'legendary'; weight: number; scale: [number, number]; hp: number; mods: { speed: number; chargeDist: number; damageTaken: number; chargeDamage: number; relentless: boolean; }; })[]; }
 diff --git a/src/format/scene-page-deprecations.ts b/src/format/scene-page-deprecations.ts
 index 6c0019c5..6609a807 100644
 --- a/src/format/scene-page-deprecations.ts
@@ -2163,6 +3802,42 @@ index 847ea534..c8650ad0 100644
    'player/stealth':StealthRows;
    'view/modules': ViewModuleRow[];
    /** WASM-HOST H13: the ABI v2 modules numeric hosts run. */
+diff --git a/src/format/server-world.ts b/src/format/server-world.ts
+index 9a817b92..95c6ee12 100644
+--- a/src/format/server-world.ts
++++ b/src/format/server-world.ts
+@@ -32,6 +32,8 @@ interface ServerWorld {
+   readonly entries: Settings
+   readonly boot?: Settings
+   readonly field?: Settings
++  /** HOST-AUDIT HA17 (0.118): the environment brain's program row (nativeAssembly.ts `environment`). */
++  readonly environment?: Settings
+ }
+ 
+ const SettingsSchema = looseObject({})
+@@ -51,6 +53,7 @@ const ServerWorldSchema: GenericSchema<unknown, ServerWorld> = strictObject({
+   entries: SettingsSchema,
+   boot: exactOptional(SettingsSchema),
+   field: exactOptional(SettingsSchema),
++  environment: exactOptional(SettingsSchema),
+ })
+ 
+ export { type ServerWorld, ServerWorldSchema }
+diff --git a/src/format/shardSchema.ts b/src/format/shardSchema.ts
+index 352a944e..c15ee819 100644
+--- a/src/format/shardSchema.ts
++++ b/src/format/shardSchema.ts
+@@ -375,7 +375,9 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
+   errors.push(...harvestSpeciesRules(s.rows.species, harvestItems));
+   if (s.migrations.some(step => step.equipmentSlots?.some(rename => !s.items.rows.some(row => row.kind === 'weapon' && row.slot === rename.to)))) errors.push('migration equipment slots resolve declared weapons');
+   if ((s.items.runtimeContexts?.length ?? 0) > 0 && !pageOwner && s.runtime?.binds?.includes('items') !== true) errors.push('native input contexts require their declared page or runtime owner');
+-  if (s.items.rows.some((row) => row.kind === 'tool' && row.action === null) && s.runtime?.binds?.includes('items') !== true) errors.push('native tools require runtime.binds items');
++  // HOST-AUDIT HA14 (lane nine-items): a tool row naming its held document runs in that class's mode (the grapple's), not
++  // the items runtime
++  if (s.items.rows.some((row) => row.kind === 'tool' && row.action === null && row.held === undefined) && s.runtime?.binds?.includes('items') !== true) errors.push('native tools require runtime.binds items');
+   if (s.modes !== undefined && (s.modes.traverse.some(row => row.kind !== 'ladder') || (s.modes.ride?.length ?? 0) > 0 || (s.modes.grapple ?? []).some((row): boolean => row.profile === undefined)) && !pageOwner && s.runtime?.binds?.includes('modes') !== true) errors.push('traverse modes require their declared page or runtime player phase');
+   // OF41c: a grapple row that carries its tool installs from the row alone (the engine's server grapple and page claw), so
+   // only a timing-only row needs a page or runtime above; the looks it draws with are graph looks the page compiles from
 diff --git a/src/tools/runtime-hosts.json b/src/tools/runtime-hosts.json
 index a7100b6e..4384d09c 100644
 --- a/src/tools/runtime-hosts.json

@@ -6,7 +6,8 @@ import fixtureBrains from './fixtures/engine-lift/brains.json' with { type: 'jso
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import { installMountedPlayer } from '@wildshard/engine/game/riding/native';
-import { installDeclaredRiding, taggedRoads, type DeclaredRiding } from '../src/server/game/shardfile/declaredRiding';
+import { installDeclaredRiding, type DeclaredRiding } from '../src/server/game/shardfile/declaredRiding';
+import { taggedRoads } from '../src/shared/game/riding/mountSession';
 import { NativeGroupCollection } from '@wildshard/engine/game/shardfile/groupRuntime';
 import { HerdBrain, type HerdPorts } from '@wildshard/engine/ai/herd';
 import { PackBrain, type PackPrey } from '@wildshard/engine/ai/pack';

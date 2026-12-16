@@ -36,6 +36,7 @@ import { FolderError, type ShardFolder } from '../../../shared/game/shardfile/sh
 import { clientSceneHandles, publishClientSceneHandles } from './clientSceneHandles';
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 import { questFigureList } from './questFigureFiles';
+import { MOUNT_SESSION_FILE, mountSessionOf } from '../../../shared/game/riding/mountSession';
 
 export type ClientPhase = 'world' | 'world-bindings' | 'kit' | 'prepare-play' | 'play';
 /** ONE-FORMAT OF29e8: the kind of the engine's own page population row (`PageHomesRow`). */
@@ -443,10 +444,20 @@ function withMoverViews(features: readonly ClientFeatureRow[], product: ShardFol
   movers.forEach((row, i) => { const view = views[i]; if (view === undefined) throw new Error('Mover views require every mover to name its owner'); bindings.push({ id: row.id, ...view }); });
   return [...features, { kind: 'world.movers', system: `shard.${product.slug}.movers`, bindings }];
 }
+/** HOST-AUDIT HA17: a species mount's page session rides as the `riding.session` row its file stood for, under its owner,
+ *  and publishes its taming as the `taming.entry` row did. */
+export function withMountSession(features: readonly ClientFeatureRow[], shard: Pick<ShardFolder['shardfile'], 'rows'>): readonly ClientFeatureRow[] {
+  const at = mountSessionOf(shard); if (at === null) return features;
+  if (features.some(row => row.kind === 'riding.session')) throw new Error('A mount session and a riding session row both ride');
+  const { owner, taming } = at.session;
+  const riding: ClientFeatureRow = { kind: 'riding.session', file: MOUNT_SESSION_FILE, ...owner === undefined ? {} : { owner } };
+  if (owner === undefined || taming.publish === undefined) return [...features, riding];
+  return [...features, riding, { kind: 'taming.entry', riding: owner, publish: taming.publish, ...taming.object === undefined ? {} : { object: taming.object } }];
+}
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withHeldRows(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product), product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withHeldRows(withMountSession(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
@@ -502,7 +513,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       if (ranged !== undefined && !plan.features.some(feature => feature.kind === 'held.ranged-page')) throw new Error('Forest page ambience requires a ranged page');
     }
     for (const row of plan.features) if ((row.kind === 'state.adventure' || row.kind === 'world.meadow') && !product.hasFile(row.file)) throw new Error('World services require their admitted data files');
-    for (const row of plan.features) if (row.kind === 'riding.session' && (!product.hasFile(row.file) || !plan.features.some(feature => feature.kind === 'population.wildlife'))) throw new Error('Riding requires its admitted session file and wildlife feature');
+    for (const row of plan.features) if (row.kind === 'riding.session' && (row.file !== MOUNT_SESSION_FILE && !product.hasFile(row.file) || !plan.features.some(feature => feature.kind === 'population.wildlife'))) throw new Error('Riding requires its admitted session file and wildlife feature');
     for (const row of plan.features) if (row.kind === 'population.wildlife' && [row.file, row.crowd.json, row.crowd.binary].some(file => !product.hasFile(file))) throw new Error('Wildlife requires its admitted population and crowd files');
     if (plan.features.some(row => row.kind === 'audio.scene')) {
       const { scene, sceneFile, sampledScene } = product.shardfile.audio;

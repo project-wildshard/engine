@@ -6,11 +6,19 @@ import { defineModel, type ModelContext, type ModelDef } from '@wildshard/engine
 import { MountedSpecimenSchema, MountedSpecimenSeatSchema, type MountedSpecimenSeatRows } from '@wildshard/format/mountedSpecimenRows';
 import { loadCatalogueFolder } from '../shardfile/runtimeFolder';
 import { seatedFigureView,prepareSeatedFigure } from '../riding/seatedFigure';
+import type { Shardfile } from '@wildshard/format/shardSchema';
+
+/** HA17: a specimen with no seat file is seated by its species' mount session figure. */
+export function mountSessionFigure(shard: Pick<Shardfile, 'rows'>, species: string): unknown {
+  const figure = shard.rows.species.find(row => row.id === species)?.mount?.session?.figure;
+  if (figure === undefined) throw new Error(`Mounted specimen ${species} has no seat file or mount session figure`);
+  return figure;
+}
 
 /** The factory's ports (a test seam; `defineMountedSpecimen` is the real ones): the named product's JSON read, the
  *  species rig (its joints and body) at a fur tint, the seated figure handing each decoded resource to its owner. */
 export interface MountedSpecimenPorts {
-  readonly product: (slug: string) => Promise<BinaryFileReader & { readonly json: (name: string) => Promise<unknown> }>;
+  readonly product: (slug: string) => Promise<BinaryFileReader & { readonly json: (name: string) => Promise<unknown>; readonly shardfile: Pick<Shardfile, 'rows'> }>;
   readonly rig: (ctx: ModelContext, species: string, variant: string, tint: number) => { readonly bones: Readonly<Record<string, Object3D>>; readonly mesh: Object3D };
   readonly figure: (rows: MountedSpecimenSeatRows, own: (resource: BufferGeometry | Material) => void, files?:ReadonlyMap<string,Uint8Array>) => { readonly root: Object3D };
 }
@@ -33,7 +41,7 @@ export function mountedSpecimens(ports: MountedSpecimenPorts): (input: unknown) 
   return defineModel<object>({ ...metadata,
     ...(surface === undefined ? {} : { surface }), ...(variants === undefined ? {} : { variants }),
     ...(seed === undefined ? {} : { seed }), ...(specimenYaw === undefined ? {} : { specimenYaw }),
-    prepare: async () => { const product=await ports.product(row.slug),seat=v.parse(MountedSpecimenSeatSchema,await product.json(row.json));files=await prepareSeatedFigure(product,seat);prepared=seat; },
+    prepare: async () => { const product=await ports.product(row.slug),seat=v.parse(MountedSpecimenSeatSchema,row.json===undefined?mountSessionFigure(product.shardfile,row.species):await product.json(row.json));files=await prepareSeatedFigure(product,seat);prepared=seat; },
     build: ctx => {
       if (prepared === null) throw new Error('Mounted specimen is not prepared');
       const rig = ports.rig(ctx, row.species, row.variant, row.tint), seat = rig.bones[prepared.mount];

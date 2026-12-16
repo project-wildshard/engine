@@ -10,12 +10,12 @@ import { tagOf } from '@wildshard/engine/physics/surface';
 import { CHUNK_HALF } from '@wildshard/engine/core/config';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
-import { commandReins, MountedBody, mountedMotorOptions, mountGRAVITY, mountJUMP_V, REINS_STAND_TURN, RIDE_WORDS, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow, type RoadXZ } from '../../../shared/game/riding/physics';
+import { commandReins, MountedBody, mountedMotorOptions, mountGRAVITY, mountJUMP_V, REINS_STAND_TURN, RIDE_WORDS, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow } from '../../../shared/game/riding/physics';
 import { AnimalPoseLaw } from '@wildshard/engine/entities/animalPose';
-import { parsePlaceTags } from '@wildshard/format/placeTags';
 import { groupCharging, groupHerdOf } from './groupRuntime';
 import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import { lendMountSeats, type MountSeat } from '../riding/mountSeat';
+import { taggedRoads } from '../../../shared/game/riding/mountSession';
 
 /** ONE-FORMAT CC40b1 (Q27, Q-S3, Q-C7): the one riding primitive on the declared path. Any spawned creature whose species
  * row carries `mount` (shard-format CC40a) takes a rider: a `ride` act's `mount` seats the player on the nearest one in
@@ -46,22 +46,6 @@ interface MountReins {
     readonly bite?: { readonly signal: string; readonly seconds: number } };
 }
 const reinsOf = (row: MountRow | undefined): MountReins => { const reins: Partial<MountRow> & MountReins = row ?? {}; return reins; };
-/** HA17: the road lines a `world/tags` tag's links draw, in declared order: a link from the last one's end extends it. */
-export function taggedRoads(section: unknown, tag: string): RoadXZ[][] {
-  if (section === undefined) return [];
-  // a road is laid on world points (format's mount rule): a point riding a mover or piece is in its frame, and no road
-  const tags = parsePlaceTags(section), riding = new Set((tags.points ?? []).filter(row => row.on !== undefined).map(row => row.id));
-  const at = new Map((tags.points ?? []).map(row => [row.id, row.at] as const));
-  const lines: RoadXZ[][] = []; let line: RoadXZ[] | null = null, end: string | null = null;
-  for (const link of tags.links ?? []) {
-    if (!(link.tags ?? []).includes(tag) || riding.has(link.from) || riding.has(link.to)) continue;
-    const from = at.get(link.from), to = at.get(link.to);
-    if (from === undefined || to === undefined) throw new Error(`A road link names an unknown point (${link.from}, ${link.to})`);
-    if (line === null || end !== link.from) { line = [[from[0], from[2]]]; lines.push(line); }
-    line.push([to[0], to[2]]); end = link.to;
-  }
-  return lines;
-}
 /** What a host lends the riding primitive beyond its rows. */
 export interface DeclaredRidingWorld {
   /** HA17: the cell's `world/tags` section, whose links a mount's `roads` names. */
