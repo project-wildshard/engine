@@ -17,3 +17,6 @@ delete commits. When main pins 0.118.0, drop the patch and its
   format `plan/int-0118` at ha17-3's 1d933f07c (with ha14-3's package
   exports). The last move takes the format's own fixes (oxfmt on
   encounter-brain.ts).
+- `lint:game` zone-words: ha14-3's `test/ha14-3-pine-items-product
+  .test.ts` names a zone; renamed `ha14-3-items-switch-product.test.ts`
+  (the items switch, on vs off; contents unchanged).
