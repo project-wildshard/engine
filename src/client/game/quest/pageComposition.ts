@@ -8,7 +8,7 @@ import { lendViewValues } from '../shardfile/clientViewProgram';
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 /** Client-only entered quest presentation over existing native owners. */
 import * as THREE from 'three';
-import type { QuestPageRows, ChapterViewRows } from '@wildshard/format/questPageComposition';
+import type { QuestPageRows } from '@wildshard/format/questPageComposition';
 import type { PageTamingOwner } from '../riding/client';
 import type { ArenaRoomEncounter } from '../boss/arenaRoom';
 import {parseCarriedQuest, type CarriedQuestRows} from '@wildshard/format/questSteps';
@@ -59,7 +59,7 @@ import { installPageMap, installPageMover, pageCollectionCalls } from './pageFac
 import { installPageDoor } from './pageDoors';
 import { installQuestFigures } from './figures';
 import { startQuestPageReads } from '../../../shared/game/quest/pageReads';
-import { pagePartOrFile, productPagePart } from '../../../shared/game/quest/tablePageParts';
+import { chapterViewParts, pagePartOrFile, productPagePart } from '../../../shared/game/quest/tablePageParts';
 
 /** The page borrows the actual native boss and its baked reward pose. */
 interface PageFinale { readonly actor: Animal | null; readonly rewardAt: THREE.Vector3; readonly rewardPose: { yaw: number; pitch: number; phase: number } }
@@ -191,10 +191,12 @@ function chapterChannel(story: unknown, carried: CarriedQuestRows, channel: stri
   const effects = round === null ? parseChapterStoryPresentation(story).decision?.actions[channel] : round === 'warning' ? carried.warning : carried.events.find(row => String(row.value) === round)?.effects;
   return (effects ?? []).filter((effect): effect is QuestPresentationEffect => effect.kind === 'toast' || effect.kind === 'sting' || effect.kind === 'reading');
 }
-export function installQuestPageComposition(ctx: ShardContext, input: { readonly chapterView: string; readonly story: string }, owners: ChapterViewOwners): Promise<Flags>;
+/** HOST-AUDIT HA19 (lane nal-quests, 0.118): a chapter view names its two files, or its quest table row (`table`). */
+export interface ChapterViewRef { readonly chapterView: string | undefined; readonly story: string | undefined; readonly table: string | undefined }
+export function installQuestPageComposition(ctx: ShardContext, input: ChapterViewRef, owners: ChapterViewOwners): Promise<Flags>;
 export function installQuestPageComposition(ctx: ShardContext, input: QuestPageRows): Promise<QuestPageComposition>;
 /** Complete a prepared page, or its optional finite chapter-view facet. */
-export async function installQuestPageComposition(ctx: ShardContext, input: QuestPageRows | { readonly chapterView: string; readonly story: string }, owners?: ChapterViewOwners): Promise<QuestPageComposition | Flags> {
+export async function installQuestPageComposition(ctx: ShardContext, input: QuestPageRows | ChapterViewRef, owners?: ChapterViewOwners): Promise<QuestPageComposition | Flags> {
   if ('chapterView' in input) {
     const runtime = ctx.game.runtime, world = runtime?.world, play = runtime?.play;
     if (runtime === undefined || world === undefined || world === null || play === undefined || play === null || owners === undefined) throw new Error('Chapter view requires its concrete entered owners');
@@ -203,15 +205,14 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
       || ctx.scope.disposed || ctx.scope.disposing || ctx.product !== product || ctx.game.runtime !== runtime
       || runtime.world !== world || runtime.play !== play) throw new Error('Chapter view left during admission'); };
     live();
-    const [story, content] = await Promise.all([ctx.product.json<unknown>(input.story), ctx.product.json<ChapterViewRows>(input.chapterView)]);
+    const { story, content, carried: carriedInput } = await chapterViewParts(ctx.product, input);
     live();
     const rows = content.view;
-    if (rows.story !== input.story) throw new Error('Chapter view story differs from its admitted entry');
     if ((figures === undefined) === (content.figures === undefined)) throw new Error('Chapter view requires exactly one figure source');
     const people = installQuestFigures(ctx, { figures: [], group: figures === undefined ? content.figures : figures });
     const chapter = buildQuestChapter(ctx, story, { content, program: content.program }), { chip, markers, places, line } = chapter;
     if (places === null || line === null) throw new Error('Chapter view requires its discovery and quest line');
-    const carriedRows = parseCarriedQuest(await ctx.product.json<unknown>(rows.carried));
+    const carriedRows = parseCarriedQuest(carriedInput);
     live();
     const carriedFiles = await prepareSpecimenCatalogue(product,carriedRows.model,ctx.scope);
     live();

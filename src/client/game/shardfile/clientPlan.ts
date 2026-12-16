@@ -514,7 +514,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     if(plan.features.some(row=>row.kind==='world.dressing')){const rows=product.section('world/scenes').dressing;if(rows===undefined||!product.hasFile(rows.phone)||!product.hasFile(rows.desktop))throw new Error('Dressing requires both declared tier files');}
     for(const row of plan.features)if(row.kind==='bag.finds'&&(!product.hasFile(row.file)||!product.shardfile.quests.quests.some(quest=>quest.id===row.quest)))throw new Error('Finds require their admitted file and quest');
     for (const row of plan.features) {
-      if (row.kind === 'quest.chapter-view' && (!product.hasFile(row.chapterView) || !product.hasFile(row.story))) throw new Error('Chapter view requires its admitted content and story files');
+      if (row.kind === 'quest.chapter-view' && (row.table === undefined ? row.chapterView === undefined || row.story === undefined || !product.hasFile(row.chapterView) || !product.hasFile(row.story) : !product.has('quests/quests'))) throw new Error('Chapter view requires its admitted content and story files');
       // HOST-AUDIT HA19 (lane dw-quests, 0.118): a page entry names its file or the quest table's `pages` row
       if (row.kind === 'quest.continuation' && !pageEntryAdmitted(product, row)) throw new Error('Quest continuation requires its admitted data file');
       if ((row.kind === 'quest.world' && !pageEntryAdmitted(product, row)) || (row.kind === 'held.ranged-page' && !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');

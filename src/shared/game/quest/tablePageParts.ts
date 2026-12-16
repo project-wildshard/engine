@@ -3,12 +3,15 @@
 // interaction programs and the page composition. A page row names each by id. Each read returns the row's part as the
 // file's bytes decoded, so every reader parses it exactly as it parsed the file.
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { ChapterViewRows } from '@wildshard/format/questPageComposition';
 import type { ShardFolder } from '../shardfile/shardFolder';
 
 /** The quest table's page-part members and the key each row keeps its part under. */
 // HOST-AUDIT HA19 (lane dw-quests, format 0.118): and the interaction source, the discovery list and the hints
 const PART = { stalls: 'stall', serviceActions: 'actions', directors: 'director', stories: 'story', pageInteractions: 'page', pages: 'rows',
-  interactionSources: 'source', discoveries: 'discovery', hintSets: 'hints' } as const;
+  interactionSources: 'source', discoveries: 'discovery', hintSets: 'hints',
+  // HOST-AUDIT HA19 (lane nal-quests, format 0.118): and a chapter view's three files
+  chapterViews: 'view', chapterStories: 'story', carriedProps: 'carried' } as const;
 export type QuestPagePartMember = keyof typeof PART;
 type TableRows = { readonly quests?: Readonly<Record<string, readonly Readonly<Record<string, unknown>>[] | undefined>> } | undefined;
 
@@ -50,10 +53,15 @@ interface PageRow { readonly id: string; readonly entry?: PageEntry }
  *  composition and its spawns with no plan row naming them. The rows it adds are the rows the plan held: the composition
  *  names its table row, and each spawn draws on the page's animals and sounds under its owner id (its moments' name). */
 export function withTablePages(features: readonly ClientFeatureRow[], section: unknown): readonly ClientFeatureRow[] {
-  const quests = (section as { readonly quests?: { readonly pages?: readonly PageRow[]; readonly spawns?: readonly { readonly id: string }[] } } | undefined)?.quests;
-  const pages = (quests?.pages ?? []).filter(row => row.entry !== undefined);
-  if (pages.length === 0) return features;
+  const quests = (section as { readonly quests?: { readonly pages?: readonly PageRow[]; readonly spawns?: readonly { readonly id: string }[]; readonly chapterViews?: readonly ChapterViewRow[] } } | undefined)?.quests;
+  const pages = (quests?.pages ?? []).filter(row => row.entry !== undefined), views = quests?.chapterViews ?? [];
+  if (pages.length === 0 && views.length === 0) return features;
   const rows: ClientFeatureRow[] = [];
+  // HOST-AUDIT HA19 (lane nal-quests, format 0.118): a chapter view row stands its view with the owners its entry names
+  for (const { id, entry } of views) {
+    if (features.some(row => row.kind === 'quest.chapter-view')) throw new Error(`Chapter view ${id} is named by both its table entry and a plan row`);
+    rows.push({ kind: 'quest.chapter-view', table: id, ...entry });
+  }
   for (const { id, entry = {} } of pages) {
     const { spawns = [], ...owners } = entry;
     if (features.some(row => (row.kind === 'quest.composition' && row.id === id) || (row.kind === 'quest.spawns' && (row.quest === id || spawns.some(spawn => spawn.id === row.id)))))
@@ -66,6 +74,42 @@ export function withTablePages(features: readonly ClientFeatureRow[], section: u
     }
   }
   return [...features, ...rows];
+}
+
+interface ChapterViewRow { readonly id: string; readonly entry: { readonly arena: string; readonly fight: string; readonly taming?: string } }
+/** A chapter view's three parts, as its files held them. */
+export interface ChapterViewParts { readonly content: ChapterViewRows; readonly story: unknown; readonly carried: unknown }
+/** The view as its file was read (`json<ChapterViewRows>`): its readers parse what they use; its two names must be there. */
+const viewOf = (content: unknown): ChapterViewRows => {
+  const view = (content as { readonly view?: { readonly story?: unknown; readonly carried?: unknown } } | null)?.view;
+  if (typeof view?.story !== 'string' || typeof view.carried !== 'string') throw new Error('Chapter view names no story and carried rows');
+  return content as ChapterViewRows;
+};
+/** HOST-AUDIT HA19 (lane nal-quests, format 0.118): a chapter view's view, presentation and carried prop: its two files
+ *  and the carried file its view names, or the quest table's `chapterViews` row and the two rows its view names. */
+export async function chapterViewParts(product: Pick<ShardFolder, 'section' | 'json'>, row: { readonly chapterView?: string | undefined; readonly story?: string | undefined; readonly table?: string | undefined }): Promise<ChapterViewParts> {
+  if (row.table !== undefined) {
+    const content = viewOf(productPagePart(product, 'chapterViews', row.table)), names = content.view;
+    return { content, story: productPagePart(product, 'chapterStories', names.story), carried: productPagePart(product, 'carriedProps', names.carried) };
+  }
+  if (row.chapterView === undefined || row.story === undefined) throw new Error('Chapter view names neither its files nor a quest table row');
+  const [read, story] = await Promise.all([product.json<unknown>(row.chapterView), product.json<unknown>(row.story)]);
+  const content = viewOf(read), names = content.view;
+  if (names.story !== row.story) throw new Error('Chapter view story differs from its admitted entry');
+  return { content, story, carried: await product.json<unknown>(names.carried) };
+}
+/** The file a shard's chapter view stood in before the quest table held it. */
+export const CHAPTER_CONTENT = 'quests/content.json';
+/** A product's chapter view, for its server: the content file and what it names, else the quest table's first
+ *  `chapterViews` row; undefined where it has neither. */
+export async function productChapterView(product: Pick<ShardFolder, 'section' | 'json' | 'hasFile'> & Partial<Pick<ShardFolder, 'has'>>): Promise<ChapterViewParts | undefined> {
+  if (product.hasFile(CHAPTER_CONTENT)) {
+    const content = viewOf(await product.json<unknown>(CHAPTER_CONTENT)), names = content.view;
+    return { content, story: await product.json<unknown>(names.story), carried: await product.json<unknown>(names.carried) };
+  }
+  if (product.has?.('quests/quests') !== true) return undefined;
+  const id = (product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly { readonly id: string }[] } } | undefined)?.quests?.chapterViews?.[0]?.id;
+  return id === undefined ? undefined : chapterViewParts(product, { table: id });
 }
 
 /** HOST-AUDIT HA19 (lane dw-quests, 0.118): an entry row that reads a page (`quest.continuation`, `quest.world`) names its

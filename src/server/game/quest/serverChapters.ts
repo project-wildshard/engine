@@ -12,7 +12,6 @@ import { encounterRows } from '@wildshard/engine/sim/encounterRows';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import { isSimHostRestoring, onSimHostRestored } from '@wildshard/engine/sim/snapshot';
 import { AdventurePersistenceSchema } from '@wildshard/format/namedJsonContracts';
-import type { ChapterViewRows } from '@wildshard/format/questPageComposition';
 import { ClientRidingSessionSchema } from '@wildshard/format/riding';
 import { parseCarriedQuest } from '@wildshard/format/questSteps';
 import { parseChapterStoryPresentation } from '@wildshard/format/questStory';
@@ -31,9 +30,8 @@ import type { QuestStepEffect } from '../../../shared/game/quest/steps';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { mountSeatOf } from '../riding/mountSeat';
 import { registerInstalled } from '../shardfile/installedSides';
+import { productChapterView } from '../../../shared/game/quest/tablePageParts';
 
-/** The file that says a shard's story runs on its chapters. */
-export const CHAPTER_CONTENT = 'quests/content.json';
 const RIDING = 'riding/session.json', ENCOUNTER_ROW = 'encounter:';
 /** How far past a talk's own reach a finished reading still counts: walking off closes it, a beat late. */
 const TALK_SLACK = 2;
@@ -62,9 +60,11 @@ const presents = (effect: QuestStepEffect): boolean => effect.kind === 'toast' |
 
 /** Prepare the admitted story before native restoration registers its owners. */
 export async function prepareServerChapters(product: ShardFolder | undefined, shard: Shardfile): Promise<((host: SimHost, file: (fact: string, entity: string) => void) => boolean) | undefined> {
-  if (product === undefined || !product.hasFile(CHAPTER_CONTENT) || (shard.questHost !== undefined && shard.questHost !== null)) return undefined;
-  const content = await product.json<ChapterViewRows>(CHAPTER_CONTENT), view = content.view;
-  const [storyInput, carriedInput, persistence, riding] = await Promise.all([product.json<unknown>(view.story), product.json<unknown>(view.carried), product.json<unknown>('quests/persistence.json'), product.hasFile(RIDING) ? product.json<unknown>(RIDING) : null]);
+  if (product === undefined || (shard.questHost !== undefined && shard.questHost !== null)) return undefined;
+  const parts = await productChapterView(product);
+  if (parts === undefined) return undefined;
+  const content = parts.content, view = content.view, storyInput = parts.story, carriedInput = parts.carried;
+  const [persistence, riding] = await Promise.all([product.json<unknown>('quests/persistence.json'), product.hasFile(RIDING) ? product.json<unknown>(RIDING) : null]);
   const story = parseChapterStoryPresentation(storyInput), carried = parseCarriedQuest(carriedInput), saved = v.parse(AdventurePersistenceSchema, persistence), decision: Decision | undefined = story.decision;
   return (host, file) => {
     const counters = saved.counters, bondedFeat = riding === null ? null : v.parse(ClientRidingSessionSchema, riding).naming.bondedFeat;

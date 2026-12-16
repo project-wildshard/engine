@@ -88,5 +88,5 @@ export async function installEntryQuestViews(ctx: ShardContext, row: Extract<Cli
 export async function installEntryChapterView(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'quest.chapter-view' }>): Promise<void> {
   const arena = entryOwner(ctx.scope, 'arena-room', row.arena), fight = entryOwner(ctx.scope, 'arena-room', row.fight);
   const taming = row.taming === undefined ? null : entryOwner(ctx.scope, 'taming', row.taming);
-  await installQuestPageComposition(ctx, { chapterView: row.chapterView, story: row.story }, { arena, fight, taming });
+  await installQuestPageComposition(ctx, { chapterView: row.chapterView, story: row.story, table: row.table }, { arena, fight, taming });
 }
