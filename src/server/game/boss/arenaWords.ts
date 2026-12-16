@@ -2,10 +2,10 @@
  *  shows, and its grass fire. The tells say themselves (headlessArenaViews.ts). View words only: no fight reads one. */
 import { sayFightView } from '@wildshard/engine/sim/shardRows';
 import { OPEN_ARENA_VIEW } from '../../../shared/game/shardfile/wirePrompts';
-import type { ArenaDraw, ArenaWhirlsPort, OpenArenaFight } from '../../../shared/game/boss/openArenaFight';
+import type { ArenaWhirlsPort } from '../../../shared/game/boss/openArenaFight';
 import type { CellField } from '../../../shared/game/systems/cellField';
 
-/** What a page follows of an arena's fight, whichever runs it: the old fight, or a brain's memory (G8, titan-7). */
+/** What a page follows of an arena's fight: its brain's memory (G8, titan-7). */
 export interface ArenaLooks {
   /** The cloud stands this tick. */
   readonly visible: () => boolean;
@@ -15,12 +15,6 @@ export interface ArenaLooks {
   readonly field: CellField;
   readonly fireOn: () => boolean;
 }
-/** The old fight's looks. */
-export function fightLooks(fight: OpenArenaFight<ArenaDraw>): ArenaLooks {
-  const { whirls, field, fireOn } = fight.viewLoan;
-  return { visible: () => fight.body.visible, lookWord: () => fight.lookWord(), whirls, field, fireOn };
-}
-
 /** How often the field is said: as often as it steps. */
 const FIELD_STEP = 0.1;
 

@@ -5,9 +5,9 @@
  * views, the fire field over the wind program, the whirlwinds' wander laws, the storm, the mount and the room's
  * contacts. The brain decides; this file only lends what is not law. The brain is the product's own (HA18 step 2, lane
  * titan-11): the `combat/encounters` row named as the fight's definition, with a `brain`, its module the
- * `actors/return-scripts` row the brain names, its respawn and reward points the row's (`openArenaProductBrain`). A test
- * may lend another (`lendOpenArenaBrain`: the room compare lends the reference law). The branch pages no attack program
- * (HA18 step 2b): a fight a brain runs names none, its module being the brain's.
+ * `actors/return-scripts` row the brain names, its respawn and reward points the row's (`openArenaProductBrain`). The
+ * branch pages no attack program (HA18 step 2b): a fight a brain runs names none, its module being the brain's. Since
+ * HA18 step 4 it is the arena's only fight.
  */
 import * as v from 'valibot';
 import { Vector3 } from 'three';
@@ -44,7 +44,7 @@ import type { NativePatrol } from './patrolNative';
 import type { OpenArenaPorts, OpenArenaRow } from './openArenaNative';
 import { arenaWords } from './arenaWords';
 
-/** What a brain gives an arena: its row, its program on the arena's host, and where the fallen respawn and the reward
+/** What an arena's brain gives it: its row, its program on the arena's host, and where the fallen respawn and the reward
  *  stands (x and z: the arena stands both on its ground, as it does the arena's centre). */
 export interface OpenArenaBrainLoan {
   readonly brain: Brain;
@@ -54,15 +54,6 @@ export interface OpenArenaBrainLoan {
   readonly respawn: { readonly x: number; readonly z: number; readonly yaw: number };
   readonly reward: { readonly x: number; readonly z: number };
 }
-const loans = new Map<string, (data: ArenaScriptData) => OpenArenaBrainLoan>();
-/** Lend a brain to the arena row `row` (its assembly id) for every install until the returned call takes it back. */
-export function lendOpenArenaBrain(row: string, loan: (data: ArenaScriptData) => OpenArenaBrainLoan): () => void {
-  if (loans.has(row)) throw new Error(`Open arena ${row} already has a brain lent`);
-  loans.set(row, loan);
-  return () => { loans.delete(row); };
-}
-export function openArenaBrainLoan(row: string): ((data: ArenaScriptData) => OpenArenaBrainLoan) | undefined { return loans.get(row); }
-
 /**
  * HA18 step 2 (titan-11): the arena's brain, when the product has one: the `combat/encounters` row named as the fight's
  * definition, with a `brain`, and the `actors/return-scripts` module row its brain names (the product lends its modules,

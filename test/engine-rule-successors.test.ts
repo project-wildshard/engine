@@ -12,7 +12,8 @@ import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
 import { admittedResidents, press, step } from './fixtures/engine-lift/residents';
 import inputs from './fixtures/engine-lift/inputs.json' with { type: 'json' };
 
-// The Titan chain is in engine-rule-successors-titan.test.ts: its cases run in order, so it stays one file.
+// The Titan chain (engine-rule-successors-titan) went with the old fight (HA18 step 4): the brain's own proofs are
+// open-arena-brain-product and open-arena-brain-room.
 const { input, open } = admittedResidents(['pine-hollow', 'nalati-grasslands', 'driftwood-isle']);
 
 test('Pine pays Miller after its paid flag, and the actual paid adventure resumes silently without a second grant', async () => {

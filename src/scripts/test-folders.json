@@ -2,7 +2,6 @@
   "test/admitted-product-cache.test.ts": [],
   "test/net-link-play.test.ts": ["driftwood-isle"],
   "test/engine-rule-successors.test.ts": ["pine-hollow", "nalati-grasslands", "driftwood-isle"],
-  "test/engine-rule-successors-titan.test.ts": ["nalati-grasslands"],
   "test/standalone-grid.test.ts": ["sunscar-dunes", "driftwood-isle"],
   "test/standalone-grid-lone.test.ts": ["sunscar-dunes", "mossgate", "open-plot-thin-ice"],
   "test/standalone-grid-restore.test.ts": ["sunscar-dunes", "nine-dragon-stack", "nalati-grasslands"],

@@ -1,0 +1,11 @@
+{
+ "abi": 2,
+ "admissionRevision": 1,
+ "compilerRevision": 1,
+ "id": "nalati.titan.projection",
+ "ioBytes": 32016,
+ "lane": "project",
+ "module": "blobs/wasm/ea2f1373886ec6265c54581e1a45b530390182b5fb041ae0d668f8e958eba5b7.wasm",
+ "pages": 1,
+ "side": "sim"
+}

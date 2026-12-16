@@ -1,6 +1,8 @@
 // ZONE-SNAPSHOTS ZS9 (J507): Nalati's live guest programs and population rows, read from the live pin
 // (engine-lift/pins.ts) where the frozen CI21 extracts used to be. Every guest these rows name is lent from the pin's
 // own return-script modules.
+// oxlint-disable-next-line import/no-nodejs-modules -- the frozen r24 Titan attack program is a test fixture file.
+import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { DecisionScriptsSchema } from '@wildshard/format/decisionScripts';
 import { ReturnProjectionV2Schema } from '@wildshard/format/returnProjectionV2';
@@ -24,10 +26,16 @@ export function liveAdmissionPage(owner: Scope): ReturnProgram { lendLiveNalati(
 export const liveRiding = v.parse(v.object({initial: v.record(v.string(), v.number()), approach: program, breaking: program, riding: program}), NALATI_RIDING_PROGRAMS);
 /** The riding guests' ABI 1 witness, or undefined once the pin ships none (sdk 0.9.19 is witness-free, WASM-HOST H13). */
 export const liveRidingWitness: Uint8Array | undefined = liveNames(NALATI).includes('behaviour/riding-witness.bin') ? liveBytes(NALATI, 'behaviour/riding-witness.bin') : undefined;
-const titan = v.parse(v.object({programs: v.object({attack: program, wind: program})}), liveJson(NALATI, 'combat/titan-fight.json')).programs;
+const liveTitan = v.parse(v.object({programs: v.object({attack: v.optional(program), wind: program})}), liveJson(NALATI, 'combat/titan-fight.json')).programs;
+// lane f114: from Nalati r25 (`titan` on) the pin names no attack program (the Titan's brain runs his fight); the old
+// fight's program, frozen from r24 in test/fixtures/titan-attack-r24, stands in for the tests that read it as a sample.
+const FROZEN = 'test/fixtures/titan-attack-r24';
+const frozenAttack = liveTitan.attack === undefined ? v.parse(program, JSON.parse(readFileSync(`${FROZEN}/attack.json`, 'utf8'))) : undefined;
+const frozenModule = frozenAttack === undefined ? undefined : new Uint8Array(readFileSync(`${FROZEN}/module.wasm`));
+const titan = {attack: liveTitan.attack ?? frozenAttack!, wind: liveTitan.wind};
 /** The titan fight's attack and wind guests; `fire` is the pasture wind and `rules` the attack, as the fight lends them. */
 export const liveTitanPrograms = {attack: titan.attack, wind: titan.wind, fire: titan.wind, rules: titan.attack};
-export const liveTitanModule = livePath(NALATI, `blobs/wasm/${titan.attack.v2.artifact.hash}.wasm`);
+export const liveTitanModule = frozenModule ?? livePath(NALATI, `blobs/wasm/${titan.attack.v2.artifact.hash}.wasm`);
 type Guest = v.InferOutput<typeof program>;
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
 /** A guest with its ABI2 module inline, as a raw return program carries it, and its witness while the pin ships one (a
@@ -36,7 +44,9 @@ function inline(row: Guest) {
   const v2Module = `blobs/wasm/${row.v2.artifact.hash}.wasm`, witnessFree = row.bytes === '' && row.script.module === v2Module;
   return {...row, bytes: witnessFree ? '' : base64(livePath(NALATI, row.script.module)), v2: {...row.v2, bytes: base64(livePath(NALATI, v2Module))}};
 }
-export const liveTitanInline = {attack: inline(titan.attack), wind: inline(titan.wind), fire: inline(titan.wind), rules: inline(titan.attack)};
+const attackInline = frozenModule === undefined ? inline(titan.attack)
+  : {...titan.attack, bytes: titan.attack.bytes === '' ? '' : base64(frozenModule), v2: {...titan.attack.v2, bytes: base64(frozenModule)}};
+export const liveTitanInline = {attack: attackInline, wind: inline(titan.wind), fire: inline(titan.wind), rules: attackInline};
 export const liveWildlife = v.parse(WildlifePopulationSchema, liveJson(NALATI, 'actors/wildlife.json'));
 const heldProgram = v.object({...program.entries, signal: v.string()});
 /** The spear's held decision guest (signal `polearm`) and the player's stealth rows. */

@@ -1,5 +1,5 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- Select the published server slice in Ring 1.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { ReturnModulesSchema } from '@wildshard/format/scriptContract';
 import { WeatherReactionsSchema } from '@wildshard/format/weatherProgram';
@@ -34,8 +34,20 @@ const weatherRows = v.parse(v.object({ reactions: WeatherReactionsSchema }), wea
 const weatherV2 = v.parse(v.object({ reactions: v.looseObject({ v2: v.optional(ReturnProjectionV2Schema) }) }), weatherJson).reactions.v2;
 export const weatherWitness = weatherV2 === undefined ? weatherRows
   : { ...weatherRows, v2: { ...weatherV2, bytes: Buffer.from(nalatiPin.assets.get(weatherV2.artifact.hash) ?? []).toString('base64') } };
-const titan = v.parse(v.object({ programs: v.object({ attack: ReturnProgramSchema, wind: ReturnProgramSchema }) }), await nalatiPin.product.json('combat/titan-fight.json'));
-export const titanPrograms = { attack: inlineProgram(titan.programs.attack, nalatiPin.assets), wind: inlineProgram(titan.programs.wind, nalatiPin.assets), rules: inlineProgram(titan.programs.attack, nalatiPin.assets) };
+const titan = v.parse(v.object({ programs: v.object({ attack: v.optional(ReturnProgramSchema), wind: ReturnProgramSchema }) }), await nalatiPin.product.json('combat/titan-fight.json'));
+// lane f114: from Nalati r25 (`titan` on) the pin names no attack program; the Titan's brain runs his fight. The old fight's
+// program, frozen from r24 (test/fixtures/titan-attack-r24), stands in where a test still reads it as a sample program.
+// Its module joins the pin's asset map and loan (r24's own return-scripts row), so tests that lend the pin can run it.
+function frozenTitanAttack() {
+  const dir = 'test/fixtures/titan-attack-r24', row = JSON.parse(readFileSync(`${dir}/attack.json`, 'utf8')) as { script: { module: string } };
+  const hash = row.script.module.slice('blobs/wasm/'.length, -'.wasm'.length), moduleRow = v.parse(ReturnModulesSchema, [JSON.parse(readFileSync(`${dir}/module-row.json`, 'utf8'))]);
+  Map.prototype.set.call(nalatiPin.assets, hash, new Uint8Array(readFileSync(`${dir}/module.wasm`)));
+  const lendPin = nalatiPin.lend;
+  nalatiPin.lend = (scope: Scope): void => { lendPin(scope); ReturnProgram.lendModules(scope, nalatiPin.assets, moduleRow); };
+  return inlineProgram(row, nalatiPin.assets);
+}
+const titanAttack = titan.programs.attack === undefined ? frozenTitanAttack() : inlineProgram(titan.programs.attack, nalatiPin.assets);
+export const titanPrograms = { attack: titanAttack, wind: inlineProgram(titan.programs.wind, nalatiPin.assets), rules: titanAttack };
 export const NALATI_PASTURE = titanPrograms.wind;
 function inlineProgram(input: unknown, assets: ReadonlyMap<string, Uint8Array>) {
   const row = v.parse(ReturnProgramSchema, input), script = v.parse(v.looseObject({ module: v.string() }), row.script), hash = script.module.slice('blobs/wasm/'.length, -'.wasm'.length);

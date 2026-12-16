@@ -5,42 +5,18 @@ import type { NativeHeadlessResident } from '../src/server/host/headlessRuntime'
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { mountedPlayerOf } from '../src/server/game/riding/native';
-import { openArenaOf } from '../src/server/game/boss/openArenaNative';
-import { lendOpenArenaBrain, openArenaBrainOf } from '../src/server/game/boss/openArenaBrain';
-import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
+import { openArenaBrainOf } from '../src/server/game/boss/openArenaBrain';
 import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
 import { admittedResidents, press, step } from './fixtures/engine-lift/residents';
-import type { SimHost } from '../src/server/engine/sim';
-import { ReturnProgram } from '../src/shared/game/population/returnProgram';
-import { titanLawBrain, titanLawPoints, titanLawReference } from './helpers/titanLawBrain';
 
 // HOST-AUDIT HA18 (lane f114): a rider who falls to the Storm Titan stands again as the old fight stood him, on his horse
 // at the post with his quiver full. The brain's party placed him with no more than his position: Nalati's titan-on
 // build left him on foot with the arrows he had spent, and its natural fight ran dry before the win (CI21 titan-verbs).
-// The room compare (open-arena-brain-room) fights with a god and a refilled quiver, so it never saw a death.
+// Until the old fight's delete this compared the two sides line for line; the old side's answer is now the law.
 const { input, open } = admittedResidents(['nalati-grasslands']);
 const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json';
 
 interface Side { readonly live: NativeHeadlessResident; readonly state: () => string; readonly attempts: () => number; readonly cairn: { x: number; z: number } }
-
-async function side(brain: boolean, data: ArenaScriptData): Promise<Side> {
-  const back = brain ? lendOpenArenaBrain(ROW, rows => {
-    const row = titanLawBrain(rows, GEOMETRY), enter = `life.${rows.script.fight.retainEvents.step.enter}`, attack = rows.programs.attack;
-    if (attack === undefined) throw new Error('The reference law runs over the attack program');
-    const program = (host: SimHost): ReturnType<typeof titanLawReference> =>
-      titanLawReference(rows, row, { author: ReturnProgram.page(attack, host.scope), ground: (x, z) => host.groundHeightAt(x, z) });
-    return { brain: row, program, inArena: column => column(enter) === 1, ...titanLawPoints(rows) };
-  }) : () => undefined;
-  let live: NativeHeadlessResident;
-  try { live = await open('nalati-grasslands', undefined); } finally { back(); }
-  const cairn = data.arena.anchor;
-  if (brain) {
-    const owner = openArenaBrainOf(live.host); if (owner === undefined) throw new Error('No brain arena');
-    return { live, state: () => owner.encounter.boss.state, attempts: () => owner.encounter.boss.attempts, cairn };
-  }
-  const owner = openArenaOf(live.host); if (owner === undefined) throw new Error('No arena');
-  return { live, state: () => owner.boss.state, attempts: () => owner.boss.attempts, cairn };
-}
 
 /** Into the fight mounted, three arrows spent, then a fall: what the rider stands again with. */
 function fallAndReturn(s: Side): string {
@@ -73,12 +49,12 @@ test('HA18 titan: a rider fallen to the brain stands again as the old fight stoo
   const product = input('nalati-grasslands').product;
   if (product === undefined) throw new Error('No product');
   const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
-  const old = await side(false, data);
-  let before: string;
-  try { before = fallAndReturn(old); } finally { old.live.dispose(); }
-  expect(before).toMatch(/arrows(\d+).*alivetrue mountedtrue attempts2/);
-  const [, full, , arrows] = /full(\d+) spent(\d+) arrows(\d+)/.exec(before) ?? [];
-  expect(arrows).toBe(full);
-  const brain = await side(true, data);
-  try { expect(fallAndReturn(brain)).toBe(before); } finally { brain.live.dispose(); }
-}, 300_000);
+  const live = await open('nalati-grasslands', undefined);
+  try {
+    const owner = openArenaBrainOf(live.host); if (owner === undefined) throw new Error('No brain arena');
+    const after = fallAndReturn({ live, state: () => owner.encounter.boss.state, attempts: () => owner.encounter.boss.attempts, cairn: data.arena.anchor });
+    expect(after).toMatch(/arrows(\d+).*alivetrue mountedtrue attempts2/);
+    const [, full, , arrows] = /full(\d+) spent(\d+) arrows(\d+)/.exec(after) ?? [];
+    expect(arrows).toBe(full);
+  } finally { live.dispose(); }
+}, 120_000);

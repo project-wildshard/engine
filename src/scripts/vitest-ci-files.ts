@@ -9,7 +9,6 @@ export const CI_NATIVE_GROUPS = {
   'escape-titan': [
     'src/test/parity/browser-escape.test.mjs',
     'test/engine-rule-successors.test.ts',
-    'test/engine-rule-successors-titan.test.ts',
   ],
   'network-rewards': [
     'test/net-fuzz.test.ts',
