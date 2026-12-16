@@ -1,0 +1,1509 @@
+diff --git a/src/format/clientPlan.ts b/src/format/clientPlan.ts
+index af345df8..274e4657 100644
+--- a/src/format/clientPlan.ts
++++ b/src/format/clientPlan.ts
+@@ -21,6 +21,8 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
+ const finite=v.pipe(v.number(),v.finite()),rgb=v.tuple([finite,finite,finite]);
+ const label=v.pipe(v.string(),v.minLength(1),v.maxLength(512));
+ const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128), v.regex(/^[a-zA-Z][a-zA-Z0-9.-]*$/u));
++// HOST-AUDIT HA22 (HA11, HA13): a quest composition's figure rows, and the catalogue and model rows it reads them by
++const questFigureFiles=v.strictObject({ file: label, draws: id, catalogue: v.exactOptional(label), models: v.exactOptional(label) });
+ /** A page-mode texture cap (game/shard/pagePolicy pageModeCap): inputs through `through` are held to `max`. */
+ const PageCapSchema = v.strictObject({ through: v.pipe(finite, v.minValue(0)), max: v.pipe(finite, v.minValue(0)) });
+ const attribute = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[_a-zA-Z][_a-zA-Z0-9]*$/u));
+@@ -120,10 +122,13 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+   v.strictObject({ kind: v.literal('view.program'), id, rows: ViewProgramSchema, module: label }),
+   v.strictObject({ kind: v.literal('quest.world'), file: label, ambient: v.exactOptional(id) }),
+   v.strictObject({ kind: v.literal('quest.reference'), id }),
+-  v.strictObject({ kind: v.literal('quest.composition'), id, file: label,
++  // HOST-AUDIT HA19 (0.117): `table` names the quest table's `pages` row in place of the page composition `file`
++  v.strictObject({ kind: v.literal('quest.composition'), id, file: v.exactOptional(label), table: v.exactOptional(id),
+     equipment: v.exactOptional(v.strictObject({ ranged: id, animals: id, sounds: id })),
+-    figures: v.exactOptional(v.strictObject({ file: label, draws: id })), reference: v.exactOptional(id) }),
+-  v.strictObject({ kind: v.literal('quest.spawns'), id, source: QuestRuntimeFileSchema, quest: id, animals: id, sounds: id }),
++    // HOST-AUDIT HA22 (HA11, HA13): the row names its figure catalogue and model rows; absent, the old fixed names
++    figures: v.exactOptional(questFigureFiles), reference: v.exactOptional(id) }),
++  // HOST-AUDIT HA19 (0.117): `spawn` names the quest table's spawn row in place of the runtime file's `spawns`
++  v.strictObject({ kind: v.literal('quest.spawns'), id, source: v.exactOptional(QuestRuntimeFileSchema), spawn: v.exactOptional(id), quest: id, animals: id, sounds: id }),
+   v.strictObject({kind:v.literal('world.water'),rows:v.pipe(v.array(v.union([v.strictObject({id,surface:WaterSurfaceSchema,geometry:v.pipe(v.string(),v.minLength(1),v.maxLength(256))}),v.strictObject({id,surface:WaterSurfaceSchema,draw:WaterDrawSchema})])),v.minLength(1),v.maxLength(8),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length))}),
+   v.strictObject({ kind: v.literal('world.scenes') }),
+   v.strictObject({ kind: v.literal('world.baked'), rows: v.pipe(v.array(BakedTilesSchema), v.minLength(1), v.maxLength(4), v.check(rows => new Set(rows.map(row => row.id)).size === rows.length, 'unique baked tile ids')) }),
+@@ -186,9 +191,9 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+   string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
+   string; } | { kind: 'view.program'; id: string; rows: v.InferInput<typeof ViewProgramSchema>; module: string;
+   } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
+-  kind: 'quest.composition'; id: string; file: string; equipment?: { ranged: string; animals: string; sounds:
+-  string; }; figures?: { file: string; draws: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
+-  string; source: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
++  kind: 'quest.composition'; id: string; file?: string; table?: string; equipment?: { ranged: string; animals: string; sounds:
++  string; }; figures?: { file: string; draws: string; catalogue?: string; models?: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
++  string; source?: string; spawn?: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
+   id: string; surface: v.InferInput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
+   v.InferInput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferInput<typeof BakedSourceSchema>;
+   desktop: v.InferInput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number; floor?:
+@@ -246,9 +251,9 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+   string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
+   string; } | { kind: 'view.program'; id: string; rows: v.InferOutput<typeof ViewProgramSchema>; module: string;
+   } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
+-  kind: 'quest.composition'; id: string; file: string; equipment?: { ranged: string; animals: string; sounds:
+-  string; }; figures?: { file: string; draws: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
+-  string; source: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
++  kind: 'quest.composition'; id: string; file?: string; table?: string; equipment?: { ranged: string; animals: string; sounds:
++  string; }; figures?: { file: string; draws: string; catalogue?: string; models?: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
++  string; source?: string; spawn?: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
+   id: string; surface: v.InferOutput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
+   v.InferOutput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferOutput<typeof BakedSourceSchema>;
+   desktop: v.InferOutput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number;
+diff --git a/src/format/format-migration-population.ts b/src/format/format-migration-population.ts
+index 78ff3acc..1787750e 100644
+--- a/src/format/format-migration-population.ts
++++ b/src/format/format-migration-population.ts
+@@ -80,7 +80,7 @@ const POPULATION_DEPRECATIONS: readonly PopulationDeprecation[] = [
+     path: 'the one-zone population named files: rosters, elites, shelters, wildlife and herds, placement, returns, habitat and population config (HOST-AUDIT HA15, G8)',
+     since: CURRENT,
+     replacement:
+-      'actors/creatures camps (an area, a species, a count, conditions, respawn and leash) and population (seed, slots, the attack budget, a minimum wind-up)',
++      'actors/creatures camps (an area, a species, a count, conditions, respawn and leash), population (seed, slots, the attack budget, a minimum wind-up) and schedule (the body scheduler: the hunt bands of a roster file)',
+     migration: undefined,
+     uses: (shard: Readonly<{ index: unknown }>): boolean => {
+       const { index } = shard
+diff --git a/src/format/nativeAssembly.ts b/src/format/nativeAssembly.ts
+index 0c85d3f1..f9e972be 100644
+--- a/src/format/nativeAssembly.ts
++++ b/src/format/nativeAssembly.ts
+@@ -20,6 +20,8 @@ export type NativeAssemblyFeature =
+   | { host: 'item.ranged'; kind: 'bolt' | 'cycle' | 'bow'; weapon: string } | { host: 'item.swept'; policy: NativeAssemblyRead }
+   | { host: 'ammunition'; step: string; refill: string } | { host: 'boss.ground'; encounter: NativeAssemblyRead; binding: unknown }
+   | { host: 'quest.composition'; rows: NativeAssemblyRead; spots: NativeAssemblyRead; counters: NativeAssemblyRead; document?: NativeAssemblyRead; table?: NativeAssemblyRead;
++    /** HOST-AUDIT HA19 (0.117): the runtime document's parts, each its quest table row (`stepRules`, `deaths`, `readings`, `leads`) */
++    steps?: NativeAssemblyRead; deaths?: NativeAssemblyRead; readings?: NativeAssemblyRead; lead?: NativeAssemblyRead;
+     contracts?: NativeAssemblyRead; props?: NativeAssemblyRead; readSpots?: boolean; placed?: boolean; nativeFeats?: boolean; barter?: boolean; director?: boolean | string; restoring?: boolean }
+   | { host: 'quest.chapter'; id: string; rows: NativeAssemblyRead; reward: unknown; population?: string }
+   | { host: 'quest.kill-steps'; rows: NativeAssemblyRead; counters: NativeAssemblyRead }
+@@ -91,7 +93,7 @@ const grants = v.pipe(v.array(grant), v.maxLength(MAX_GRANTS));
+ /** The quest family's four hosts (FORMAT-PRUNE FP16, ONE-FORMAT OF17b3); `quest-server.ts` admits the same rows for the
+  *  `server/quest` section (`quest-server-section.test.ts` holds the two together), and outlives this plan (FP21). */
+ const QUEST_HOST_ROWS = [
+-  v.strictObject({ host: v.literal('quest.composition'), rows: read, spots: read, counters: read, document: v.exactOptional(read), table: v.exactOptional(read), contracts: v.exactOptional(read), props: v.exactOptional(read),
++  v.strictObject({ host: v.literal('quest.composition'), rows: read, spots: read, counters: read, document: v.exactOptional(read), table: v.exactOptional(read), steps: v.exactOptional(read), deaths: v.exactOptional(read), readings: v.exactOptional(read), lead: v.exactOptional(read), contracts: v.exactOptional(read), props: v.exactOptional(read),
+     readSpots: flag, nativeFeats: flag, barter: flag, restoring: flag,
+     // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
+     placed: flag,
+diff --git a/src/format/outputFields.ts b/src/format/outputFields.ts
+index afb3cf8a..f92cf676 100644
+--- a/src/format/outputFields.ts
++++ b/src/format/outputFields.ts
+@@ -51,6 +51,8 @@ export type OutputHostSectionName = (typeof OUTPUT_SECTION_FIELDS)[number]['name
+ const DATA_SECTION_NAMES: Readonly<Record<keyof PlatformDataSections, true>> = {
+   'collections/displays': true,
+   'models/island-library': true,
++  'models/baked-blocks': true,
++  'models/displays': true,
+   "player/stealth": true,
+   "explore/catalogue": true,
+   "look/toon": true,
+diff --git a/src/format/platformDataSections.ts b/src/format/platformDataSections.ts
+index 7e9ca363..c9b34a3d 100644
+--- a/src/format/platformDataSections.ts
++++ b/src/format/platformDataSections.ts
+@@ -61,6 +61,8 @@ import type { Waypoints } from './waypoints.ts';
+ export interface PlatformDataSections {
+   'collections/displays': CollectionDisplaysRows;
+   'models/island-library': ResolvedIslandLibraryRows;
++  'models/baked-blocks': ResolvedIslandLibraryRows;
++  'models/displays': CollectionDisplaysRows;
+   'player/stealth':StealthRows;
+   'explore/catalogue': ExplorerCatalogue;
+   'look/toon': ToonLookRow;
+@@ -114,6 +116,8 @@ export interface PlatformDataSections {
+ export const PLATFORM_DATA_SECTIONS: Readonly<{ [Name in keyof PlatformDataSections]: { readonly schema: v.GenericSchema<unknown, PlatformDataSections[Name]> } }> = {
+   'collections/displays': { schema: CollectionDisplaysSchema },
+   'models/island-library': { schema: ResolvedIslandLibrarySchema },
++  'models/baked-blocks': { schema: ResolvedIslandLibrarySchema },
++  'models/displays': { schema: CollectionDisplaysSchema },
+   'player/stealth':{schema:StealthRowsSchema},
+   'explore/catalogue': { schema: ExplorerCatalogueSchema },
+   'look/toon': { schema: ToonLookSchema },
+diff --git a/src/format/platformFileFamilies.ts b/src/format/platformFileFamilies.ts
+index 41633a9b..472939b7 100644
+--- a/src/format/platformFileFamilies.ts
++++ b/src/format/platformFileFamilies.ts
+@@ -1,6 +1,5 @@
+ import { SpeciesActorsFileSchema } from './speciesActorsFile.ts';
+ import { QuestRuntimeDocumentSchema } from './questRuntime.ts';
+-import { QuestStoryBindingsSchema } from './questStoryBindings.ts';
+ import { PerchBodyFileSchema } from './mixedPopulation.ts';
+ import { QuestInteractionSourceSchema } from './questInteractionSource.ts';
+ import { HeldJianDocumentSchema } from './heldJianDocument.ts';
+@@ -8,16 +7,13 @@ import { BladeDocumentSchema, PolearmDocumentSchema, HeldSlotsDocumentSchema } f
+ import { HeldBowFileSchema, HeldFirearmPageSchema } from './weaponProfiles.ts';
+ import { WaterWorldSchema } from './waterWorld.ts';
+ import { currentSchemaSource } from './schema-source.ts';
+-import { ForestNativeInputsSchema } from './forestNativeInputs.ts';
+ import { CaveFileSchema, CaveInteriorSchema } from './caveInterior.ts';
+ import { ForestPageSchema, LivingPageSitesSchema } from './forestPage.ts';
+ import { SceneScatterPageSchema, SceneDressingSchema } from './sceneDressing.ts';
+ import { PopulationHabitatSchema, PopulationFieldSchema } from './populationEnvironment.ts';
+-import { FindsCatalogueSchema } from './findsCatalogue.ts';
+ import { ContractCatalogueSchema } from './contracts.ts';
+ import { NativeQuestServiceSpotsSchema } from './nativeQuestComposition.ts';
+ import { WildlifePopulationSchema } from './wildlifePopulation.ts';
+-import { PopulationShelterSchema } from './herdShelter.ts';
+ import { EliteFeatureSchema } from './eliteFeature.ts';
+ import { NativePopulationRowsSchema, TamingPoseFileSchema } from './populationRoster.ts';
+ import { ClientRidingSessionSchema } from './riding.ts';
+@@ -53,7 +49,6 @@ import { QuestPageCompositionSchema, ChapterViewSchema } from './questPageCompos
+ import { AdventurePersistenceSchema, PosedLibrarySchema, QuestTraderSchema, PageReturnRowsSchema } from './namedJsonContracts.ts';
+ import { PackedCreatureLooksSchema } from './speciesLooks.ts';
+ import { QuestStorySchema, ChapterStoryPresentationSchema, AdventureContentSchema } from './questStory.ts';
+-import { PageLifeSchema } from './pageLife.ts';
+ import { ChapterDirectorSchema } from './chapterDirector.ts';
+ import { QuestPageInteractionsSchema } from './questInteractions.ts';
+ import { QuestServiceActionsSchema, QuestHintRowsSchema, CarriedQuestSchema } from './questSteps.ts';
+@@ -87,8 +82,6 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+   { pattern: /^server\/[a-z0-9][a-z0-9.-]*\.json$/u, schema: NativeAssemblyDataSchema, source: NATIVE_ASSEMBLY_DATA_SCHEMA, reader: 'src/game/shardfile/nativeAssembly.ts' },
+   { pattern: /^quests\/runtime\.json$/u, schema: QuestRuntimeDocumentSchema,
+     source: '@wildshard/format/questRuntime#QuestRuntimeDocumentSchema', reader: 'src/game/quest/chapterDirector.ts' },
+-  { pattern: /^quests\/forest-story\.json$/u, schema: QuestStoryBindingsSchema,
+-    source: '@wildshard/format/questStoryBindings#QuestStoryBindingsSchema', reader: 'src/game/quest/questPageViews.ts' },
+   { pattern: /^quests\/content\.json$/u, schema: ChapterViewSchema,
+     source: '@wildshard/format/questPageComposition#ChapterViewSchema', reader: 'src/game/quest/pageComposition.ts' },
+ 
+@@ -110,16 +103,12 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+     source: '@wildshard/format/questSteps#QuestHintRowsSchema', reader: 'src/game/quest/hints.ts' },
+   { pattern: /^quests\/carried\.json$/u, schema: CarriedQuestSchema,
+     source: '@wildshard/format/questSteps#CarriedQuestSchema', reader: 'src/game/quest/carriedProp.ts' },
+-  { pattern: /^quests\/finds\.json$/u, schema: FindsCatalogueSchema,
+-    source: '@wildshard/format/findsCatalogue#FindsCatalogueSchema', reader: 'src/game/shardfile/clientFinds.ts' },
+   { pattern: /^sim\/returns\.json$/u, schema: PageReturnRowsSchema,
+     source: '@wildshard/format/namedJsonContracts#PageReturnRowsSchema', reader: 'src/game/population/pageReturns.ts' },
+   { pattern: /^actors\/roster\.json$/u, schema: NativePopulationRowsSchema,
+     source: '@wildshard/format/populationRoster#NativePopulationRowsSchema', reader: 'src/game/population/roster.ts' },
+   { pattern: /^actors\/elites\.json$/u, schema: EliteFeatureSchema,
+     source: '@wildshard/format/eliteFeature#EliteFeatureSchema', reader: 'src/game/quest/eliteFeature.ts' },
+-  { pattern: /^actors\/shelter\.json$/u, schema: PopulationShelterSchema,
+-    source: '@wildshard/format/herdShelter#PopulationShelterSchema', reader: 'src/game/population/shelter.ts' },
+   { pattern: /^actors\/sheep\.json$/u, schema: SpeciesActorsFileSchema,
+     source: '@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema', reader: 'src/game/population/wildlife.ts' },
+   { pattern: /^actors\/wildlife\.json$/u, schema: WildlifePopulationSchema,
+@@ -137,18 +126,18 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+     source: '@wildshard/format/arenaScriptRows#ArenaScriptFightFileSchema', reader: 'src/game/boss/openArenaFight.ts' },
+   { pattern: /^combat\/titan-geometry\.json$/u, schema: ArenaScriptGeometrySchema,
+     source: '@wildshard/format/arenaScriptRows#ArenaScriptGeometrySchema', reader: 'src/game/boss/openArenaFight.ts' },
+-  { pattern: /^models\/cloud-specimen\.json$/u, schema: CloudSpecimenSchema,
++  { pattern: /^models\/(?:cloud-specimen|cloud-specimens\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: CloudSpecimenSchema,
+     source: '@wildshard/format/encounterRows#CloudSpecimenSchema', reader: 'src/game/boss/encounterView.ts' },
+   { pattern: /^riding\/mounted-figure\.json$/u, schema: MountedSpecimenSeatSchema,
+     source: '@wildshard/format/mountedSpecimenRows#MountedSpecimenSeatSchema', reader: 'src/game/riding/seatedFigure.ts' },
+   { pattern: /^riding\/session\.json$/u, schema: ClientRidingSessionSchema,
+     source: '@wildshard/format/riding#ClientRidingSessionSchema', reader: 'src/game/riding/client.ts' },
+ 
+-  { pattern: /^geometry\/fixed-kits\.json$/u, schema: FixedPracticeFileSchema,
++  { pattern: /^geometry\/fixed-kits(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})?\.json$/u, schema: FixedPracticeFileSchema,
+     source: '@wildshard/format/practiceCourseRows#FixedPracticeFileSchema', reader: 'src/game/practice/course.ts' },
+-  { pattern: /^models\/fixed-geometry\.json$/u, schema: FixedGeometryGroupsSchema,
++  { pattern: /^models\/fixed-geometry(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})?\.json$/u, schema: FixedGeometryGroupsSchema,
+     source: '@wildshard/format/islandLibrary#FixedGeometryGroupsSchema', reader: 'src/game/models/islandLibrary.ts' },
+-  { pattern: /^models\/cover-phone\.json$/u, schema: SpecimenBookSchema,
++  { pattern: /^models\/(?:cover-phone|specimen-books\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: SpecimenBookSchema,
+     source: '@wildshard/format/specimenCatalogue#SpecimenBookSchema', reader: 'src/game/models/explorerCatalogue.ts' },
+   { pattern: /^models\/cover-desktop\.json$/u, schema: SpecimenBookSchema,
+     source: '@wildshard/format/specimenCatalogue#SpecimenBookSchema', reader: 'src/game/models/explorerCatalogue.ts' },
+@@ -162,29 +151,29 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+   { pattern: /^world\/island\/plan-(?:phone|desktop)\.json$/u, schema: BakedPlacementPlanSchema,
+     source: '@wildshard/format/bakedTiles#BakedPlacementPlanSchema', reader: 'src/game/shardfile/bakedTiles.ts' },
+   // G1004: exact single-user documents approved with their existing native owners.
+-  { pattern: /^people\/cards\.json$/u, schema: KitFigureCardsSchema,
++  { pattern: /^people\/cards(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})?\.json$/u, schema: KitFigureCardsSchema,
+     source: '@wildshard/format/questFigures#KitFigureCardsSchema', reader: 'src/game/models/kitFigureCard.ts' },
+   { pattern: /^world\/building-life\.json$/u, schema: BuildingLifeDocumentSchema,
+     source: '@wildshard/format/buildings#BuildingLifeDocumentSchema', reader: 'src/game/shardfile/worldAssembly.ts' },
+   { pattern: /^world\/cover-composition\.json$/u, schema: CoverCompositionSchema,
+     source: '@wildshard/format/streamedCover#CoverCompositionSchema', reader: 'src/game/shardfile/worldAssembly.ts' },
+-  { pattern: /^models\/shape-book\.json$/u, schema: FixedDrawRowsSchema,
++  { pattern: /^models\/(?:shape-book|fixed-draws\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: FixedDrawRowsSchema,
+     source: '@wildshard/format/fixedDraws#FixedDrawRowsSchema', reader: 'src/game/models/fixedDraws.ts' },
+   { pattern: /^quests\/chapters\.json$/u, schema: ChapterStoryPresentationSchema,
+     source: '@wildshard/format/questStory#ChapterStoryPresentationSchema', reader: 'src/game/quest/story.ts' },
+   { pattern: /^world\/weather\.json$/u, schema: WeatherDocumentSchema,
+     source: '@wildshard/format/weatherBundle#WeatherDocumentSchema', reader: 'src/game/weather/forest.ts' },
+-  { pattern: /^audio\/scene\.json$/u, schema: AudioSceneSchema,
++  { pattern: /^audio\/(?:scene|scenes\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: AudioSceneSchema,
+     source: '@wildshard/format/audioScene#AudioSceneSchema', reader: 'src/game/audio/sceneDirector.ts' },
+   { pattern: /^look\/post\.json$/u, schema: PostGraphLookSchema,
+     source: '@wildshard/format/postGraphLook#PostGraphLookSchema', reader: 'src/game/looks/postGraphLook.ts' },
+   { pattern: /^world\/scene-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u, schema: WorldScenePageSchema,
+     source: '@wildshard/format/worldScenePages#WorldScenePageSchema', reader: 'src/game/shardfile/worldSceneWeld.ts' },
+-  { pattern: /^world\/sources\/bakes\.json$/u, schema: SceneBakeSourceSchema,
++  { pattern: /^world\/(?:sources\/bakes|bake-sources\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: SceneBakeSourceSchema,
+     source: '@wildshard/format/sceneSources#SceneBakeSourceSchema', reader: 'src/game/shardfile/sceneSources.ts' },
+-  { pattern: /^world\/sources\/(?:models|heroes|sky)\.json$/u, schema: SceneModelSourceSchema,
++  { pattern: /^world\/sources\/(?!bakes\.json$)[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u, schema: SceneModelSourceSchema,
+     source: '@wildshard/format/sceneSources#SceneModelSourceSchema', reader: 'src/game/shardfile/sceneSources.ts' },
+-  { pattern: /^world\/(?:casts|fabric)\.json$/u, schema: WorldSceneWeldSchema,
++  { pattern: /^world\/(?:casts|fabric|welds\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: WorldSceneWeldSchema,
+     source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema', reader: 'src/game/shardfile/worldSceneWeld.ts' },
+   { pattern: /^world\/placement-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u, schema: WorldScenePlacementPageSchema,
+     source: '@wildshard/format/worldScenePlacement#WorldScenePlacementPageSchema', reader: 'src/game/shardfile/worldScenePlacementPages.ts' },
+@@ -192,24 +181,22 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+     source: '@wildshard/format/clientChannels#WorldSceneSchema', reader: 'src/game/shardfile/worldScenes.ts' },
+   { pattern: /^world\/(?:fields\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}|cards\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}|portals\/sparks)\.json$/u, schema: SceneBuffersSchema,
+     source: '@wildshard/format/sceneBuffers#SceneBuffersSchema', reader: 'src/game/shardfile/sceneDraws.ts' },
+-  { pattern: /^models\/world-scenes\.json$/u, schema: WorldSceneModelsSchema,
++  { pattern: /^models\/world-scenes(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})?\.json$/u, schema: WorldSceneModelsSchema,
+     source: '@wildshard/format/worldSceneModels#WorldSceneModelsSchema', reader: 'src/game/shardfile/worldScenes.ts' },
+   { pattern: /^quests\/achievements\.json$/u, schema: AchievementCounterDataSchema,
+     source: '@wildshard/format/achievementCounters#AchievementCounterDataSchema', reader: 'src/game/quest/story.ts' },
+-  { pattern: /^people\/catalogue\.json$/u, schema: FigureCatalogueSchema,
++  { pattern: /^people\/catalogue(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})?\.json$/u, schema: FigureCatalogueSchema,
+     source: '@wildshard/format/figures#FigureCatalogueSchema', reader: 'src/game/models/figureCatalogue.ts' },
+   { pattern: /^quests\/page-composition\.json$/u, schema: QuestPageCompositionSchema,
+     source: '@wildshard/format/questPageComposition#QuestPageCompositionSchema', reader: 'src/game/quest/pageComposition.ts' },
+   { pattern: /^quests\/stall\.json$/u, schema: QuestTraderSchema,
+     source: '@wildshard/format/namedJsonContracts#QuestTraderSchema', reader: 'src/game/quest/trader.ts' },
+-  { pattern: /^(?:look\/creature-looks|actors\/species-looks)\.json$/u, schema: PackedCreatureLooksSchema,
++  { pattern: /^actors\/species-looks\.json$/u, schema: PackedCreatureLooksSchema,
+     source: '@wildshard/format/speciesLooks#PackedCreatureLooksSchema', reader: 'src/game/looks/speciesBook.ts' },
+   { pattern: /^look\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,173}-draw\.json$/u, schema: PosedLibrarySchema,
+     source: '@wildshard/format/namedJsonContracts#PosedLibrarySchema', reader: 'src/game/looks/posedInstances.ts' },
+   { pattern: /^quests\/story\.json$/u, schema: QuestStorySchema,
+     source: '@wildshard/format/questStory#QuestStorySchema', reader: 'src/game/quest/chapter.ts' },
+-  { pattern: /^actors\/page-life\.json$/u, schema: PageLifeSchema,
+-    source: '@wildshard/format/pageLife#PageLifeSchema', reader: 'src/game/population/pageLife.ts' },
+   { pattern: /^quests\/chapter-director\.json$/u, schema: ChapterDirectorSchema,
+     source: '@wildshard/format/chapterDirector#ChapterDirectorSchema', reader: 'src/game/quest/chapterDirector.ts' },
+   { pattern: /^quests\/(?:trader|mill-door|lanterns)\.json$/u, schema: QuestPageInteractionsSchema,
+@@ -225,35 +212,33 @@ export const PLATFORM_FILE_FAMILIES: readonly PlatformFileFamily[] = [
+   { pattern: /^quests\/persistence\.json$/u, schema: AdventurePersistenceSchema,
+     source: '@wildshard/format/namedJsonContracts#AdventurePersistenceSchema', reader: 'src/game/quest/persistence.ts' },
+   // G1004: Jake approved these exact complete one-user documents; not a prefix waiver.
+-  { pattern: /^world\/weather-fx\.json$/u, schema: WeatherEffectsSchema,
++  { pattern: /^world\/(?:weather-fx|weather-effects\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: WeatherEffectsSchema,
+     source: '@wildshard/format/weatherEffects#WeatherEffectsSchema', reader: 'src/game/weather/forest.ts' },
+-  { pattern: /^world\/rain\.json$/u, schema: RainPresentationSchema,
++  { pattern: /^world\/(?:rain|rains\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: RainPresentationSchema,
+     source: '@wildshard/format/rainPresentation#RainPresentationSchema', reader: 'src/game/weather/rainPresentation.ts' },
+-  { pattern: /^world\/weather-observations\.json$/u, schema: ForestWeatherObservationSchema,
++  { pattern: /^world\/(?:weather-observations|weather-observations\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: ForestWeatherObservationSchema,
+     source: '@wildshard/format/rangedPage#ForestWeatherObservationSchema', reader: 'src/game/looks/forestWeather.ts' },
+   // G1004: exact approved one-user documents; native owners and bytes stay original.
+-  { pattern: /^world\/dressing-pages\/0\.json$/u, schema: SceneScatterPageSchema,
++  { pattern: /^world\/(?:dressing-pages\/0|scatter-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: SceneScatterPageSchema,
+     source: '@wildshard/format/sceneDressing#SceneScatterPageSchema', reader: 'src/game/shardfile/sceneScatterPages.ts' },
+   { pattern: /^world\/dressing-pages\/1\.json$/u, schema: SceneScatterPageSchema,
+     source: '@wildshard/format/sceneDressing#SceneScatterPageSchema', reader: 'src/game/shardfile/sceneScatterPages.ts' },
+-  { pattern: /^world\/dressing-phone\.json$/u, schema: SceneDressingSchema,
++  { pattern: /^world\/(?:dressing-phone|dressings\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: SceneDressingSchema,
+     source: '@wildshard/format/sceneDressing#SceneDressingSchema', reader: 'src/game/shardfile/sceneDressing.ts' },
+   { pattern: /^world\/dressing-desktop\.json$/u, schema: SceneDressingSchema,
+     source: '@wildshard/format/sceneDressing#SceneDressingSchema', reader: 'src/game/shardfile/sceneDressing.ts' },
+   // G1004: exact approved one-user documents; native owners and bytes stay original.
+-  { pattern: /^world\/crag-cave\.json$/u, schema: CaveFileSchema,
++  { pattern: /^world\/(?:crag-cave|interior-shells\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: CaveFileSchema,
+     source: '@wildshard/format/caveInterior#CaveFileSchema', reader: 'src/game/shardfile/caveInterior.ts' },
+-  { pattern: /^world\/cave-interior\.json$/u, schema: CaveInteriorSchema,
++  { pattern: /^world\/(?:cave-interior|interiors\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: CaveInteriorSchema,
+     source: '@wildshard/format/caveInterior#CaveInteriorSchema', reader: 'src/game/shardfile/caveInterior.ts' },
+-  { pattern: /^world\/forest-page\.json$/u, schema: ForestPageSchema,
++  { pattern: /^world\/(?:forest-page|biome-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: ForestPageSchema,
+     source: '@wildshard/format/forestPage#ForestPageSchema', reader: 'src/game/shardfile/clientForestPage.ts' },
+-  { pattern: /^world\/building-sites\.json$/u, schema: LivingPageSitesSchema,
++  { pattern: /^world\/(?:building-sites|building-sites\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: LivingPageSitesSchema,
+     source: '@wildshard/format/forestPage#LivingPageSitesSchema', reader: 'src/game/shardfile/clientForestPage.ts' },
+-  { pattern: /^data\/physics\.generated\.json$/u, schema: ForestNativeInputsSchema,
+-    source: '@wildshard/format/forestNativeInputs#ForestNativeInputsSchema', reader: 'src/game/shardfile/nativeAssembly.ts' },
+   { pattern: /^world\/meadow\.json$/u, schema: PopulationFieldSchema,
+     source: '@wildshard/format/populationEnvironment#PopulationFieldSchema', reader: 'src/game/shardfile/clientMeadow.ts' },
+-  { pattern: /^world\/water\.json$/u, schema: WaterWorldSchema,
++  { pattern: /^world\/(?:water|waters\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179})\.json$/u, schema: WaterWorldSchema,
+     source: '@wildshard/format/waterWorld#WaterWorldSchema', reader: 'src/game/practice/registration.ts' },
+   { pattern: /^weapons\/bow-page\.json$/u, schema: HeldBowFileSchema,
+     source: '@wildshard/format/weaponProfiles#HeldBowFileSchema', reader: 'src/game/loadout/claims.ts' },
+diff --git a/src/format/quest-page-parts.ts b/src/format/quest-page-parts.ts
+new file mode 100644
+index 00000000..a80b38ff
+--- /dev/null
++++ b/src/format/quest-page-parts.ts
+@@ -0,0 +1,32 @@
++import * as v from 'valibot';
++import { ChapterDirectorSchema } from './chapterDirector.ts';
++import { QuestTraderSchema } from './namedJsonContracts.ts';
++import { QuestPageInteractionsSchema } from './questInteractions.ts';
++import { QuestPageCompositionSchema } from './questPageComposition.ts';
++import { QuestServiceActionsSchema } from './questSteps.ts';
++import { QuestStorySchema } from './questStory.ts';
++
++/** HOST-AUDIT HA19 (lane ha19-3, 0.117): a quest page's named files as quest table rows, one per file, each under an id
++ *  and holding exactly what the file held, admitted by the file's own schema. The rows' words (owners, actions, flags,
++ *  a stall's goods) are the zone's data; the table names none of them. In a module of their own, as the runtime parts are
++ *  (`quest-runtime-parts.ts`), so the quest table names them without a cycle. */
++const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
++
++/** A stall's catalogue, the trader and the shop read it (the stall file's rows). */
++export interface QuestTableStall { id: string; stall: unknown }
++export const QuestTableStallSchema: v.GenericSchema<unknown, QuestTableStall> = v.strictObject({ id, stall: QuestTraderSchema });
++/** A page's service actions, what each named service does (the services file's rows). */
++export interface QuestTableServices { id: string; actions: unknown }
++export const QuestTableServicesSchema: v.GenericSchema<unknown, QuestTableServices> = v.strictObject({ id, actions: QuestServiceActionsSchema });
++/** A chapter's director, its caption, reward and timeline (the chapter director file's rows). */
++export interface QuestTableDirector { id: string; director: unknown }
++export const QuestTableDirectorSchema: v.GenericSchema<unknown, QuestTableDirector> = v.strictObject({ id, director: ChapterDirectorSchema });
++/** A page's story, its quest and its chapters (the story file's rows). */
++export interface QuestTableStory { id: string; story: unknown }
++export const QuestTableStorySchema: v.GenericSchema<unknown, QuestTableStory> = v.strictObject({ id, story: QuestStorySchema });
++/** A page interaction program, its actions, bindings and prompts over the page's lent owners (a page file's rows). */
++export interface QuestTablePageInteractions { id: string; page: unknown }
++export const QuestTablePageInteractionsSchema: v.GenericSchema<unknown, QuestTablePageInteractions> = v.strictObject({ id, page: QuestPageInteractionsSchema });
++/** A quest page's composition rows (the page composition file's rows), which a `quest.composition` plan row names. */
++export interface QuestTablePage { id: string; rows: unknown }
++export const QuestTablePageSchema: v.GenericSchema<unknown, QuestTablePage> = v.strictObject({ id, rows: QuestPageCompositionSchema });
+diff --git a/src/format/quest-runtime-parts.ts b/src/format/quest-runtime-parts.ts
+new file mode 100644
+index 00000000..a2f7d821
+--- /dev/null
++++ b/src/format/quest-runtime-parts.ts
+@@ -0,0 +1,68 @@
++import * as v from 'valibot';
++import { ReturnProgramWireDocumentSchema, type ReturnProgramDocumentInput } from './returnProgramDocument.ts';
++import { QuestStepRowsSchema, QuestLeadPageSchema } from './questSteps.ts';
++import { NpcDialogueRowSchema } from './npcs.ts';
++
++/** HOST-AUDIT HA19 (0.117): the runtime document's executable parts, in a module of their own so the quest table can
++ *  name them without the runtime document (which reads `quests.ts`, which reads the table). */
++const finite=v.pipe(v.number(),v.finite());
++export interface QuestLeadRows {path:[number,number][];near:number;first:number;trot:number;gone:number;past:number;nightAbove:number}
++/** Authored lead path and phase gates, measured by the original AS guest. */
++export const QuestLeadRowsSchema:v.GenericSchema<QuestLeadRows,QuestLeadRows>=v.strictObject({
++  path:v.pipe(v.array(v.tuple([finite,finite])),v.minLength(1),v.maxLength(128)),
++  near:v.pipe(finite,v.minValue(0)),first:v.pipe(finite,v.minValue(0)),trot:v.pipe(finite,v.minValue(0)),
++  gone:v.pipe(finite,v.minValue(0)),past:v.pipe(finite,v.minValue(0)),nightAbove:v.pipe(finite,v.minValue(0),v.maxValue(1)),
++});
++export interface QuestDeathRow {
++  when?:{kind?:string;variant?:string;label?:string}[];
++  effects:({kind:'flag';flag:string}|{kind:'kill'}|{kind:'event';event:string}|{kind:'call';name:string}|{kind:'toast';text:string})[];
++}
++const deathName=v.pipe(v.string(),v.regex(/^[a-z][a-z0-9.:-]{0,127}$/u)),deathValue=v.pipe(v.string(),v.minLength(1),v.maxLength(256));
++const deathMatch=v.pipe(v.strictObject({kind:v.exactOptional(deathValue),variant:v.exactOptional(deathValue),label:v.exactOptional(deathValue)}),
++  v.check(row=>row.kind!==undefined||row.variant!==undefined||row.label!==undefined));
++/** Exact ordered consequences; native owner callbacks and listener phases stay
++ * with bindQuestDeathEffects rather than entering this data contract. */
++export const QuestDeathEffectsSchema:v.GenericSchema<unknown,QuestDeathRow[]>=v.pipe(v.array(v.strictObject({
++  when:v.exactOptional(v.pipe(v.array(deathMatch),v.minLength(1),v.maxLength(16))),
++  effects:v.pipe(v.array(v.variant('kind',[
++    v.strictObject({kind:v.literal('flag'),flag:deathName}),v.strictObject({kind:v.literal('kill')}),
++    v.strictObject({kind:v.literal('event'),event:deathName}),v.strictObject({kind:v.literal('call'),name:deathName}),
++    v.strictObject({kind:v.literal('toast'),text:v.pipe(v.string(),v.minLength(1),v.maxLength(2048))}),
++  ])),v.minLength(1),v.maxLength(32)),
++})),v.maxLength(128));
++
++const id=v.pipe(v.string(),v.minLength(1),v.maxLength(128)),text=v.pipe(v.string(),v.maxLength(2048)),names=v.pipe(v.array(text),v.maxLength(64));
++const nonnegative=v.pipe(finite,v.minValue(0)),condition=v.strictObject({all:v.exactOptional(names),any:v.exactOptional(names),none:v.exactOptional(names)});
++interface Condition {all?:string[];any?:string[];none?:string[]}
++
++/** HA19 (0.117): a quest's step rules, what a talk, a follow or a kill does (`questSteps.ts`'s rows, under an id). */
++export interface QuestTableStepRules {id:string;rules:v.InferOutput<typeof QuestStepRowsSchema>}
++export const QuestTableStepRulesSchema:v.GenericSchema<unknown,QuestTableStepRules>=v.strictObject({id,rules:QuestStepRowsSchema});
++/** HA19 (0.117): what a body's death does, in order (kill goals, events, calls), under an id. */
++export interface QuestTableDeaths {id:string;rows:QuestDeathRow[]}
++export const QuestTableDeathsSchema:v.GenericSchema<unknown,QuestTableDeaths>=v.strictObject({id,rows:QuestDeathEffectsSchema});
++/** HA19 (0.117): who speaks which reading (npc dialogue rows by speaker), and how a reading continues. */
++export interface QuestTableReadings {id:string;speakers:Record<string,v.InferOutput<typeof NpcDialogueRowSchema>>;continuation:{bare:string;wrapped:string[]}}
++export const QuestTableReadingsSchema:v.GenericSchema<unknown,QuestTableReadings>=v.strictObject({id,
++  speakers:v.record(text,NpcDialogueRowSchema),continuation:v.strictObject({bare:text,wrapped:names})});
++/** HA19 (0.117): a chapter's lead, its server walk (path, phase gates, the program that walks it) and its page look. */
++export interface QuestTableLead {id:string;walk:QuestLeadRows & {program:ReturnProgramDocumentInput};page:v.InferOutput<typeof QuestLeadPageSchema>}
++export const QuestTableLeadSchema:v.GenericSchema<unknown,QuestTableLead>=v.strictObject({id,
++  walk:v.strictObject({path:v.pipe(v.array(v.tuple([finite,finite])),v.minLength(1),v.maxLength(128)),
++    near:nonnegative,first:nonnegative,trot:nonnegative,gone:nonnegative,past:nonnegative,nightAbove:v.pipe(finite,v.minValue(0),v.maxValue(1)),program:ReturnProgramWireDocumentSchema}),
++  page:QuestLeadPageSchema});
++/** HA19 (0.117): one placed interactable. Its `kind` and `look` are words of the interactables kit the engine reads them
++ *  with (`interact-table.ts`), so the table names no kind of its own; the kit refuses one it does not know. */
++export interface QuestTableInteraction {
++  id:string;kind:string;at:{poi:'world';x:number;y:number;z:number;yaw:number};requires?:Condition;lockedLabel?:string;showWhen?:Condition;
++  sets?:string[];toast?:string;label?:string;look?:string;color?:string;item?:string;touch?:boolean;latch?:boolean;w?:number;h?:number;opensWhen?:Condition;
++}
++const word=v.pipe(v.string(),v.regex(/^[a-z][a-z0-9-]{0,63}$/u));
++const interaction=v.strictObject({id:text,kind:word,at:v.strictObject({poi:v.literal('world'),x:finite,y:finite,z:finite,yaw:finite}),
++  requires:v.exactOptional(condition),lockedLabel:v.exactOptional(text),showWhen:v.exactOptional(condition),sets:v.exactOptional(names),toast:v.exactOptional(text),
++  label:v.exactOptional(text),look:v.exactOptional(word),color:v.exactOptional(text),item:v.exactOptional(text),touch:v.exactOptional(v.boolean()),
++  latch:v.exactOptional(v.boolean()),w:v.exactOptional(nonnegative),h:v.exactOptional(nonnegative),opensWhen:v.exactOptional(condition)});
++/** HA19 (0.117): the interactables a quest composition places, and the flags they read that nothing in them raises. */
++export interface QuestTableInteractions {id:string;external:string[];rows:QuestTableInteraction[]}
++export const QuestTableInteractionsSchema:v.GenericSchema<unknown,QuestTableInteractions>=v.strictObject({id,external:names,
++  rows:v.pipe(v.array(interaction),v.maxLength(256),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length,'each interactable id once'))});
+diff --git a/src/format/quest-server.ts b/src/format/quest-server.ts
+index 7d1577fa..38bce1ad 100644
+--- a/src/format/quest-server.ts
++++ b/src/format/quest-server.ts
+@@ -74,6 +74,11 @@ const QUEST_HOST_ROWS = [
+     document: exactOptional(read),
+     table: exactOptional(read),
+     contracts: exactOptional(read),
++    // HOST-AUDIT HA19 (0.117): the runtime document's parts, each its quest table row
++    steps: exactOptional(read),
++    deaths: exactOptional(read),
++    readings: exactOptional(read),
++    lead: exactOptional(read),
+     props: exactOptional(read),
+     readSpots: flag,
+     // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
+diff --git a/src/format/quest-table.ts b/src/format/quest-table.ts
+index 7a4a9df6..282c48b7 100644
+--- a/src/format/quest-table.ts
++++ b/src/format/quest-table.ts
+@@ -30,6 +30,20 @@
+  * - **spots**: where a quest composition's things stand (HA19, 0.116): each a `world/tags` point by id, in a role the
+  *   composition reads (an interactable row of a kind, a person, the board, a signal, the cable's ends), so no zone
+  *   ships a spots file of its own.
++ * - **spawns**: a quest's spawn script as each page hears it (HA19, 0.117): the script and channel the server runs, its
++ *   limits, the sound each numbered cue plays (a cue with none is a page moment for the zone's view module), and what
++ *   a flag the script raises shows once (a toast, a sting). The spawning itself is the script's; no zone ships a
++ *   runtime file for it.
++ * - **contracts**: the quest's contract board, one for now (HA19, 0.117): its offers, draws, ranks, rewards and milestones, and the
++ *   program that deals them, in the board's own words (`contracts.ts`), so no zone ships a contracts file.
++ * - **stepRules**, **deaths**, **readings**, **leads**, **interactions**: the runtime document's executable parts (HA19,
++ *   0.117), one row each, in the engine's own words (`quest-runtime-parts.ts`): what a talk or a follow does, what a
++ *   death does, who reads which reading, a chapter's lead (its walk and its look), and the interactables placed. An
++ *   interactable's kind and look are the interactables kit's words, never the table's, so no zone ships a runtime file.
++ * - **stalls**, **serviceActions**, **directors**, **stories**, **pageInteractions**, **pages**: a quest page's named
++ *   files (HA19, 0.117), one row each in the file's own words (`quest-page-parts.ts`): a stall's catalogue, the page's
++ *   service actions, a chapter's director, the story, the page interaction programs and the page composition itself.
++ *   A page row names them by id (`table`, a page's `row`, a plan row's `table`), so no zone ships a quest page file.
+  *
+  * What a quest does (a photo, a scan, a sabotage, a fallback) is the zone's WASM on a quest-bound decision row, which
+  * raises the flags these rows read. Plain data and checks.
+@@ -41,6 +55,7 @@ import {
+   exactOptional,
+   finite,
+   integer,
++  literal,
+   maxLength,
+   maxValue,
+   minLength,
+@@ -52,12 +67,45 @@ import {
+   strictObject,
+   string,
+   tuple,
++  variant,
+ } from 'valibot'
+ 
++import { ContractCatalogueSchema } from './contracts.ts'
+ import { PlaceIdSchema } from './place-tags.ts'
++import {
++  QuestTableDeathsSchema,
++  QuestTableInteractionsSchema,
++  QuestTableLeadSchema,
++  QuestTableReadingsSchema,
++  QuestTableStepRulesSchema,
++} from './quest-runtime-parts.ts'
++import {
++  QuestTableDirectorSchema,
++  QuestTablePageSchema,
++  QuestTablePageInteractionsSchema,
++  QuestTableServicesSchema,
++  QuestTableStallSchema,
++  QuestTableStorySchema,
++} from './quest-page-parts.ts'
+ import { SPAWN_CONDITION_PARTS, conditionCoherent } from './population.ts'
+ 
++import type { ContractCatalogue } from './contracts.ts'
+ import type { SpawnConditionParts } from './population.ts'
++import type {
++  QuestTableDeaths,
++  QuestTableInteractions,
++  QuestTableLead,
++  QuestTableReadings,
++  QuestTableStepRules,
++} from './quest-runtime-parts.ts'
++import type {
++  QuestTableDirector,
++  QuestTablePage,
++  QuestTablePageInteractions,
++  QuestTableServices,
++  QuestTableStall,
++  QuestTableStory,
++} from './quest-page-parts.ts'
+ import type { ExactOptionalSchema, GenericSchema } from 'valibot'
+ 
+ const SENSES = ['noticed', 'seen', 'lost'] as const
+@@ -236,6 +284,24 @@ type QuestSpot = {
+   prompt?: string
+   label?: string
+ }
++/** HA19 (0.117): what a spawn script's raised flag shows once on each page (the flag itself is the server's). */
++type QuestSpawnEffect =
++  | { kind: 'flag'; flag: string }
++  | { kind: 'toast'; text: string }
++  | { kind: 'sting'; name: (typeof STINGS)[number] }
++/** HA19 (0.117): a quest's spawn script as each page hears it. `script` and `channel` name the spawn script and the
++ *  channel its cues ride; `limit` caps its bodies per tier; each `cues` row is the sound a numbered cue plays where it
++ *  fires, or with no sound a page moment there (kind 1, `quest.spawns.<owner>`) a view module draws; each `complete`
++ *  row is what the flag shows once as it rises. The old puff look (colour, count, burst) has no home and is dropped. */
++type QuestSpawn = {
++  id: string
++  quest: string
++  script: string
++  channel: number
++  limit: { phone: number; desktop: number }
++  complete: { flag: string; effects: QuestSpawnEffect[] }[]
++  cues: { id: number; sound?: string }[]
++}
+ /** HA19: the lists the table gains. */
+ type QuestTable = {
+   events?: string[]
+@@ -246,6 +312,19 @@ type QuestTable = {
+   guides?: Guide[]
+   placeGuides?: PlaceGuide[]
+   spots?: QuestSpot[]
++  spawns?: QuestSpawn[]
++  contracts?: ContractCatalogue[]
++  stepRules?: QuestTableStepRules[]
++  deaths?: QuestTableDeaths[]
++  readings?: QuestTableReadings[]
++  leads?: QuestTableLead[]
++  interactions?: QuestTableInteractions[]
++  stalls?: QuestTableStall[]
++  serviceActions?: QuestTableServices[]
++  directors?: QuestTableDirector[]
++  stories?: QuestTableStory[]
++  pageInteractions?: QuestTablePageInteractions[]
++  pages?: QuestTablePage[]
+ }
+ 
+ type Optional<Value> = ExactOptionalSchema<GenericSchema<Value>, undefined>
+@@ -278,6 +357,14 @@ const MAX_PAUSE = 600
+ const MAX_SPEED = 80
+ const MAX_TURN = 50
+ const MAX_SPOTS = 512
++const MAX_CUE = 64
++const MAX_EFFECTS = 32
++const MAX_TOAST = 4096
++const MAX_LIMIT = 256
++/** HA19 (0.117): the page interaction programs a page binds (the page composition's own `pages` cap). */
++const MAX_PAGES = 16
++/** The stings a spawn's flag may sound (the quest page's own). */
++const STINGS = ['pickup', 'death', 'chunk', 'dawn'] as const
+ /** HA19 (0.116): the roles a quest composition reads its spots in. */
+ const SPOT_ROLES = [
+   'row',
+@@ -667,6 +754,56 @@ const QuestSpotSchema: GenericSchema<QuestSpot> = strictObject({
+   label: exactOptional(text),
+ })
+ 
++/** HA19 (0.117): a spawn's flag effects (`QuestSpawnEffect`). */
++const SpawnEffectSchema: GenericSchema<QuestSpawnEffect> = variant('kind', [
++  strictObject({ kind: literal('flag'), flag: ref }),
++  strictObject({
++    kind: literal('toast'),
++    text: pipe(string(), maxLength(MAX_TOAST)),
++  }),
++  strictObject({ kind: literal('sting'), name: picklist(STINGS) }),
++])
++
++/** HA19 (0.117): a quest spawn (`QuestSpawn`); each cue id and each complete flag once. */
++const QuestSpawnSchema: GenericSchema<QuestSpawn> = strictObject({
++  id: ref,
++  quest: ref,
++  script: ref,
++  channel: whole(ONE, MAX_CUE),
++  limit: strictObject({
++    phone: whole(NONE, MAX_LIMIT),
++    desktop: whole(NONE, MAX_LIMIT),
++  }),
++  complete: pipe(
++    array(
++      strictObject({
++        flag: ref,
++        effects: pipe(array(SpawnEffectSchema), maxLength(MAX_EFFECTS)),
++      }),
++    ),
++    maxLength(MAX_CUE),
++    check(
++      (rows: QuestSpawn['complete']): boolean =>
++        new Set(
++          rows.map((row: QuestSpawn['complete'][number]): string => row.flag),
++        ).size === rows.length,
++      'a quest spawn completes each flag once',
++    ),
++  ),
++  cues: pipe(
++    array(
++      strictObject({ id: whole(ONE, MAX_NEED), sound: exactOptional(ref) }),
++    ),
++    maxLength(MAX_CUE),
++    check(
++      (rows: QuestSpawn['cues']): boolean =>
++        new Set(rows.map((row: QuestSpawn['cues'][number]): number => row.id))
++          .size === rows.length,
++      'a quest spawn names each cue once',
++    ),
++  ),
++})
++
+ /** HA19: the table's lists, spread into `quests/quests`; a happening's conditions use `quests.ts`'s condition. */
+ function questTableEntries(
+   condition: GenericSchema<QuestCondition>,
+@@ -682,6 +819,45 @@ function questTableEntries(
+     spots: exactOptional(
+       pipe(array(QuestSpotSchema), minLength(ONE), maxLength(MAX_SPOTS)),
+     ),
++    spawns: exactOptional(rowsOf(QuestSpawnSchema, MAX_ROWS)),
++    contracts: exactOptional(
++      rowsOf(ContractCatalogueSchema as GenericSchema<ContractCatalogue>, ONE),
++    ),
++    stepRules: exactOptional(
++      rowsOf(QuestTableStepRulesSchema as GenericSchema<QuestTableStepRules>, ONE),
++    ),
++    deaths: exactOptional(
++      rowsOf(QuestTableDeathsSchema as GenericSchema<QuestTableDeaths>, ONE),
++    ),
++    readings: exactOptional(
++      rowsOf(QuestTableReadingsSchema as GenericSchema<QuestTableReadings>, ONE),
++    ),
++    leads: exactOptional(
++      rowsOf(QuestTableLeadSchema as GenericSchema<QuestTableLead>, ONE),
++    ),
++    interactions: exactOptional(
++      rowsOf(
++        QuestTableInteractionsSchema as GenericSchema<QuestTableInteractions>,
++        ONE,
++      ),
++    ),    stalls: exactOptional(
++      rowsOf(QuestTableStallSchema as GenericSchema<QuestTableStall>, ONE),
++    ),
++    serviceActions: exactOptional(
++      rowsOf(QuestTableServicesSchema as GenericSchema<QuestTableServices>, ONE),
++    ),
++    directors: exactOptional(
++      rowsOf(QuestTableDirectorSchema as GenericSchema<QuestTableDirector>, ONE),
++    ),
++    stories: exactOptional(
++      rowsOf(QuestTableStorySchema as GenericSchema<QuestTableStory>, ONE),
++    ),
++    pageInteractions: exactOptional(
++      rowsOf(QuestTablePageInteractionsSchema as GenericSchema<QuestTablePageInteractions>, MAX_PAGES),
++    ),
++    pages: exactOptional(
++      rowsOf(QuestTablePageSchema as GenericSchema<QuestTablePage>, ONE),
++    ),
+   }
+ }
+ 
+@@ -1416,6 +1592,7 @@ export type {
+   GuideMoment,
+   Happening,
+   QuestCondition,
++  QuestSpawn,
+   QuestSpot,
+   QuestTable,
+   QuestTableContext,
+diff --git a/src/format/questContinuation.ts b/src/format/questContinuation.ts
+index 4e069025..94a58e01 100644
+--- a/src/format/questContinuation.ts
++++ b/src/format/questContinuation.ts
+@@ -7,7 +7,8 @@ const id = v.pipe(v.string(), v.minLength(1), v.maxLength(256));
+  * model, economy and scheduling choice is an admitted data identity. */
+ export const QuestContinuationSchema: v.GenericSchema<QuestContinuationRowsInput, QuestContinuationRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Quest continuation requires JSON rows'), v.strictObject({
+   quest: id, collection: id,
+-  collections: v.literal('collections/displays'),
++  // HOST-AUDIT HA11 (lane dw-books): the displays' section, its one-zone name or the generic `models/displays`
++  collections: v.picklist(['collections/displays', 'models/displays']),
+   cosmetics: v.strictObject({ file: id, models: v.pipe(v.record(id, id), v.maxEntries(32)) }),
+   loot: v.strictObject({ bag: v.exactOptional(LootBagSchema), id, shop: id, minimap: v.boolean(), before: v.pipe(v.array(id), v.maxLength(64)) }),
+ }));
+@@ -26,7 +27,7 @@ export type QuestContinuationRowsInput = unknown;
+ interface QuestContinuationRowsFields {
+     quest: string;
+     collection: string;
+-    collections: 'collections/displays';
++    collections: 'collections/displays' | 'models/displays';
+     cosmetics: {
+         file: string;
+         models: Record<string, string>;
+diff --git a/src/format/questFigures.ts b/src/format/questFigures.ts
+index 5c11b1ce..5b802690 100644
+--- a/src/format/questFigures.ts
++++ b/src/format/questFigures.ts
+@@ -45,7 +45,8 @@ export const QuestFiguresSchema: v.GenericSchema<QuestFiguresRowsInput, QuestFig
+ /** Cold Explorer kit cards reuse the live figure rows; their model has no
+  * ignored params or variants and their source selects one fixed field only. */
+ export const KitFigureCardsSchema: v.GenericSchema<KitFigureCardsRowsInput, KitFigureCardsRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Kit figure cards require plain JSON'), v.strictObject({
+-  catalogue: id, draws: v.literal('models/island-library'),
++  // HOST-AUDIT HA11 (lane dw-books): the book's section, its one-zone name or the generic `models/baked-blocks`
++  catalogue: id, draws: v.picklist(['models/island-library', 'models/baked-blocks']),
+   cards: v.pipe(v.record(id, v.strictObject({
+     model: v.strictObject({ ...v.pick(SpecimenModelMetadataSchema, ['id', 'name', 'file', 'category', 'pipeline', 'surface']).entries, defaults: v.strictObject({}) }),
+     figure: QuestFigureSchema,
+@@ -216,7 +217,7 @@ export type QuestFiguresRows = { [Key in keyof QuestFiguresRowsFields]: QuestFig
+ export type KitFigureCardsRowsInput = unknown;
+ interface KitFigureCardsRowsFields {
+     catalogue: string;
+-    draws: 'models/island-library';
++    draws: 'models/island-library' | 'models/baked-blocks';
+     cards: Record<string, {
+         model: {
+             defaults: Record<never, never>;
+diff --git a/src/format/questPageComposition.ts b/src/format/questPageComposition.ts
+index 087658d6..15c58563 100644
+--- a/src/format/questPageComposition.ts
++++ b/src/format/questPageComposition.ts
+@@ -1,4 +1,3 @@
+-import { QuestRuntimeFileSchema } from './questRuntime.ts';
+ import * as v from 'valibot';
+ import { FigureGroupSchema } from './figures.ts';
+ import { isJsonData } from './json.ts';
+@@ -17,7 +16,11 @@ const n = v.pipe(v.number(), v.finite()), id = v.pipe(v.string(), v.minLength(1)
+ const frame = v.strictObject({ x: n, z: n, rot: n });
+ const place = v.strictObject({ poi: id, x: n, z: n,
+   y: v.exactOptional(n), dy: v.exactOptional(n), yaw: v.exactOptional(n), anchor: v.exactOptional(id) });
+-const runtimeFile = QuestRuntimeFileSchema;
++// HOST-AUDIT HA19 (lane ha19-3): the runtime file's name spelled here (questRuntime.ts's `QuestRuntimeFileSchema`), so the
++// quest table can hold a page row without a cycle through the runtime document
++const runtimeFile: v.LiteralSchema<'quests/runtime.json', undefined> = v.literal('quests/runtime.json');
++/** HOST-AUDIT HA19 (0.117): a read from the quest table in place of a named file. */
++const tableRead = v.exactOptional(v.literal(true));
+ /** Entered quest composition names resources and ordered effects, never functions.
+  * Every facet past the shared entry, kit, talks, trader, cable and places is optional. */
+ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Quest page composition requires JSON rows'), v.strictObject({
+@@ -27,10 +30,14 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+   /** a registered page world (its POI anchors and guide flock), and the frames its placements resolve in */
+   world: v.exactOptional(id), frames: v.exactOptional(v.pipe(v.record(id, frame), v.maxEntries(4096))),
+   placement: v.exactOptional(v.strictObject({ platforms: v.exactOptional(v.boolean()), registryReach: v.exactOptional(v.pipe(n, v.minValue(Number.MIN_VALUE))) })),
+-  files: v.strictObject({ services: id, stall: id, discovery: v.exactOptional(id), assembly: v.exactOptional(id), encounter: v.exactOptional(id),
++  // HOST-AUDIT HA19 (0.117): `table` names the quest table rows a page reads in place of its files (`quest-page-parts.ts`):
++  // the stall, the service actions, the chapter director and the story, each by row id; a page names each one way
++  table: v.exactOptional(v.strictObject({ stall: v.exactOptional(id), services: v.exactOptional(id), director: v.exactOptional(id), story: v.exactOptional(id) })),
++  files: v.strictObject({ services: v.exactOptional(id), stall: v.exactOptional(id), discovery: v.exactOptional(id), assembly: v.exactOptional(id), encounter: v.exactOptional(id),
+     hints: v.exactOptional(id), returns: v.exactOptional(id), contracts: v.exactOptional(id), director: v.exactOptional(id), trader: v.exactOptional(id) }),
+   /** The interaction table: assembly constants, or a complete named runtime document. */
+-  kit: v.exactOptional(v.strictObject({ file: v.exactOptional(runtimeFile), platforms: v.exactOptional(v.boolean()),
++  // HOST-AUDIT HA19 (0.117): `table` places the quest table's `interactions` row in place of the runtime file's table
++  kit: v.exactOptional(v.strictObject({ file: v.exactOptional(runtimeFile), table: v.exactOptional(v.literal(true)), platforms: v.exactOptional(v.boolean()),
+     registryReach: v.exactOptional(v.pipe(n, v.minValue(Number.MIN_VALUE))) })),
+   events: v.unknown(), services: v.array(id),
+   deaths: v.unknown(), deathOrder: n, deathMoves: v.array(v.strictObject({ effect: id, target: id })), deathKill: v.exactOptional(n),
+@@ -42,7 +49,8 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+   trader: v.exactOptional(v.strictObject({ figure: id, counter: id, offer: id, label: id, radius: n })),
+   /** the stall's shop panel, held with the board as one modal pair */
+   shop: v.optional(v.boolean(), false),
+-  board: v.exactOptional(v.strictObject({ ...v.omit(ContractBoardPageSchema, ['contracts', 'panel']).entries, panel: id })),
++  // HOST-AUDIT HA19 (0.117): `table` reads the board's catalogue from the quest table's `contracts`, not `files.contracts`
++  board: v.exactOptional(v.strictObject({ ...v.omit(ContractBoardPageSchema, ['contracts', 'panel']).entries, panel: id, table: tableRead })),
+   /** lent page owners: `floor` the entered forest page, `sound` the ranged page's shot bank, and placed scene objects */
+   forest: v.exactOptional(id), ranged: v.exactOptional(id),
+   placed: v.optional(v.pipe(v.array(v.strictObject({ owner: id, scene: id })), v.maxLength(16)), []),
+@@ -50,7 +58,9 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+   mover: v.exactOptional(QuestPageMoverSchema), collections: v.exactOptional(QuestPageCollectionsSchema), map: v.exactOptional(QuestPageMapSchema),
+   /** admitted page interaction files: `prompts` it creates and registers, over the page's borrowed owners; a page whose
+    * `requires` owner is absent (an unbuilt door) is not bound */
+-  pages: v.optional(v.pipe(v.array(v.strictObject({ file: id, prompts: v.optional(ids, []), requires: v.optional(ids, []) })), v.maxLength(16)), []),
++  // HOST-AUDIT HA19 (0.117): a page's `row` names the quest table's `pageInteractions` row in place of its `file`
++  pages: v.optional(v.pipe(v.array(v.pipe(v.strictObject({ file: v.exactOptional(id), row: v.exactOptional(id), prompts: v.optional(ids, []), requires: v.optional(ids, []) }),
++    v.check(page => (page.file === undefined) !== (page.row === undefined), 'a page names its file or its table row'))), v.maxLength(16)), []),
+   /** named prompt points, lent to the pages as owner `points`: the floor under (x, z) plus `height` */
+   points: v.optional(v.pipe(v.array(v.strictObject({ id, x: n, z: n, height: n })), v.maxLength(128)), []),
+   /** the entry cable rows; `a`/`b`/`anchor` name scene points, `publish` the anchor they set */
+@@ -67,8 +77,9 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+   guideHeight: v.exactOptional(n), placeInterval: n,
+   systems: v.strictObject({ kit: id, kitAfter: v.optional(ids, []), talks: id, cable: id, places: id, before: ids,
+     speakerPose: v.exactOptional(id), traderPose: v.exactOptional(id), trader: v.exactOptional(id), guide: v.exactOptional(id), sway: v.exactOptional(id) }),
+-}));
+-export interface QuestPageRows { id: string; debug: string; entryResources?: { world: v.InferOutput<typeof QuestWorldSchema>; figures: v.InferOutput<typeof QuestFiguresSchema>; continuation: v.InferOutput<typeof QuestContinuationSchema>; }; world?: string; frames?: Record<string, { x: number; z: number; rot: number; }>; placement?: { platforms?: boolean; registryReach?: number; }; files: { services: string; stall: string; discovery?: string; assembly?: string; encounter?: string; hints?: string; returns?: string; contracts?: string; director?: string; trader?: string; }; kit?: { file?: string; platforms?: boolean; registryReach?: number; }; events: unknown; services: (string)[]; deaths: unknown; deathOrder: number; deathMoves: ({ effect: string; target: string; })[]; deathKill?: number; talks: v.InferOutput<typeof QuestPageTalksSchema>; held?: string; quietPlaces: (string)[]; peopleLod: boolean; chapter: { publishFlags?: boolean; placements: boolean; completion: boolean; remaining?: string; program?: unknown; }; speaker?: { figure: string; feet: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; fire: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; }; trader?: { figure: string; counter: string; offer: string; label: string; radius: number; }; shop: boolean; board?: { panel: string; } & Omit<v.InferOutput<typeof ContractBoardPageSchema>, 'contracts' | 'panel'>; forest?: string; ranged?: string; placed: ({ owner: string; scene: string; })[]; door?: v.InferOutput<typeof QuestPageDoorSchema>; mover?: v.InferOutput<typeof QuestPageMoverSchema>; collections?: v.InferOutput<typeof QuestPageCollectionsSchema>; map?: v.InferOutput<typeof QuestPageMapSchema>; pages: ({ file: string; prompts: (string)[]; requires: (string)[]; })[]; points: ({ id: string; x: number; z: number; height: number; })[]; cable: { view: unknown; drawDistance?: number; ends?: { a: string; b: string; anchor: string; publish: string; }; }; places?: ({ id: string; label: string; x: number; z: number; r: number; quiet: boolean; })[]; jumps: Record<string, { x: number; z: number; flags: (string)[]; look: { x: number; z: number; }; height?: { x: number; z: number; up: number; }; phase?: number; }>; browser?: string; boss?: { pool: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; reward: string; }; sway?: { piece: string; height: number; ease: number; threshold: number; rate: number; speed: number; rollHz: number; roll: number; dipHz: number; dip: number; }; guideHeight?: number; placeInterval: number; systems: { kit: string; kitAfter: (string)[]; talks: string; cable: string; places: string; before: (string)[]; speakerPose?: string; traderPose?: string; trader?: string; guide?: string; sway?: string; }; }
++}), v.check(rows => (rows.files.stall === undefined) !== (rows.table?.stall === undefined) && (rows.files.services === undefined) !== (rows.table?.services === undefined)
++  && !(rows.files.director !== undefined && rows.table?.director !== undefined), 'a page names its stall and services once, by file or table row, and its director at most once'));
++export interface QuestPageRows { id: string; debug: string; entryResources?: { world: v.InferOutput<typeof QuestWorldSchema>; figures: v.InferOutput<typeof QuestFiguresSchema>; continuation: v.InferOutput<typeof QuestContinuationSchema>; }; world?: string; frames?: Record<string, { x: number; z: number; rot: number; }>; placement?: { platforms?: boolean; registryReach?: number; }; table?: { stall?: string; services?: string; director?: string; story?: string; }; files: { services?: string; stall?: string; discovery?: string; assembly?: string; encounter?: string; hints?: string; returns?: string; contracts?: string; director?: string; trader?: string; }; kit?: { file?: string; table?: true; platforms?: boolean; registryReach?: number; }; events: unknown; services: (string)[]; deaths: unknown; deathOrder: number; deathMoves: ({ effect: string; target: string; })[]; deathKill?: number; talks: v.InferOutput<typeof QuestPageTalksSchema>; held?: string; quietPlaces: (string)[]; peopleLod: boolean; chapter: { publishFlags?: boolean; placements: boolean; completion: boolean; remaining?: string; program?: unknown; }; speaker?: { figure: string; feet: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; fire: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; }; trader?: { figure: string; counter: string; offer: string; label: string; radius: number; }; shop: boolean; board?: { panel: string; table?: true; } & Omit<v.InferOutput<typeof ContractBoardPageSchema>, 'contracts' | 'panel'>; forest?: string; ranged?: string; placed: ({ owner: string; scene: string; })[]; door?: v.InferOutput<typeof QuestPageDoorSchema>; mover?: v.InferOutput<typeof QuestPageMoverSchema>; collections?: v.InferOutput<typeof QuestPageCollectionsSchema>; map?: v.InferOutput<typeof QuestPageMapSchema>; pages: ({ file?: string; row?: string; prompts: (string)[]; requires: (string)[]; })[]; points: ({ id: string; x: number; z: number; height: number; })[]; cable: { view: unknown; drawDistance?: number; ends?: { a: string; b: string; anchor: string; publish: string; }; }; places?: ({ id: string; label: string; x: number; z: number; r: number; quiet: boolean; })[]; jumps: Record<string, { x: number; z: number; flags: (string)[]; look: { x: number; z: number; }; height?: { x: number; z: number; up: number; }; phase?: number; }>; browser?: string; boss?: { pool: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; reward: string; }; sway?: { piece: string; height: number; ease: number; threshold: number; rate: number; speed: number; rollHz: number; roll: number; dipHz: number; dip: number; }; guideHeight?: number; placeInterval: number; systems: { kit: string; kitAfter: (string)[]; talks: string; cable: string; places: string; before: (string)[]; speakerPose?: string; traderPose?: string; trader?: string; guide?: string; sway?: string; }; }
+ /** The admitted schema both shards' composition files are published under. */
+ export const QuestPageCompositionSchema: v.GenericSchema<unknown, QuestPageRows> = QuestPageSchema;
+ 
+diff --git a/src/format/questRuntime.ts b/src/format/questRuntime.ts
+index 86623cad..513d54a5 100644
+--- a/src/format/questRuntime.ts
++++ b/src/format/questRuntime.ts
+@@ -5,6 +5,11 @@ import { QuestStepRowsSchema, QuestSpawnPageSchema, QuestLeadPageSchema } from '
+ import { NpcDialogueRowSchema } from './npcs.ts';
+ import { ContractOfferSchema, type ContractCatalogue } from './contracts.ts';
+ import { QuestPresentationChapterSchema } from './quests.ts';
++import { QuestDeathEffectsSchema, QuestLeadRowsSchema, type QuestDeathRow, type QuestLeadRows } from './quest-runtime-parts.ts';
++export { QuestDeathEffectsSchema, QuestLeadRowsSchema, type QuestDeathRow, type QuestLeadRows };
++// HA19 (0.117): the table rows of these parts, for readers of the package's named modules
++export { QuestTableDeathsSchema, QuestTableInteractionsSchema, QuestTableLeadSchema, QuestTableReadingsSchema, QuestTableStepRulesSchema } from './quest-runtime-parts.ts';
++export type { QuestTableDeaths, QuestTableInteraction, QuestTableInteractions, QuestTableLead, QuestTableReadings, QuestTableStepRules } from './quest-runtime-parts.ts';
+ import type { QuestPresentationChapterRows } from './quest-chapter-rows.ts';
+ 
+ const finite=v.pipe(v.number(),v.finite()),text=v.pipe(v.string(),v.maxLength(2048));
+@@ -30,13 +35,7 @@ export const QuestRuntimeTableSchema:v.GenericSchema<unknown,QuestRuntimeTableRo
+   v.strictObject({...base,kind:v.literal('bench'),label:text}),
+ ])),v.maxLength(256))});
+ 
+-export interface QuestLeadRows {path:[number,number][];near:number;first:number;trot:number;gone:number;past:number;nightAbove:number}
+-/** Authored lead path and phase gates, measured by the original AS guest. */
+-export const QuestLeadRowsSchema:v.GenericSchema<QuestLeadRows,QuestLeadRows>=v.strictObject({
+-  path:v.pipe(v.array(v.tuple([finite,finite])),v.minLength(1),v.maxLength(128)),
+-  near:v.pipe(finite,v.minValue(0)),first:v.pipe(finite,v.minValue(0)),trot:v.pipe(finite,v.minValue(0)),
+-  gone:v.pipe(finite,v.minValue(0)),past:v.pipe(finite,v.minValue(0)),nightAbove:v.pipe(finite,v.minValue(0),v.maxValue(1)),
+-});
++
+ 
+ type InteractEvent='open'|'locked'|'take'|'lever'|'door'|'press'|'release'|'light'|'sit'|'use'|'found'|'barrel-reset';
+ type InteractKind='chest'|'key'|'door'|'lever'|'plate'|'barrel'|'pickup'|'beacon'|'bench'|'altar';
+@@ -60,23 +59,7 @@ export const QuestKitEventsSchema:v.GenericSchema<unknown,QuestKitEventRow[]>=v.
+   ])),v.maxLength(32)),
+ })),v.maxLength(64));
+ 
+-export interface QuestDeathRow {
+-  when?:{kind?:string;variant?:string;label?:string}[];
+-  effects:({kind:'flag';flag:string}|{kind:'kill'}|{kind:'event';event:string}|{kind:'call';name:string}|{kind:'toast';text:string})[];
+-}
+-const deathName=v.pipe(v.string(),v.regex(/^[a-z][a-z0-9.:-]{0,127}$/u)),deathValue=v.pipe(v.string(),v.minLength(1),v.maxLength(256));
+-const deathMatch=v.pipe(v.strictObject({kind:v.exactOptional(deathValue),variant:v.exactOptional(deathValue),label:v.exactOptional(deathValue)}),
+-  v.check(row=>row.kind!==undefined||row.variant!==undefined||row.label!==undefined));
+-/** Exact ordered consequences; native owner callbacks and listener phases stay
+- * with bindQuestDeathEffects rather than entering this data contract. */
+-export const QuestDeathEffectsSchema:v.GenericSchema<unknown,QuestDeathRow[]>=v.pipe(v.array(v.strictObject({
+-  when:v.exactOptional(v.pipe(v.array(deathMatch),v.minLength(1),v.maxLength(16))),
+-  effects:v.pipe(v.array(v.variant('kind',[
+-    v.strictObject({kind:v.literal('flag'),flag:deathName}),v.strictObject({kind:v.literal('kill')}),
+-    v.strictObject({kind:v.literal('event'),event:deathName}),v.strictObject({kind:v.literal('call'),name:deathName}),
+-    v.strictObject({kind:v.literal('toast'),text:v.pipe(v.string(),v.minLength(1),v.maxLength(2048))}),
+-  ])),v.minLength(1),v.maxLength(32)),
+-})),v.maxLength(128));
++
+ 
+ export interface QuestTradeRow {
+   id:string;label:string;short:string;blurb:string;give:{item:string;n:number}[];
+diff --git a/src/format/registeredJson.ts b/src/format/registeredJson.ts
+index 1e84b1b5..a79a4fba 100644
+--- a/src/format/registeredJson.ts
++++ b/src/format/registeredJson.ts
+@@ -1,14 +1,11 @@
+ import { SpeciesActorsFileSchema } from './speciesActorsFile.ts';
+ import { QuestRuntimeDocumentSchema } from './questRuntime.ts';
+-import { QuestStoryBindingsSchema } from './questStoryBindings.ts';
+ import { PerchBodyFileSchema } from './mixedPopulation.ts';
+ import { QuestInteractionSourceSchema } from './questInteractionSource.ts';
+ import { HeldJianDocumentSchema } from './heldJianDocument.ts';
+ import { BladeDocumentSchema, PolearmDocumentSchema, HeldSlotsDocumentSchema } from './heldWeaponDocuments.ts';
+ import { HeldBowFileSchema, HeldFirearmPageSchema } from './weaponProfiles.ts';
+ import { WaterWorldSchema } from './waterWorld.ts';
+-import { ForestNativeInputsSchema } from './forestNativeInputs.ts';
+-import { FindsCatalogueSchema } from './findsCatalogue.ts';
+ import { WildlifePopulationSchema } from './wildlifePopulation.ts';
+ import { ClientRidingSessionSchema } from './riding.ts';
+ import { MountedSpecimenSeatSchema } from './mountedSpecimenRows.ts';
+@@ -28,7 +25,7 @@ import { ForestWeatherObservationSchema, RangedPageSchema } from './rangedPage.t
+ import { PostGraphLookSchema } from './postGraphLook.ts';
+ import { parsePostGraphDocument } from './postGraphDocument.ts';
+ import { WorldScenePageSchema } from './worldScenePages.ts';
+-import {NativeQuestCompositionSchema,parseNativeQuestComposition,NativeQuestServiceSpotsSchema,parseNativeQuestServiceSpots} from './nativeQuestComposition.ts';
++import {NativeQuestServiceSpotsSchema,parseNativeQuestServiceSpots} from './nativeQuestComposition.ts';
+ import {ContractCatalogueSchema,parseContractCatalogue} from './contracts.ts';
+ import { BuildingLifeDocumentSchema } from './buildings.ts';
+ import { BakedPlacementPlanSchema } from './bakedTiles.ts';
+@@ -36,7 +33,6 @@ import { SceneModelSourceSchema, SceneBakeSourceSchema } from './sceneSources.ts
+ import { WorldSceneWeldSchema, parseWorldSceneWeld } from './worldSceneWeld.ts';
+ 
+ import {QuestPanelCatalogueSchema,parseQuestPanelCatalogue} from './panelTemplate.ts';
+-import {PopulationKeeperRowsSchema} from './populationKeeper.ts';
+ import { CoverCompositionSchema } from './streamedCover.ts';
+ import { PopulationFieldSchema, PopulationHabitatSchema } from './populationEnvironment.ts';
+ import { SceneDressingSchema, SceneScatterPageSchema } from './sceneDressing.ts';
+@@ -55,19 +51,113 @@ import {ForestWeatherSchema} from './forestWeather.ts';
+ import {WorldSceneModelsSchema,parseWorldSceneModels} from './worldSceneModels.ts';
+ import { AchievementCounterDataSchema,parseAchievementCounterData } from './achievementCounters.ts';
+ import { QuestPageCompositionSchema, ChapterViewSchema } from './questPageComposition.ts';
+-import {QuestServiceActionsSchema,parseQuestServiceActions,QuestStepRowsSchema,parseQuestStepRows,QuestHintRowsSchema,parseQuestHintRows,CarriedQuestSchema,parseCarriedQuest} from './questSteps.ts';
++import {QuestServiceActionsSchema,parseQuestServiceActions,QuestHintRowsSchema,parseQuestHintRows,CarriedQuestSchema,parseCarriedQuest} from './questSteps.ts';
+ import { QuestStorySchema,parseQuestStory,ChapterStoryPresentationSchema,parseChapterStoryPresentation, AdventureContentSchema } from './questStory.ts';
+ import { ChapterDirectorSchema,parseChapterDirector } from './chapterDirector.ts';
+ import { FigureCatalogueSchema } from './figures.ts';
+ import { AdventurePersistenceSchema,PageReturnRowsSchema,PosedLibrarySchema,QuestTraderSchema } from './namedJsonContracts.ts';
+ import { WorldScenePlacementSchema,parseWorldScenePlacement,WorldScenePlacementPageSchema,parseWorldScenePlacementPage } from './worldScenePlacement.ts';
+ import { QuestPageInteractionsSchema,parseQuestPageInteractions } from './questInteractions.ts';
+-import { PageLifeSchema,parsePageLife } from './pageLife.ts';
+-import { PopulationShelterSchema,parsePopulationShelter } from './herdShelter.ts';
+ import { PackedCreatureLooksSchema } from './speciesLooks.ts';
+ import { heldClassOf } from './item-template.ts';
+ import type { HeldClass } from './item-template.ts';
+ import { isDirectorFile } from './director-file.ts';
++
++/** HOST-AUDIT HA22 (lane ha22-2): a generic home for a fixed name is a folder family: `<folder>/<id>.json` under any
++ *  bounded id, checked by the one contract the old name had. An old exact name stays above while a served head carries
++ *  one (registered-json-fixed-names.test.ts); it wins over its folder (`world/sources/bakes.json` is a bake). */
++interface RegisteredFolderContract<Schema,Source extends string> {readonly schema:Schema;readonly source:Source}
++type SourceModelContract=RegisteredFolderContract<typeof SceneModelSourceSchema,'@wildshard/format/sceneSources#SceneModelSourceSchema'>;
++type SourceBakeContract=RegisteredFolderContract<typeof SceneBakeSourceSchema,'@wildshard/format/sceneSources#SceneBakeSourceSchema'>;
++type WeldContract=RegisteredFolderContract<typeof WorldSceneWeldSchema,'@wildshard/format/worldSceneWeld#WorldSceneWeldSchema'>;
++type SceneModelsContract=RegisteredFolderContract<typeof WorldSceneModelsSchema,'@wildshard/format/worldSceneModels#WorldSceneModelsSchema'>;
++type FigureCatalogueContract=RegisteredFolderContract<typeof FigureCatalogueSchema,'@wildshard/format/figures#FigureCatalogueSchema'>;
++type FigureCardsContract=RegisteredFolderContract<typeof KitFigureCardsSchema,'@wildshard/format/questFigures#KitFigureCardsSchema'>;
++type FixedKitsContract=RegisteredFolderContract<typeof FixedPracticeFileSchema,'@wildshard/format/practiceCourseRows#FixedPracticeFileSchema'>;
++type FixedGeometryContract=RegisteredFolderContract<typeof FixedGeometryGroupsSchema,'@wildshard/format/islandLibrary#FixedGeometryGroupsSchema'>;
++type AudioSceneContract=RegisteredFolderContract<typeof AudioSceneSchema,'@wildshard/format/audioScene#AudioSceneSchema'>;
++// HOST-AUDIT HA9, HA10, HA13 (lane gaps-2): the weather, water and scatter files under any id; a row names each
++type WeatherEffectsContract=RegisteredFolderContract<typeof WeatherEffectsSchema,'@wildshard/format/weatherEffects#WeatherEffectsSchema'>;
++type RainsContract=RegisteredFolderContract<typeof RainPresentationSchema,'@wildshard/format/rainPresentation#RainPresentationSchema'>;
++type WeatherObservationsContract=RegisteredFolderContract<typeof ForestWeatherObservationSchema,'@wildshard/format/rangedPage#ForestWeatherObservationSchema'>;
++type WatersContract=RegisteredFolderContract<typeof WaterWorldSchema,'@wildshard/format/waterWorld#WaterWorldSchema'>;
++type ScatterPagesContract=RegisteredFolderContract<typeof SceneScatterPageSchema,'@wildshard/format/sceneDressing#SceneScatterPageSchema'>;
++type DressingsContract=RegisteredFolderContract<typeof SceneDressingSchema,'@wildshard/format/sceneDressing#SceneDressingSchema'>;
++// HOST-AUDIT HA11 (lane ha11-books): the specimen books, cloud specimens and fixed draws under any id; a row names each
++type SpecimenBooksContract=RegisteredFolderContract<typeof SpecimenBookSchema,'@wildshard/format/specimenCatalogue#SpecimenBookSchema'>;
++type CloudSpecimensContract=RegisteredFolderContract<typeof CloudSpecimenSchema,'@wildshard/format/encounterRows#CloudSpecimenSchema'>;
++type FixedDrawsContract=RegisteredFolderContract<typeof FixedDrawRowsSchema,'@wildshard/format/fixedDraws#FixedDrawRowsSchema'>;
++// HOST-AUDIT HA12 (lane ha12-2): the biome page, its building sites and the cave files under any id; a row names each
++type BiomePagesContract=RegisteredFolderContract<typeof ForestPageSchema,'@wildshard/format/forestPage#ForestPageSchema'>;
++type BuildingSitesContract=RegisteredFolderContract<typeof LivingPageSitesSchema,'@wildshard/format/forestPage#LivingPageSitesSchema'>;
++type InteriorShellsContract=RegisteredFolderContract<typeof CaveFileSchema,'@wildshard/format/caveInterior#CaveFileSchema'>;
++type InteriorsContract=RegisteredFolderContract<typeof CaveInteriorSchema,'@wildshard/format/caveInterior#CaveInteriorSchema'>;
++type RegisteredFolderContracts=BiomePagesContract|BuildingSitesContract|InteriorShellsContract|InteriorsContract|SpecimenBooksContract|CloudSpecimensContract|FixedDrawsContract|WeatherEffectsContract|RainsContract|WeatherObservationsContract|WatersContract|ScatterPagesContract|DressingsContract|AudioSceneContract|SourceModelContract|SourceBakeContract|WeldContract|SceneModelsContract|FigureCatalogueContract|FigureCardsContract|FixedKitsContract|FixedGeometryContract;
++interface FolderFamily {readonly pattern:RegExp;readonly contract:RegisteredFolderContracts;readonly parse:(value:unknown)=>void}
++const folderFamilies:readonly FolderFamily[]=[
++  // HOST-AUDIT HA11 (lane ha11-books): each file under any id, named by its row (the explorer's specimen `books` and
++  // cloud `json`, a forager's `books`, world assembly's `prelude.draws`)
++  {pattern:/^models\/specimen-books\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(SpecimenBookSchema,value);},
++    contract:{schema:SpecimenBookSchema,source:'@wildshard/format/specimenCatalogue#SpecimenBookSchema'}},
++  {pattern:/^models\/cloud-specimens\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(CloudSpecimenSchema,value);},
++    contract:{schema:CloudSpecimenSchema,source:'@wildshard/format/encounterRows#CloudSpecimenSchema'}},
++  {pattern:/^models\/fixed-draws\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(FixedDrawRowsSchema,value);},
++    contract:{schema:FixedDrawRowsSchema,source:'@wildshard/format/fixedDraws#FixedDrawRowsSchema'}},
++  // HOST-AUDIT HA12 (lane ha12-2): each file under any id, named by its row (the plan row's `file`, the biome page's
++  // `buildings.sites` and `cave.file`, the cave interior's `file`)
++  {pattern:/^world\/biome-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(ForestPageSchema,value);},
++    contract:{schema:ForestPageSchema,source:'@wildshard/format/forestPage#ForestPageSchema'}},
++  {pattern:/^world\/building-sites\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(LivingPageSitesSchema,value);},
++    contract:{schema:LivingPageSitesSchema,source:'@wildshard/format/forestPage#LivingPageSitesSchema'}},
++  {pattern:/^world\/interior-shells\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(CaveFileSchema,value);},
++    contract:{schema:CaveFileSchema,source:'@wildshard/format/caveInterior#CaveFileSchema'}},
++  {pattern:/^world\/interiors\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(CaveInteriorSchema,value);},
++    contract:{schema:CaveInteriorSchema,source:'@wildshard/format/caveInterior#CaveInteriorSchema'}},
++  // HOST-AUDIT HA9, HA10, HA13 (lane gaps-2): each file under any id, named by its row (the weather page's `files`, the
++  // painted recipe and practice card's `file`, `world/scenes`' `dressing` tiers and a scatter row's `file`)
++  {pattern:/^world\/weather-effects\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{parseWeatherEffects(value);},
++    contract:{schema:WeatherEffectsSchema,source:'@wildshard/format/weatherEffects#WeatherEffectsSchema'}},
++  {pattern:/^world\/rains\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(RainPresentationSchema,value);},
++    contract:{schema:RainPresentationSchema,source:'@wildshard/format/rainPresentation#RainPresentationSchema'}},
++  {pattern:/^world\/weather-observations\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(ForestWeatherObservationSchema,value);},
++    contract:{schema:ForestWeatherObservationSchema,source:'@wildshard/format/rangedPage#ForestWeatherObservationSchema'}},
++  {pattern:/^world\/waters\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(WaterWorldSchema,value);},
++    contract:{schema:WaterWorldSchema,source:'@wildshard/format/waterWorld#WaterWorldSchema'}},
++  {pattern:/^world\/scatter-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(SceneScatterPageSchema,value);},
++    contract:{schema:SceneScatterPageSchema,source:'@wildshard/format/sceneDressing#SceneScatterPageSchema'}},
++  {pattern:/^world\/dressings\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(SceneDressingSchema,value);},
++    contract:{schema:SceneDressingSchema,source:'@wildshard/format/sceneDressing#SceneDressingSchema'}},
++  // HOST-AUDIT HA4 (lane gaps): an audio scene under any id; the audio row's `sceneFile` names it
++  {pattern:/^audio\/scenes\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(AudioSceneSchema,value);},
++    contract:{schema:AudioSceneSchema,source:'@wildshard/format/audioScene#AudioSceneSchema'}},
++  {pattern:/^world\/sources\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(SceneModelSourceSchema,value);},
++    contract:{schema:SceneModelSourceSchema,source:'@wildshard/format/sceneSources#SceneModelSourceSchema'}},
++  {pattern:/^world\/bake-sources\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(SceneBakeSourceSchema,value);},
++    contract:{schema:SceneBakeSourceSchema,source:'@wildshard/format/sceneSources#SceneBakeSourceSchema'}},
++  {pattern:/^world\/welds\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{parseWorldSceneWeld(value);},
++    contract:{schema:WorldSceneWeldSchema,source:'@wildshard/format/worldSceneWeld#WorldSceneWeldSchema'}},
++  // HOST-AUDIT HA11, HA13: the model and figure books, each named by the row that reads it (a world.assembly or
++  // world/scenes `catalogue`, a quest composition's `figures`, a card book's `catalogue`, an island library's groups,
++  // a practice card's `file`), not by a fixed name the engine knows.
++  {pattern:/^models\/world-scenes\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{parseWorldSceneModels(value);},
++    contract:{schema:WorldSceneModelsSchema,source:'@wildshard/format/worldSceneModels#WorldSceneModelsSchema'}},
++  {pattern:/^people\/catalogue\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(FigureCatalogueSchema,value);},
++    contract:{schema:FigureCatalogueSchema,source:'@wildshard/format/figures#FigureCatalogueSchema'}},
++  {pattern:/^people\/cards\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(KitFigureCardsSchema,value);},
++    contract:{schema:KitFigureCardsSchema,source:'@wildshard/format/questFigures#KitFigureCardsSchema'}},
++  {pattern:/^geometry\/fixed-kits\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(FixedPracticeFileSchema,value);},
++    contract:{schema:FixedPracticeFileSchema,source:'@wildshard/format/practiceCourseRows#FixedPracticeFileSchema'}},
++  {pattern:/^models\/fixed-geometry\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u,parse:(value:unknown):void=>{v.parse(FixedGeometryGroupsSchema,value);},
++    contract:{schema:FixedGeometryGroupsSchema,source:'@wildshard/format/islandLibrary#FixedGeometryGroupsSchema'}},
++];
++function folderFamily(name:string):FolderFamily|undefined{
++  for(const family of folderFamilies){if(family.pattern.test(name)){return family;}}
++  return undefined;
++}
++function folderContract(name:string):RegisteredFolderContracts|undefined{
++  const family=folderFamily(name);
++  return family===undefined?undefined:family.contract;
++}
+ /** The registered name whose contract checks a held class's documents (HOST-AUDIT HA14): the class's one-shard file. */
+ const HELD_CLASS_CONTRACTS:Readonly<Record<HeldClass,string>>={bow:'weapons/bow-page.json',firearm:'weapons/rifle-page.json',blade:'weapons/sabre.json',polearm:'weapons/spear.json',grapple:'weapons/jian-row.json'};
+ /** The contract name an `items/held/<class>/<id>.json` document is checked by, or `undefined` for any other name. */
+@@ -81,7 +171,6 @@ function heldDocumentContractName(name:string):string|undefined{
+ export interface RegisteredJsonContracts {
+   readonly 'actors/sheep.json':{readonly schema:typeof SpeciesActorsFileSchema;readonly source:'@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema'};
+   readonly 'poses/monkey.json':{readonly schema:typeof PerchBodyFileSchema;readonly source:'@wildshard/format/mixedPopulation#PerchBodyFileSchema'};
+-  readonly 'data/physics.generated.json':{readonly schema:typeof ForestNativeInputsSchema;readonly source:'@wildshard/format/forestNativeInputs#ForestNativeInputsSchema'};
+   readonly 'world/water.json':{readonly schema:typeof WaterWorldSchema;readonly source:'@wildshard/format/waterWorld#WaterWorldSchema'};
+   readonly 'weapons/bow-page.json':{readonly schema:typeof HeldBowFileSchema;readonly source:'@wildshard/format/weaponProfiles#HeldBowFileSchema'};
+   readonly 'weapons/rifle-page.json':{readonly schema:typeof HeldFirearmPageSchema;readonly source:'@wildshard/format/weaponProfiles#HeldFirearmPageSchema'};
+@@ -94,7 +183,6 @@ export interface RegisteredJsonContracts {
+   readonly 'sim/population-metadata.json':{readonly schema:typeof PopulationHabitatSchema;readonly source:'@wildshard/format/populationEnvironment#PopulationHabitatSchema'};
+   readonly 'sim/taming-poses.json':{readonly schema:typeof TamingPoseFileSchema;readonly source:'@wildshard/format/populationRoster#TamingPoseFileSchema'};
+   readonly 'quests/discovery.json':{readonly schema:typeof AdventureContentSchema;readonly source:'@wildshard/format/questStory#AdventureContentSchema'};
+-  readonly 'quests/finds.json':{readonly schema:typeof FindsCatalogueSchema;readonly source:'@wildshard/format/findsCatalogue#FindsCatalogueSchema'};
+   readonly 'actors/wildlife.json':{readonly schema:typeof WildlifePopulationSchema;readonly source:'@wildshard/format/wildlifePopulation#WildlifePopulationSchema'};
+   readonly 'combat/roaming.json':{readonly schema:typeof RoamingCombatSchema;readonly source:'@wildshard/format/roamingCombat#RoamingCombatSchema'};
+   readonly 'client/ranged-page.json':{readonly schema:typeof RangedPageSchema;readonly source:'@wildshard/format/rangedPage#RangedPageSchema'};
+@@ -115,19 +203,15 @@ export interface RegisteredJsonContracts {
+   readonly 'look/cover-appearance.json':{readonly schema:typeof CoverAppearanceSchema;readonly source:'@wildshard/format/coverAppearance#CoverAppearanceSchema'};
+   readonly 'quests/interaction-source.json':{readonly schema:typeof QuestInteractionSourceSchema;readonly source:'@wildshard/format/questInteractionSource#QuestInteractionSourceSchema'};
+   readonly 'quests/runtime.json':{readonly schema:typeof QuestRuntimeDocumentSchema;readonly source:'@wildshard/format/questRuntime#QuestRuntimeDocumentSchema'};
+-  readonly 'quests/forest-story.json':{readonly schema:typeof QuestStoryBindingsSchema;readonly source:'@wildshard/format/questStoryBindings#QuestStoryBindingsSchema'};
+   readonly 'quests/content.json':{readonly schema:typeof ChapterViewSchema;readonly source:'@wildshard/format/questPageComposition#ChapterViewSchema'};
+   readonly 'quests/chapters.json':{readonly schema:typeof ChapterStoryPresentationSchema;readonly source:'@wildshard/format/questStory#ChapterStoryPresentationSchema'};
+-  readonly 'quests/native-story.json':{readonly schema:typeof NativeQuestCompositionSchema;readonly source:'@wildshard/format/nativeQuestComposition#NativeQuestCompositionSchema'};
+   readonly 'quests/native-spots.json':{readonly schema:typeof NativeQuestServiceSpotsSchema;readonly source:'@wildshard/format/nativeQuestComposition#NativeQuestServiceSpotsSchema'};
+   readonly 'quests/contracts.json':{readonly schema:typeof ContractCatalogueSchema;readonly source:'@wildshard/format/contracts#ContractCatalogueSchema'};
+   readonly 'quests/carried.json':{readonly schema:typeof CarriedQuestSchema;readonly source:'@wildshard/format/questSteps#CarriedQuestSchema'};
+   readonly 'quests/panels.json':{readonly schema:typeof QuestPanelCatalogueSchema;readonly source:'@wildshard/format/panelTemplate#QuestPanelCatalogueSchema'};
+   readonly 'actors/roster.json':{readonly schema:typeof NativePopulationRowsSchema;readonly source:'@wildshard/format/populationRoster#NativePopulationRowsSchema'};
+   readonly 'actors/elites.json':{readonly schema:typeof EliteFeatureSchema;readonly source:'@wildshard/format/eliteFeature#EliteFeatureSchema'};
+-  readonly 'sim/keeper.json':{readonly schema:typeof PopulationKeeperRowsSchema;readonly source:'@wildshard/format/populationKeeper#PopulationKeeperRowsSchema'};
+   readonly 'sim/returns.json':{readonly schema:typeof PageReturnRowsSchema;readonly source:'@wildshard/format/namedJsonContracts#PageReturnRowsSchema'};
+-  readonly 'quests/steps.json':{readonly schema:typeof QuestStepRowsSchema;readonly source:'@wildshard/format/questSteps#QuestStepRowsSchema'};
+   readonly 'quests/hints.json':{readonly schema:typeof QuestHintRowsSchema;readonly source:'@wildshard/format/questSteps#QuestHintRowsSchema'};
+   readonly 'world/cover-composition.json':{readonly schema:typeof CoverCompositionSchema;readonly source:'@wildshard/format/streamedCover#CoverCompositionSchema'};
+   readonly 'world/meadow.json':{readonly schema:typeof PopulationFieldSchema;readonly source:'@wildshard/format/populationEnvironment#PopulationFieldSchema'};
+@@ -135,29 +219,8 @@ export interface RegisteredJsonContracts {
+   readonly 'world/dressing-phone.json':{readonly schema:typeof SceneDressingSchema;readonly source:'@wildshard/format/sceneDressing#SceneDressingSchema'};
+   readonly 'world/building-sites.json':{readonly schema:typeof LivingPageSitesSchema;readonly source:'@wildshard/format/forestPage#LivingPageSitesSchema'};
+   readonly 'models/shape-book.json':{readonly schema:typeof FixedDrawRowsSchema;readonly source:'@wildshard/format/fixedDraws#FixedDrawRowsSchema'};
+-  readonly 'directors/main.json':{readonly schema:typeof DirectorDocumentSchema;readonly source:'@wildshard/format/directorDocument#DirectorDocumentSchema'};
+-  readonly 'scenes/cascade.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/cove.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/hibiscus.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/logs.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/moorings.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/palms.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/pool.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/quest-rides.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/reef.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/rocks.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/streams.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/trail.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/wreck.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'scenes/zipline.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+   readonly 'world/portals/scene.json':{readonly schema:typeof WorldSceneSchema;readonly source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-  readonly 'world/cards/capped-halos.json':{readonly schema:typeof SceneBuffersSchema;readonly source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'};
+-  readonly 'world/cards/open-halos.json':{readonly schema:typeof SceneBuffersSchema;readonly source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'};
+-  readonly 'world/cards/open-streaks.json':{readonly schema:typeof SceneBuffersSchema;readonly source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'};
+   readonly 'world/portals/sparks.json':{readonly schema:typeof SceneBuffersSchema;readonly source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'};
+-  readonly 'look/fish-draw.json':{readonly schema:typeof PosedLibrarySchema;readonly source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'};
+-  readonly 'look/gull-draw.json':{readonly schema:typeof PosedLibrarySchema;readonly source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'};
+-  readonly 'look/wildlife-draw.json':{readonly schema:typeof PosedLibrarySchema;readonly source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'};
+   readonly 'audio/scene.json':{readonly schema:typeof AudioSceneSchema;readonly source:'@wildshard/format/audioScene#AudioSceneSchema'};
+   readonly 'world/weather.json':{readonly schema:typeof WeatherDocumentSchema;readonly source:'@wildshard/format/weatherBundle#WeatherDocumentSchema'};
+   readonly 'world/weather-fx.json':{readonly schema:typeof WeatherEffectsSchema;readonly source:'@wildshard/format/weatherEffects#WeatherEffectsSchema'};
+@@ -169,11 +232,8 @@ export interface RegisteredJsonContracts {
+   readonly 'world/forest-page.json':{readonly schema:typeof ForestPageSchema;readonly source:'@wildshard/format/forestPage#ForestPageSchema'};
+   readonly 'world/crag-cave.json':{readonly schema:typeof CaveFileSchema;readonly source:'@wildshard/format/caveInterior#CaveFileSchema'};
+   readonly 'world/cave-interior.json':{readonly schema:typeof CaveInteriorSchema;readonly source:'@wildshard/format/caveInterior#CaveInteriorSchema'};
+-  readonly 'actors/shelter.json':{readonly schema:typeof PopulationShelterSchema;readonly source:'@wildshard/format/herdShelter#PopulationShelterSchema'};
+   readonly 'world/forest-weather.json':{readonly schema:typeof ForestWeatherSchema;readonly source:'@wildshard/format/forestWeather#ForestWeatherSchema'};
+   readonly 'models/world-scenes.json':{readonly schema:typeof WorldSceneModelsSchema;readonly source:'@wildshard/format/worldSceneModels#WorldSceneModelsSchema'};
+-  readonly 'actors/page-life.json':{readonly schema:typeof PageLifeSchema;readonly source:'@wildshard/format/pageLife#PageLifeSchema'};
+-  readonly 'look/creature-looks.json':{readonly schema:typeof PackedCreatureLooksSchema;readonly source:'@wildshard/format/speciesLooks#PackedCreatureLooksSchema'};
+   readonly 'actors/species-looks.json':{readonly schema:typeof PackedCreatureLooksSchema;readonly source:'@wildshard/format/speciesLooks#PackedCreatureLooksSchema'};
+   readonly 'people/catalogue.json':{readonly schema:typeof FigureCatalogueSchema;readonly source:'@wildshard/format/figures#FigureCatalogueSchema'};
+   readonly 'quests/chapter-director.json':{readonly schema:typeof ChapterDirectorSchema;readonly source:'@wildshard/format/chapterDirector#ChapterDirectorSchema'};
+@@ -191,13 +251,9 @@ export interface RegisteredJsonContracts {
+   readonly 'world/casts.json': { readonly schema: typeof WorldSceneWeldSchema; readonly source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' };
+   readonly 'world/fabric.json': { readonly schema: typeof WorldSceneWeldSchema; readonly source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' };
+   readonly 'world/sources/bakes.json': { readonly schema: typeof SceneBakeSourceSchema; readonly source: '@wildshard/format/sceneSources#SceneBakeSourceSchema' };
+-  readonly 'world/sources/models.json': { readonly schema: typeof SceneModelSourceSchema; readonly source: '@wildshard/format/sceneSources#SceneModelSourceSchema' };
+-  readonly 'world/sources/heroes.json': { readonly schema: typeof SceneModelSourceSchema; readonly source: '@wildshard/format/sceneSources#SceneModelSourceSchema' };
+-  readonly 'world/sources/sky.json': { readonly schema: typeof SceneModelSourceSchema; readonly source: '@wildshard/format/sceneSources#SceneModelSourceSchema' };
+ }
+ export const REGISTERED_JSON:RegisteredJsonContracts = {
+   'poses/monkey.json':{schema:PerchBodyFileSchema,source:'@wildshard/format/mixedPopulation#PerchBodyFileSchema'},
+-  'data/physics.generated.json':{schema:ForestNativeInputsSchema,source:'@wildshard/format/forestNativeInputs#ForestNativeInputsSchema'},
+   'world/water.json':{schema:WaterWorldSchema,source:'@wildshard/format/waterWorld#WaterWorldSchema'},
+   'weapons/bow-page.json':{schema:HeldBowFileSchema,source:'@wildshard/format/weaponProfiles#HeldBowFileSchema'},
+   'weapons/rifle-page.json':{schema:HeldFirearmPageSchema,source:'@wildshard/format/weaponProfiles#HeldFirearmPageSchema'},
+@@ -210,7 +266,6 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+   'sim/population-metadata.json':{schema:PopulationHabitatSchema,source:'@wildshard/format/populationEnvironment#PopulationHabitatSchema'},
+   'sim/taming-poses.json':{schema:TamingPoseFileSchema,source:'@wildshard/format/populationRoster#TamingPoseFileSchema'},
+   'quests/discovery.json':{schema:AdventureContentSchema,source:'@wildshard/format/questStory#AdventureContentSchema'},
+-  'quests/finds.json':{schema:FindsCatalogueSchema,source:'@wildshard/format/findsCatalogue#FindsCatalogueSchema'},
+   'actors/sheep.json':{schema:SpeciesActorsFileSchema,source:'@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema'},
+   'actors/wildlife.json':{schema:WildlifePopulationSchema,source:'@wildshard/format/wildlifePopulation#WildlifePopulationSchema'},
+   'combat/roaming.json':{schema:RoamingCombatSchema,source:'@wildshard/format/roamingCombat#RoamingCombatSchema'},
+@@ -232,19 +287,15 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+   'look/cover-appearance.json':{schema:CoverAppearanceSchema,source:'@wildshard/format/coverAppearance#CoverAppearanceSchema'},
+   'quests/interaction-source.json':{schema:QuestInteractionSourceSchema,source:'@wildshard/format/questInteractionSource#QuestInteractionSourceSchema'},
+   'quests/runtime.json':{schema:QuestRuntimeDocumentSchema,source:'@wildshard/format/questRuntime#QuestRuntimeDocumentSchema'},
+-  'quests/forest-story.json':{schema:QuestStoryBindingsSchema,source:'@wildshard/format/questStoryBindings#QuestStoryBindingsSchema'},
+   'quests/content.json':{schema:ChapterViewSchema,source:'@wildshard/format/questPageComposition#ChapterViewSchema'},
+   'quests/chapters.json':{schema:ChapterStoryPresentationSchema,source:'@wildshard/format/questStory#ChapterStoryPresentationSchema'},
+-  'quests/native-story.json':{schema:NativeQuestCompositionSchema,source:'@wildshard/format/nativeQuestComposition#NativeQuestCompositionSchema'},
+   'quests/native-spots.json':{schema:NativeQuestServiceSpotsSchema,source:'@wildshard/format/nativeQuestComposition#NativeQuestServiceSpotsSchema'},
+   'quests/contracts.json':{schema:ContractCatalogueSchema,source:'@wildshard/format/contracts#ContractCatalogueSchema'},
+   'quests/carried.json':{schema:CarriedQuestSchema,source:'@wildshard/format/questSteps#CarriedQuestSchema'},
+   'quests/panels.json':{schema:QuestPanelCatalogueSchema,source:'@wildshard/format/panelTemplate#QuestPanelCatalogueSchema'},
+   'actors/roster.json':{schema:NativePopulationRowsSchema,source:'@wildshard/format/populationRoster#NativePopulationRowsSchema'},
+   'actors/elites.json':{schema:EliteFeatureSchema,source:'@wildshard/format/eliteFeature#EliteFeatureSchema'},
+-  'sim/keeper.json':{schema:PopulationKeeperRowsSchema,source:'@wildshard/format/populationKeeper#PopulationKeeperRowsSchema'},
+   'sim/returns.json':{schema:PageReturnRowsSchema,source:'@wildshard/format/namedJsonContracts#PageReturnRowsSchema'},
+-  'quests/steps.json':{schema:QuestStepRowsSchema,source:'@wildshard/format/questSteps#QuestStepRowsSchema'},
+   'quests/hints.json':{schema:QuestHintRowsSchema,source:'@wildshard/format/questSteps#QuestHintRowsSchema'},
+   'world/cover-composition.json':{schema:CoverCompositionSchema,source:'@wildshard/format/streamedCover#CoverCompositionSchema'},
+   'world/meadow.json':{schema:PopulationFieldSchema,source:'@wildshard/format/populationEnvironment#PopulationFieldSchema'},
+@@ -252,29 +303,8 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+   'world/dressing-phone.json':{schema:SceneDressingSchema,source:'@wildshard/format/sceneDressing#SceneDressingSchema'},
+   'world/building-sites.json':{schema:LivingPageSitesSchema,source:'@wildshard/format/forestPage#LivingPageSitesSchema'},
+   'models/shape-book.json':{schema:FixedDrawRowsSchema,source:'@wildshard/format/fixedDraws#FixedDrawRowsSchema'},
+-  'directors/main.json':{schema:DirectorDocumentSchema,source:'@wildshard/format/directorDocument#DirectorDocumentSchema'},
+-  'scenes/cascade.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/cove.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/hibiscus.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/logs.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/moorings.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/palms.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/pool.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/quest-rides.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/reef.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/rocks.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/streams.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/trail.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/wreck.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'scenes/zipline.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+   'world/portals/scene.json':{schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'},
+-  'world/cards/capped-halos.json':{schema:SceneBuffersSchema,source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'},
+-  'world/cards/open-halos.json':{schema:SceneBuffersSchema,source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'},
+-  'world/cards/open-streaks.json':{schema:SceneBuffersSchema,source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'},
+   'world/portals/sparks.json':{schema:SceneBuffersSchema,source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'},
+-  'look/fish-draw.json':{schema:PosedLibrarySchema,source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'},
+-  'look/gull-draw.json':{schema:PosedLibrarySchema,source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'},
+-  'look/wildlife-draw.json':{schema:PosedLibrarySchema,source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'},
+   'audio/scene.json':{schema:AudioSceneSchema,source:'@wildshard/format/audioScene#AudioSceneSchema'},
+   'world/weather.json':{schema:WeatherDocumentSchema,source:'@wildshard/format/weatherBundle#WeatherDocumentSchema'},
+   'world/weather-fx.json':{schema:WeatherEffectsSchema,source:'@wildshard/format/weatherEffects#WeatherEffectsSchema'},
+@@ -286,11 +316,8 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+   'world/forest-page.json':{schema:ForestPageSchema,source:'@wildshard/format/forestPage#ForestPageSchema'},
+   'world/crag-cave.json':{schema:CaveFileSchema,source:'@wildshard/format/caveInterior#CaveFileSchema'},
+   'world/cave-interior.json':{schema:CaveInteriorSchema,source:'@wildshard/format/caveInterior#CaveInteriorSchema'},
+-  'actors/shelter.json': {schema:PopulationShelterSchema,source:'@wildshard/format/herdShelter#PopulationShelterSchema'},
+   'world/forest-weather.json':{schema:ForestWeatherSchema,source:'@wildshard/format/forestWeather#ForestWeatherSchema'},
+   'models/world-scenes.json':{schema:WorldSceneModelsSchema,source:'@wildshard/format/worldSceneModels#WorldSceneModelsSchema'},
+-  'actors/page-life.json': {schema:PageLifeSchema,source:'@wildshard/format/pageLife#PageLifeSchema'},
+-  'look/creature-looks.json': {schema:PackedCreatureLooksSchema,source:'@wildshard/format/speciesLooks#PackedCreatureLooksSchema'},
+   'actors/species-looks.json': {schema:PackedCreatureLooksSchema,source:'@wildshard/format/speciesLooks#PackedCreatureLooksSchema'},
+   'people/catalogue.json': {schema:FigureCatalogueSchema,source:'@wildshard/format/figures#FigureCatalogueSchema'},
+   'quests/chapter-director.json': {schema:ChapterDirectorSchema,source:'@wildshard/format/chapterDirector#ChapterDirectorSchema'},
+@@ -308,22 +335,22 @@ export const REGISTERED_JSON:RegisteredJsonContracts = {
+   'world/casts.json': { schema: WorldSceneWeldSchema, source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' },
+   'world/fabric.json': { schema: WorldSceneWeldSchema, source: '@wildshard/format/worldSceneWeld#WorldSceneWeldSchema' },
+   'world/sources/bakes.json': { schema: SceneBakeSourceSchema, source: '@wildshard/format/sceneSources#SceneBakeSourceSchema' },
+-  'world/sources/models.json': { schema: SceneModelSourceSchema, source: '@wildshard/format/sceneSources#SceneModelSourceSchema' },
+-  'world/sources/heroes.json': { schema: SceneModelSourceSchema, source: '@wildshard/format/sceneSources#SceneModelSourceSchema' },
+-  'world/sources/sky.json': { schema: SceneModelSourceSchema, source: '@wildshard/format/sceneSources#SceneModelSourceSchema' },
+ };
+ export type RegisteredJsonName=keyof typeof REGISTERED_JSON;
+ /** JSON decoding preserves the wire input; defaults belong to its consumer. */
+ export type RegisteredJsonValues={readonly[Name in RegisteredJsonName]:v.InferInput<(typeof REGISTERED_JSON)[Name]['schema']>};
+ 
+ /** Existing streamed placement names; no shard identity or draw policy. */
+-export type RegisteredPlacementJsonName = `world/placements/${string}.json`|`scenes/placements/${string}.json`
+-  |`world/foliage/${string}.json`|`world/piers/${string}.json`;
++export type RegisteredPlacementJsonName = `world/placements/${string}.json`|`scenes/placements/${string}.json`;
+ export type RegisteredScenePageJsonName=`world/scene-pages/${string}.json`;
+ export type RegisteredPlacementPageJsonName=`world/placement-pages/${string}.json`;
+-export type RegisteredFieldJsonName=`world/fields/${string}.json`;
+-export type RegisteredWorldSceneJsonName=`world/scenes/${string}.json`;
+-export type RegisteredSchemaJsonName=RegisteredJsonName|RegisteredScenePageJsonName|RegisteredPlacementJsonName|RegisteredPlacementPageJsonName|RegisteredFieldJsonName|RegisteredWorldSceneJsonName;
++export type RegisteredFieldJsonName=`world/fields/${string}.json`|`world/cards/${string}.json`;
++export type RegisteredWorldSceneJsonName=`world/scenes/${string}.json`|`scenes/${string}.json`;
++/** HOST-AUDIT HA22: a director and a posed draw library under any bounded id. */
++type RegisteredDirectorJsonName=`directors/${string}.json`;
++type RegisteredDrawJsonName=`look/${string}-draw.json`;
++/** HOST-AUDIT HA22 (lane ha22-2): the folder families, each `<folder>/<id>.json` with the old fixed name's contract. */
++export type RegisteredSchemaJsonName=RegisteredJsonName|`world/biome-pages/${string}.json`|`world/building-sites/${string}.json`|`world/interior-shells/${string}.json`|`world/interiors/${string}.json`|`models/specimen-books/${string}.json`|`models/cloud-specimens/${string}.json`|`models/fixed-draws/${string}.json`|`world/weather-effects/${string}.json`|`world/rains/${string}.json`|`world/weather-observations/${string}.json`|`world/waters/${string}.json`|`world/scatter-pages/${string}.json`|`world/dressings/${string}.json`|`audio/scenes/${string}.json`|`world/sources/${string}.json`|`world/bake-sources/${string}.json`|`world/welds/${string}.json`|`models/world-scenes/${string}.json`|`people/catalogue/${string}.json`|`people/cards/${string}.json`|`geometry/fixed-kits/${string}.json`|`models/fixed-geometry/${string}.json`|RegisteredScenePageJsonName|RegisteredPlacementJsonName|RegisteredPlacementPageJsonName|RegisteredFieldJsonName|RegisteredWorldSceneJsonName|RegisteredDirectorJsonName|RegisteredDrawJsonName;
+ export interface RegisteredPlacementContract {
+   readonly schema:typeof WorldScenePlacementSchema;
+   readonly source:'@wildshard/format/worldScenePlacement#WorldScenePlacementSchema';
+@@ -344,45 +371,62 @@ export interface RegisteredWorldSceneContract {
+   readonly schema:typeof WorldSceneSchema;
+   readonly source:'@wildshard/format/clientChannels#WorldSceneSchema';
+ }
+-export type RegisteredJsonContract=RegisteredJsonContracts[RegisteredJsonName]|RegisteredScenePageContract|RegisteredPlacementContract|RegisteredPlacementPageContract|RegisteredFieldContract|RegisteredWorldSceneContract;
++interface RegisteredDirectorContract {
++  readonly schema:typeof DirectorDocumentSchema;
++  readonly source:'@wildshard/format/directorDocument#DirectorDocumentSchema';
++}
++interface RegisteredDrawContract {
++  readonly schema:typeof PosedLibrarySchema;
++  readonly source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema';
++}
++export type RegisteredJsonContract=RegisteredJsonContracts[RegisteredJsonName]|RegisteredFolderContracts|RegisteredDirectorContract|RegisteredDrawContract|RegisteredScenePageContract|RegisteredPlacementContract|RegisteredPlacementPageContract|RegisteredFieldContract|RegisteredWorldSceneContract;
+ const scenePageContract:RegisteredScenePageContract={schema:WorldScenePageSchema,source:'@wildshard/format/worldScenePages#WorldScenePageSchema'};
+ const worldSceneContract:RegisteredWorldSceneContract={schema:WorldSceneSchema,source:'@wildshard/format/clientChannels#WorldSceneSchema'};
+-const directorContract:RegisteredJsonContracts['directors/main.json']={schema:DirectorDocumentSchema,source:'@wildshard/format/directorDocument#DirectorDocumentSchema'};
++const directorContract:RegisteredDirectorContract={schema:DirectorDocumentSchema,source:'@wildshard/format/directorDocument#DirectorDocumentSchema'};
+ const fieldContract:RegisteredFieldContract={schema:SceneBuffersSchema,source:'@wildshard/format/sceneBuffers#SceneBuffersSchema'};
+ const placementContract:RegisteredPlacementContract={schema:WorldScenePlacementSchema,source:'@wildshard/format/worldScenePlacement#WorldScenePlacementSchema'};
+ const placementPageContract:RegisteredPlacementPageContract={schema:WorldScenePlacementPageSchema,source:'@wildshard/format/worldScenePlacement#WorldScenePlacementPageSchema'};
+-const placementPrefixes=['world/placements/','scenes/placements/','world/foliage/','world/piers/'];
++const drawContract:RegisteredDrawContract={schema:PosedLibrarySchema,source:'@wildshard/format/namedJsonContracts#PosedLibrarySchema'};
++/** A scene page or placement page under one bounded platform id; a page folder with a bad id is refused, not unknown. */
++function pageContract(name:string):RegisteredScenePageContract|RegisteredPlacementPageContract|undefined{
++  if(name.endsWith('.json')&&name.startsWith('world/scene-pages/')){
++    if(!/^world\/scene-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
++      throw new Error('Scene page JSON requires one bounded platform id');
++    return scenePageContract;
++  }
++  if(name.endsWith('.json')&&name.startsWith('world/placement-pages/')){
++    if(!/^world\/placement-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
++      throw new Error('Placement page JSON requires one bounded platform id');
++    return placementPageContract;
++  }
++  return undefined;
++}
++const placementPrefixes=['world/placements/','scenes/placements/'];
+ /** Shared families use the existing defining parser, not an inferred schema.
+  * Binary members keep their original independent admission. */
+-/** HOST-AUDIT HA22: a scene (`scenes/<id>.json`, not a placement) and a director (`directors/<id>.json`) under any
+- *  bounded id, as `world/scenes/` already is (an exact name first); the exact names stay until the D step deletes them. */
++/** HOST-AUDIT HA22: a scene (`scenes/<id>.json`, not a placement), a director (`directors/<id>.json`) and a posed draw
++ *  library (`look/<id>-draw.json`) under any bounded id, as `world/scenes/` already is; an exact name first, while a
++ *  served head still carries one (registered-json-fixed-names.test.ts). */
+ function namedContract(name:string):RegisteredJsonContract|undefined{
+   if(isRegisteredJsonName(name)){return REGISTERED_JSON[name];}
+   if(!name.startsWith('scenes/placements/')&&/^scenes\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name)){return worldSceneContract;}
+-  return isDirectorFile(name)?directorContract:undefined;
++  if(/^look\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,173}-draw\.json$/u.test(name)){return drawContract;}
++  return isDirectorFile(name)?directorContract:folderContract(name);
+ }
+ export function registeredJsonContract(name:RegisteredSchemaJsonName):RegisteredJsonContract;
+ export function registeredJsonContract(name:string):RegisteredJsonContract|undefined;
+ export function registeredJsonContract(name:string):RegisteredJsonContract|undefined{
+   const named=namedContract(name);
+   if(named!==undefined){return named;}
+-  if(name.endsWith('.json')&&name.startsWith('world/scene-pages/')){
+-    if(!/^world\/scene-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
+-      throw new Error('Scene page JSON requires one bounded platform id');
+-    return scenePageContract;
+-  }
+-  if(name.endsWith('.json')&&name.startsWith('world/placement-pages/')){
+-    if(!/^world\/placement-pages\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
+-      throw new Error('Placement page JSON requires one bounded platform id');
+-    return placementPageContract;
+-  }
++  const page=pageContract(name);
++  if(page!==undefined){return page;}
+   if(name.endsWith('.json')&&name.startsWith('world/scenes/')){
+     if(!/^world\/scenes\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
+       throw new Error('World scene JSON requires one bounded platform id');
+     return worldSceneContract;
+   }
+-  if(name.endsWith('.json')&&name.startsWith('world/fields/')){
+-    if(!/^world\/fields\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
++  if(name.endsWith('.json')&&(name.startsWith('world/fields/')||name.startsWith('world/cards/'))){
++    if(!/^world\/(?:fields|cards)\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
+       throw new Error('Field JSON requires one bounded platform id');
+     return fieldContract;
+   }
+@@ -393,7 +437,7 @@ export function registeredJsonContract(name:string):RegisteredJsonContract|undef
+     return registeredJsonContract(legacy);
+   }
+   if(name.endsWith('.json')&&placementPrefixes.some(prefix=>name.startsWith(prefix))){
+-    if(!/^(?:world\/placements|scenes\/placements|world\/foliage|world\/piers)\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
++    if(!/^(?:world\/placements|scenes\/placements)\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.json$/u.test(name))
+       throw new Error('Placement JSON requires one bounded platform id');
+     return placementContract;
+   }
+@@ -410,7 +454,6 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+   if(held!==undefined){validateRegisteredJson(held,value);return;}
+   switch(name){
+     case 'poses/monkey.json':v.parse(PerchBodyFileSchema,value);break;
+-    case 'data/physics.generated.json':v.parse(ForestNativeInputsSchema,value);break;
+     case 'world/water.json':v.parse(WaterWorldSchema,value);break;
+     case 'weapons/bow-page.json':v.parse(HeldBowFileSchema,value);break;
+     case 'weapons/rifle-page.json':v.parse(HeldFirearmPageSchema,value);break;
+@@ -423,7 +466,6 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+     case 'sim/population-metadata.json':v.parse(PopulationHabitatSchema,value);break;
+     case 'sim/taming-poses.json':v.parse(TamingPoseFileSchema,value);break;
+     case 'quests/discovery.json':v.parse(AdventureContentSchema,value);break;
+-    case 'quests/finds.json':v.parse(FindsCatalogueSchema,value);break;
+     case 'actors/sheep.json':v.parse(SpeciesActorsFileSchema,value);break;
+     case 'actors/wildlife.json':v.parse(WildlifePopulationSchema,value);break;
+     case 'combat/roaming.json':v.parse(RoamingCombatSchema,value);break;
+@@ -444,45 +486,20 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+     case 'models/held-cards.json':v.parse(HeldGraphCardsSchema,value);break;
+     case 'look/cover-appearance.json':v.parse(CoverAppearanceSchema,value);break;
+     case 'world/sources/bakes.json':v.parse(SceneBakeSourceSchema,value);break;
+-    case 'world/sources/models.json':
+-    case 'world/sources/heroes.json':
+-    case 'world/sources/sky.json':v.parse(SceneModelSourceSchema,value);break;
+     case 'world/island/plan-phone.json':
+     case 'world/island/plan-desktop.json':v.parse(BakedPlacementPlanSchema,value);break;
+     case 'world/casts.json':
+     case 'world/fabric.json':parseWorldSceneWeld(value);break;
+     case 'world/building-life.json':v.parse(BuildingLifeDocumentSchema,value);break;
+-    case 'quests/native-story.json':parseNativeQuestComposition(value);break;
+     case 'quests/native-spots.json':parseNativeQuestServiceSpots(value);break;
+     case 'quests/contracts.json':parseContractCatalogue(value);break;
+     case 'quests/carried.json':parseCarriedQuest(value);break;
+     case 'quests/panels.json':parseQuestPanelCatalogue(value);break;
+-    case 'quests/steps.json':parseQuestStepRows(value);break;
+     case 'quests/hints.json':parseQuestHintRows(value);break;
+     case 'world/dressing-desktop.json':
+     case 'world/dressing-phone.json':v.parse(SceneDressingSchema,value);break;
+-    case 'scenes/cascade.json':
+-    case 'scenes/cove.json':
+-    case 'scenes/hibiscus.json':
+-    case 'scenes/logs.json':
+-    case 'scenes/moorings.json':
+-    case 'scenes/palms.json':
+-    case 'scenes/pool.json':
+-    case 'scenes/quest-rides.json':
+-    case 'scenes/reef.json':
+-    case 'scenes/rocks.json':
+-    case 'scenes/streams.json':
+-    case 'scenes/trail.json':
+-    case 'scenes/wreck.json':
+-    case 'scenes/zipline.json':
+     case 'world/portals/scene.json':parseWorldScene(value);break;
+-    case 'world/cards/capped-halos.json':
+-    case 'world/cards/open-halos.json':
+-    case 'world/cards/open-streaks.json':
+     case 'world/portals/sparks.json':parseSceneBuffers(value);break;
+-    case 'look/fish-draw.json':
+-    case 'look/gull-draw.json':
+-    case 'look/wildlife-draw.json':v.parse(PosedLibrarySchema,value);break;
+     case 'audio/scene.json':v.parse(AudioSceneSchema,value);break;
+     case 'world/weather.json':parseWeatherDocument(value);break;
+     case 'world/weather-fx.json':parseWeatherEffects(value);break;
+@@ -490,10 +507,8 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+     case 'world/weather-observations.json':v.parse(ForestWeatherObservationSchema,value);break;
+     case 'look/post.json':parsePostGraphDocument(value);break;
+     case 'people/cards.json':v.parse(KitFigureCardsSchema,value);break;
+-    case 'directors/main.json':v.parse(DirectorDocumentSchema,value);break;
+     case 'actors/roster.json':parseNativePopulationRows(value);break;
+     case 'actors/elites.json':parseEliteFeature(value);break;
+-    case 'sim/keeper.json':v.parse(PopulationKeeperRowsSchema,value);break;
+     case 'sim/returns.json':v.parse(PageReturnRowsSchema,value);break;
+     case 'quests/persistence.json':v.parse(AdventurePersistenceSchema,value);break;
+     case 'world/building-sites.json':v.parse(LivingPageSitesSchema,value);break;
+@@ -503,18 +518,14 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+     case 'world/forest-page.json':v.parse(ForestPageSchema,value);break;
+     case 'world/crag-cave.json':v.parse(CaveFileSchema,value);break;
+     case 'world/cave-interior.json':v.parse(CaveInteriorSchema,value);break;
+-    case 'actors/shelter.json':parsePopulationShelter(value);break;
+     case 'world/forest-weather.json':v.parse(ForestWeatherSchema,value);break;
+     case 'models/world-scenes.json':parseWorldSceneModels(value);break;
+-    case 'actors/page-life.json':parsePageLife(value);break;
+-    case 'look/creature-looks.json':
+     case 'actors/species-looks.json':v.parse(PackedCreatureLooksSchema,value);break;
+     case 'people/catalogue.json':v.parse(FigureCatalogueSchema,value);break;
+     case 'quests/chapter-director.json':parseChapterDirector(value);break;
+     case 'quests/story.json':parseQuestStory(value);break;
+     case 'quests/interaction-source.json':v.parse(QuestInteractionSourceSchema,value);break;
+     case 'quests/runtime.json':v.parse(QuestRuntimeDocumentSchema,value);break;
+-    case 'quests/forest-story.json':v.parse(QuestStoryBindingsSchema,value);break;
+     case 'quests/content.json':v.parse(ChapterViewSchema,value);break;
+     case 'quests/chapters.json':parseChapterStoryPresentation(value);break;
+     case 'quests/stall.json':v.parse(QuestTraderSchema,value);break;
+@@ -532,6 +543,8 @@ export function validateRegisteredJson(name:string,value:unknown):void {
+       }
+       if(registeredJsonContract(name)===worldSceneContract){parseWorldScene(value);break;}
+       if(registeredJsonContract(name)===directorContract){v.parse(DirectorDocumentSchema,value);break;}
++      if(registeredJsonContract(name)===drawContract){v.parse(PosedLibrarySchema,value);break;}
++      {const folder=folderFamily(name);if(folder!==undefined){folder.parse(value);break;}}
+       if(registeredJsonContract(name)===fieldContract){parseSceneBuffers(value);break;}
+       if(registeredJsonContract(name)===placementPageContract){parseWorldScenePlacementPage(value);break;}
+       if(registeredJsonContract(name)===placementContract){parseWorldScenePlacement(value);break;}
+diff --git a/src/format/scene-page-deprecations.ts b/src/format/scene-page-deprecations.ts
+index 6c0019c5..6609a807 100644
+--- a/src/format/scene-page-deprecations.ts
++++ b/src/format/scene-page-deprecations.ts
+@@ -24,8 +24,13 @@ interface PageDeprecation {
+   ) => boolean
+ }
+ 
+-/** Whether the index lists a named file of these names. */
+-function namesFile(index: unknown, names: ReadonlySet<string>): boolean {
++/** Whether the index lists a named file of these names, or one in these folders (HA12, lane ha12-2: a moved file keeps
++ *  its word until the D step). */
++function namesFile(
++  index: unknown,
++  names: ReadonlySet<string>,
++  folders: readonly string[] = [],
++): boolean {
+   const files = isRecord(index) ? index['files'] : undefined
+   return (
+     Array.isArray(files) &&
+@@ -33,7 +38,10 @@ function namesFile(index: unknown, names: ReadonlySet<string>): boolean {
+       (row: unknown): boolean =>
+         isRecord(row) &&
+         typeof row['name'] === 'string' &&
+-        names.has(row['name']),
++        (names.has(row['name']) ||
++          folders.some((folder: string): boolean =>
++            String(row['name']).startsWith(folder),
++          )),
+     )
+   )
+ }
+@@ -64,6 +72,7 @@ function pageWord(
+   words: Readonly<{
+     kinds: readonly string[]
+     files: readonly string[]
++    folders?: readonly string[]
+     replacement: string
+     sections?: readonly string[]
+     row?: string
+@@ -86,7 +95,7 @@ function pageWord(
+       }>,
+     ): boolean =>
+       plansKind(shard.sections, kinds) ||
+-      namesFile(shard.index, files) ||
++      namesFile(shard.index, files, words.folders) ||
+       named.some((name: string): boolean => shard.sections.has(name)),
+   }
+ }
+@@ -96,6 +105,7 @@ const PAGE_DEPRECATIONS: readonly PageDeprecation[] = [
+   pageWord('pages.biome-page', {
+     kinds: ['world.forest-page'],
+     files: ['world/forest-page.json', 'world/building-sites.json'],
++    folders: ['world/biome-pages/', 'world/building-sites/'],
+     replacement:
+       'world/pages ground pages (terrain material, shadow flags by tag, scatter), indoor pages for roofs, and world/tags-tagged lamps in a lamp map',
+   }),
+@@ -108,6 +118,7 @@ const PAGE_DEPRECATIONS: readonly PageDeprecation[] = [
+   pageWord('pages.cave-interior', {
+     kinds: [],
+     files: ['world/crag-cave.json', 'world/cave-interior.json'],
++    folders: ['world/interior-shells/', 'world/interiors/'],
+     replacement:
+       'a world/pages cave page: its layer, box, mouths, own light, muted weather and exits',
+   }),
+diff --git a/src/format/sections.ts b/src/format/sections.ts
+index 847ea534..c8650ad0 100644
+--- a/src/format/sections.ts
++++ b/src/format/sections.ts
+@@ -59,6 +59,10 @@ export interface PlatformSections {
+   'collections/displays': CollectionDisplaysRows;
+   /** Synchronous product-owned fixed draws, figures and collection slots. */
+   'models/island-library': ResolvedIslandLibraryRows;
++  /** HOST-AUDIT HA11 (G6): the same baked geometry book under a generic name (`models/island-library`'s rows). */
++  'models/baked-blocks': ResolvedIslandLibraryRows;
++  /** HOST-AUDIT HA11 (G6): display models and their flag-placed keepsakes under a generic name (`collections/displays`'s rows). */
++  'models/displays': CollectionDisplaysRows;
+   'player/stealth':StealthRows;
+   'view/modules': ViewModuleRow[];
+   /** WASM-HOST H13: the ABI v2 modules numeric hosts run. */
+diff --git a/src/tools/runtime-hosts.json b/src/tools/runtime-hosts.json
+index a7100b6e..4384d09c 100644
+--- a/src/tools/runtime-hosts.json
++++ b/src/tools/runtime-hosts.json
+@@ -137,6 +137,14 @@
+       "hosts": [],
+       "note": "HOST-AUDIT HA12 and HA13 (G1): read by the engine's page path (layers in one column, interiors with their own light and muted weather, roof cover, backdrop pages never collided, shadow flags by tag, scatter and lamp maps designed) once its reader lands (the E step); until then admission checks the rows and nothing else reads them."
+     },
++    "models/baked-blocks": {
++      "hosts": ["page IslandLibrary"],
++      "note": "HOST-AUDIT HA11 (G6, lane dw-books): `models/island-library`'s rows under a generic name; the engine reads it before the old name when present."
++    },
++    "models/displays": {
++      "hosts": ["page CollectionCatalogue"],
++      "note": "HOST-AUDIT HA11 (G6, lane dw-books): `collections/displays`'s rows under a generic name; a quest continuation names the section it reads."
++    },
+     "models/island-library": {
+       "hosts": ["page IslandLibrary"]
+     },

@@ -1,0 +1,11 @@
+# HOST-AUDIT integrate: the engine's 0.118 trial branch
+
+Lane integrate. `plan/int-0118` off main f7a4dea8d carries one format
+patch over 0.116.0 and every lane's engine commits for 0.117 and 0.118
+in the noted orders. Each lane's own patch and lockfile change is
+dropped (a keep-ours merge driver on the two files while picking).
+The patch moves twice: to format `plan/int-0117` first, so the 0.117
+readers (ending at engine `plan/int-0117`) typecheck against 0.117
+alone; then to format `plan/int-0118` after the 0.118 readers. No
+delete commits. When main pins 0.118.0, drop the patch and its
+`patchedDependencies` row. Full record: meta W4-integrate.md.
