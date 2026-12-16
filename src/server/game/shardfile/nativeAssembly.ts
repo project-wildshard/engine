@@ -34,6 +34,7 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { productWaypoints } from '../../../shared/game/shardfile/waypoints';
+import { populationFieldFile, type PlanSource } from '../../../shared/game/shardfile/populationFieldFile';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
 import { countedShard } from './declaredSpawnCount';
@@ -87,16 +88,15 @@ async function prepareGround(product: ShardFolder, assets: ReadonlyMap<string, U
   const samplers = bakedSamplers(grid);
   return { grid, samplers, heightAt: samplers.heightAt };
 }
-const MEADOW_FILE = 'world/meadow.json';
 const TAMING_FILE = 'server/taming.json';
 
 function fieldScalarFile(row: PopulationFieldRows['world']['pond']): string | undefined {
   return typeof row === 'string' || typeof row.data === 'string' ? undefined : row.data.file;
 }
 
-async function prepareField(product: ShardFolder, plan: NativeAssemblyPlan, grid: AssemblyGround['grid'], bake: NativeCollisionBake & Readonly<Record<string, unknown>>, meadow: boolean): Promise<Pick<AssemblyPrepared<never>, 'field' | 'world' | 'pond' | 'wet'>> {
-  if (plan.field === undefined && !meadow) return { field: null, world: null, pond: null, wet: undefined };
-  const rows = parse(PopulationFieldSchema, await readAssemblyInput(product, plan.field?.rows ?? { file: MEADOW_FILE }));
+async function prepareField(product: ShardFolder, plan: NativeAssemblyPlan, grid: AssemblyGround['grid'], bake: NativeCollisionBake & Readonly<Record<string, unknown>>, meadow: string | null): Promise<Pick<AssemblyPrepared<never>, 'field' | 'world' | 'pond' | 'wet'>> {
+  if (plan.field === undefined && meadow === null) return { field: null, world: null, pond: null, wet: undefined };
+  const rows = parse(PopulationFieldSchema, await readAssemblyInput(product, plan.field?.rows ?? { file: need(meadow, 'A meadow needs its field file') }));
   const { world } = rows;
   const pondFile = need(plan.field?.pond ?? fieldScalarFile(world.pond), 'A declared meadow needs its pond scalar file');
   const pond = { file: pondFile, bytes: await product.file(pondFile) };
@@ -434,8 +434,9 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const boot = plan.boot === undefined ? null : await readAssemblyInput(product, plan.boot);
   // HOST-AUDIT HA15: the roster adopts its placements from the bodies the shard stands, its camps' points among them
   const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
-  const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
-  const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
+  // HOST-AUDIT HA13 (lane ha13): the field is the file the page's grass row names (the old exact name when none does)
+  const fieldFile = populationFieldFile(product as unknown as PlanSource), meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(fieldFile);
+  const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow ? fieldFile : null), product, assets, ports, plan, bake, nav, boot, declaredRoster };
   const sectioned = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.environment !== undefined)));
   // HOST-AUDIT HA17 (lane ha17-6): a lent group runner (a test's) stands the `riding.groups` row's rows as the plan's
   // runner, and the row does not stand

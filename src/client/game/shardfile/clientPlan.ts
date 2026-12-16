@@ -93,6 +93,8 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     await installClientWorldAssembly(ctx, row);
   } },
   'world.meadow': { phase: 'world', rank: 46, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('./clientMeadow')).installClientMeadow) },
+  // HOST-AUDIT HA13 (ha13): the generic grass row; the same installer, where the meadow row ran
+  'world.grass-field': { phase: 'world', rank: 46, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('./clientMeadow')).installClientMeadow) },
   // Construction and entered lending finish before these fixed owner bindings.
   // Rows cannot choose this boundary or move it after the shell captures hooks.
   'world.ambient-life': { phase: 'world-bindings', rank: 20, lifetime: 'entered', sections: [], install: async (ctx, row) => {
@@ -542,7 +544,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       const ranged = row.kind === 'page.life' ? row.ranged : shell?.spots?.ranged;
       if (ranged !== undefined && !plan.features.some(feature => feature.kind === 'held.ranged-page')) throw new Error('Forest page ambience requires a ranged page');
     }
-    for (const row of plan.features) if ((row.kind === 'state.adventure' || row.kind === 'world.meadow') && !product.hasFile(row.file)) throw new Error('World services require their admitted data files');
+    for (const row of plan.features) if ((row.kind === 'state.adventure' || row.kind === 'world.meadow' || row.kind === 'world.grass-field') && !product.hasFile(row.file)) throw new Error('World services require their admitted data files');
     for (const row of plan.features) if (row.kind === 'riding.session' && (row.file !== MOUNT_SESSION_FILE && !product.hasFile(row.file) || !plan.features.some(feature => feature.kind === 'population.wildlife'))) throw new Error('Riding requires its admitted session file and wildlife feature');
     for (const row of plan.features) if (row.kind === 'population.wildlife' && [row.file, row.crowd.json, row.crowd.binary].some(file => !product.hasFile(file))) throw new Error('Wildlife requires its admitted population and crowd files');
     if (plan.features.some(row => row.kind === 'audio.scene')) {
