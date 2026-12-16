@@ -198,11 +198,10 @@ function withProgramWeather(shard: ShardFolder['shardfile'], features: readonly 
 }
 /** OF29e1: the population family's files, as the format registers each one with its schema (`registeredJson.ts`). HOST-AUDIT
  *  HA3: a declared `server/population` family section replaces them once the format has one and its writer ships it. */
-const POPULATION_FILES = { environment: 'server/habitat.json', roster: 'actors/roster.json', elites: 'actors/elites.json' } as const;
+const POPULATION_FILES = { environment: 'server/habitat.json', elites: 'actors/elites.json' } as const;
 /** ONE-FORMAT OF29e1: a native plan stands the population family from the product's registered files, in the order each host
- *  reads the one before it: environment, roster (stands in it), elites (reads the roster), each
- *  declared spawn script no elite fight owns (`actors/spawn-scripts`, the night director), then elites ready. The roster
- *  gates it. OF29e3 (J486): no writer names a `population.*` host. SHARD-COMPAT CP16 (kept originals admit as stored): a
+ *  reads the one before it: environment, elites, each declared spawn script no elite fight owns
+ *  (`actors/spawn-scripts`, the night director), then elites ready. Declared camps gate it (HA15: no roster file). OF29e3 (J486): no writer names a `population.*` host. SHARD-COMPAT CP16 (kept originals admit as stored): a
  *  plan that still names them runs its own rows as written, as before OF29e3; OF29e1 proved them tick for tick the family. */
 export async function withSectionPopulation(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
   const named = features.filter(row => row.host.startsWith('population.')).map(row => row.host);
@@ -211,13 +210,12 @@ export async function withSectionPopulation(product: ShardFolder, features: read
   if (named.length > 0 && declaresCamps(product.shardfile))
     throw new Error(`A shard of camps stands its population from its camps, but its native plan names ${[...new Set(named)].join(', ')}: drop those rows`);
   if (named.length > 0) return features;
-  // HOST-AUDIT HA15: a shard of camps needs no roster file; its elites and spawn scripts still stand
-  const roster = product.hasFile(POPULATION_FILES.roster);
-  // a plan whose own roster host stands the population (it adopts its camps' points by id) takes no family either
-  if (!roster && (!declaresCamps(product.shardfile) || features.some(row => row.host === 'riding.roster'))) return features;
+  // HOST-AUDIT HA15 (lane ha15, delete): no roster file. A shard of camps keeps its bodies' clocks on `creatures.schedule`;
+  // its elites and spawn scripts still stand. A plan whose own roster host stands the population (it adopts its camps'
+  // points by id) takes no family either
+  if (!declaresCamps(product.shardfile) || features.some(row => row.host === 'riding.roster')) return features;
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
-  if (roster) family.push({ host: 'population.roster', rows: { file: POPULATION_FILES.roster } });
   // HOST-AUDIT HA18, HA15 (format 0.119): the elites stand from the shard's elites row, else their file
   const home = eliteFeatureOf(product.shardfile), elites = home !== undefined || product.hasFile(POPULATION_FILES.elites);
   const owned = new Set<string>();
