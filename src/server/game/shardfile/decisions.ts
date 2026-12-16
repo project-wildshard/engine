@@ -195,7 +195,7 @@ function listName(name: string): name is ScriptListName { return Object.hasOwn(S
 
 /** HOST-AUDIT HA19: the quest table's rows that are never executable state, so never in the decision contract. */
 const PAGE_ROWS: ReadonlySet<string> = new Set(['placeGuides', 'spots', 'spawns', 'contracts', 'stepRules', 'deaths', 'readings', 'leads', 'interactions',
-  'stalls', 'serviceActions', 'directors', 'stories', 'pageInteractions', 'pages']);
+  'stalls', 'serviceActions', 'directors', 'stories', 'pageInteractions', 'pages', 'interactionSources', 'discoveries', 'hintSets']);
 /** One renderer-free v1 decision owner over the existing simulation, move and strike mechanics.
  * Only verified platform section payloads reach this installer. No shard callbacks or author module imports.
  */

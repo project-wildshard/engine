@@ -95,7 +95,7 @@ async function preparePage(ctx: ShardContext, rows: QuestPageRows, lent: Readonl
   // Independent immutable inputs share the same admitted reader, while their
   // values and refusals are consumed at the original publication boundaries.
   // HOST-AUDIT HA19 (0.117): `table` names the quest table rows read in place of the stall, services and story files
-  const files = startQuestPageReads(ctx.product, rows.files, rows.table?.stall === undefined ? undefined : (stall => () => productPagePart(ctx.product, 'stalls', stall))(rows.table.stall));
+  const files = startQuestPageReads(ctx.product, rows.files, rows.table?.stall === undefined ? undefined : (stall => () => productPagePart(ctx.product, 'stalls', stall))(rows.table.stall), rows.table);
   const content = await files.discovery();
   const traderStall = await files.stall();
   const tableRow = (member: 'serviceActions' | 'stories', id: string | undefined): { rows: unknown } | undefined => id === undefined ? undefined : { rows: productPagePart(ctx.product, member, id) };
@@ -261,7 +261,8 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   entry.deaths({ effects: rows.deaths, moves: rows.deathMoves, order: rows.deathOrder });
   if (rows.deathKill !== undefined) entry.deaths({ effects: [{ effects: [{ kind: 'kill' }] }], order: rows.deathKill });
   adventure.trader = entry.trader({ rows: traderStall, ...(rows.trader === undefined ? {} : { resources: { ...rows.trader, before: rows.systems.before,
-    ...(rows.files.trader === undefined ? {} : { page: parseQuestPageInteractions(await ctx.product.json(rows.files.trader)) }) } }) });
+    // HOST-AUDIT HA19 (lane dw-quests, 0.118): the trader's page program by file or by its `pageInteractions` row
+    ...(rows.files.trader === undefined && rows.table?.trader === undefined ? {} : { page: parseQuestPageInteractions(await pagePartOrFile(ctx.product, 'pageInteractions', rows.files.trader, rows.table?.trader)) }) } }) });
   if (rows.shop) {
     const shop = installQuestShop(ctx, traderStall), board = facets.board; facets.shop = shop;
     ui.panelHold({ hud: h.hud, weapons: h.weapons, menu: h.menu, nolock: h.nolock, touchUi: h.touchUi,
@@ -357,7 +358,8 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   requireQuestPageOwners(ctx, page);
   if (rows.map !== undefined) installPageMap(ctx, rows.map, chapter);
   if (rows.chapter.publishFlags === true) publishChapterFlags(ctx, story.quest.id);
-  if (rows.files.hints !== undefined && h.firstHints !== undefined) await installQuestHintFile(ctx, rows.files.hints);
+  // HOST-AUDIT HA19 (lane dw-quests, 0.118): the hints by file or by their `hintSets` row
+  if ((rows.files.hints !== undefined || rows.table?.hints !== undefined) && h.firstHints !== undefined) await installQuestHintFile(ctx, rows.files.hints, rows.table?.hints);
   // HOST-AUDIT HA19 (Wave 2): the quest section's guides, and its achievements that count the compendium filled
   installQuestGuides(ctx);
   const counters = facets.achievements;

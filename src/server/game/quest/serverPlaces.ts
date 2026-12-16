@@ -15,9 +15,11 @@ const File = v.object({ places: v.optional(v.array(Row)) });
  */
 export async function serverDiscoveries(product: Pick<ShardFolder, 'hasFile' | 'json'> & Partial<Pick<ShardFolder, 'has' | 'section'>>): Promise<readonly { readonly id: string; readonly area: PlaceArea | null }[]> {
   // HOST-AUDIT HA19 (0.117): a page composition in the quest table's `pages` row stands first, where its file stood
-  const table = product.has?.('quests/quests') === true ? (product.section?.('quests/quests') as { quests?: { pages?: { rows: unknown }[] } } | undefined)?.quests?.pages?.[0]?.rows : undefined;
-  for (const name of PLACE_FILES) {
-    const page = name === PLACE_FILES[0] && !product.hasFile(name) ? table : undefined;
+  // HOST-AUDIT HA19 (lane dw-quests, 0.118): and a discovery list in its `discoveries` row, where its file stood
+  const quests = product.has?.('quests/quests') === true ? (product.section?.('quests/quests') as { quests?: { pages?: { rows: unknown }[]; discoveries?: { discovery: unknown }[] } } | undefined)?.quests : undefined;
+  const table = [quests?.pages?.[0]?.rows, quests?.discoveries?.[0]?.discovery];
+  for (const [index, name] of PLACE_FILES.entries()) {
+    const page = product.hasFile(name) ? undefined : table[index];
     if (page === undefined && !product.hasFile(name)) continue;
     const { places } = v.parse(File, page ?? await product.json<unknown>(name));
     if (places === undefined) continue;

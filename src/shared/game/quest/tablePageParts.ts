@@ -6,7 +6,9 @@ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { ShardFolder } from '../shardfile/shardFolder';
 
 /** The quest table's page-part members and the key each row keeps its part under. */
-const PART = { stalls: 'stall', serviceActions: 'actions', directors: 'director', stories: 'story', pageInteractions: 'page', pages: 'rows' } as const;
+// HOST-AUDIT HA19 (lane dw-quests, format 0.118): and the interaction source, the discovery list and the hints
+const PART = { stalls: 'stall', serviceActions: 'actions', directors: 'director', stories: 'story', pageInteractions: 'page', pages: 'rows',
+  interactionSources: 'source', discoveries: 'discovery', hintSets: 'hints' } as const;
 export type QuestPagePartMember = keyof typeof PART;
 type TableRows = { readonly quests?: Readonly<Record<string, readonly Readonly<Record<string, unknown>>[] | undefined>> } | undefined;
 

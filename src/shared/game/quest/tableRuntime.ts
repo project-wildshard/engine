@@ -35,5 +35,12 @@ export function tableInteractions(row: unknown): QuestRuntimeDocumentRows['table
   const { id: _id, ...table } = v.parse(QuestTableInteractionsSchema, row);
   return v.parse(QuestRuntimeTableSchema, table);
 }
+/** A composition read of the quest table's `interactions` row (HA19), not a zone file or another table row. */
+export function tableInteractionsRead(input: unknown): boolean {
+  if (typeof input !== 'object' || input === null) return false;
+  const read = input as { readonly section?: unknown; readonly path?: readonly unknown[] };
+  // HOST-AUDIT HA19 (lane dw-quests, 0.118): a read deeper into another table row (an interaction source) is that value
+  return read.section === 'quests/quests' && read.path?.[1] === 'interactions';
+}
 /** The quest table's interactables, read from the `quests/quests` section (a page kit with `table`). */
 export function tableKit(section: unknown): QuestRuntimeDocumentRows['table'] { return tableInteractions(tableRow(section, 'interactions')); }

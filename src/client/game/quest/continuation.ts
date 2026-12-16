@@ -1,5 +1,6 @@
 /** Client-only entered continuation. Native inventory, flags, geometry and
  * saves keep their original owners; no content factory crosses this host. */
+import { pagePartOrFile } from '../../../shared/game/quest/tablePageParts';
 import * as v from 'valibot';
 import { QuestContinuationSchema, parseQuestContinuationDocument } from '@wildshard/format/questContinuation';
 import { CollectionDisplaysSchema } from '@wildshard/format/collectionDisplay';
@@ -37,7 +38,8 @@ export async function installQuestContinuation(ctx: ShardContext, input: unknown
     new Map([['collection', { adventure, world, play, swords, catalogue,
       models: new Map(Object.entries(row.cosmetics.models).map(([id, key]) => [id, bind(cosmetics.model(key))])) }]]));
   if (ended(ctx)) return;
-  const shop = await ctx.product.json(row.loot.shop);
+  // HOST-AUDIT HA19 (lane dw-quests, 0.118): the shop's stall by file or by the quest table's `stalls` row
+  const shop = await pagePartOrFile(ctx.product, 'stalls', row.loot.shop, row.loot.stall);
   if (ended(ctx)) return;
   const presentation = enteredLootPresentation(ctx, row.loot.id, row.loot.bag);
   installRuntimeLoot(ctx, { ...presentation, shop: () => installQuestShop(ctx, shop)() }, { minimap: row.loot.minimap, before: row.loot.before });

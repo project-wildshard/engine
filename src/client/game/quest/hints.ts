@@ -1,4 +1,5 @@
 import { isJsonData } from '@wildshard/format/json';
+import { pagePartOrFile } from '../../../shared/game/quest/tablePageParts';
 import type { Actor } from '@wildshard/engine/combat/pipeline';
 import { lockOn } from '@wildshard/engine/player/AimTargets';
 import type { FirstHints } from '@wildshard/engine/ui/FirstHints';
@@ -78,7 +79,7 @@ export function installQuestHints(ctx: ShardContext, input: unknown): void {
 
 /** Read hint rows over the exact entered native owners, refusing a leave or
  * replacement before any feed, listener or update system can be installed. */
-export async function installQuestHintFile(ctx: ShardContext, file: string): Promise<void> {
+export async function installQuestHintFile(ctx: ShardContext, file: string | undefined, row?: string): Promise<void> {
   const scope = ctx.scope, product = ctx.product, runtime = ctx.game.runtime, world = runtime?.world, play = runtime?.play, hints = play?.firstHints;
   if (runtime === undefined || world === undefined || world === null || play === undefined || play === null || hints === undefined) throw new Error('Missing entered quest hint owners');
   const animals = play.animals, player = world.player, ui = ctx.app.ui;
@@ -88,7 +89,8 @@ export async function installQuestHintFile(ctx: ShardContext, file: string): Pro
       || world.player !== player || ctx.app.ui !== ui) throw new Error('Quest hint owners left or changed during admission');
   };
   live();
-  const input = await product.json(file);
+  // HOST-AUDIT HA19 (lane dw-quests, 0.118): the file, or the quest table's `hintSets` row it stood for
+  const input = await pagePartOrFile(product, 'hintSets', file, row);
   live();
   installQuestHints(ctx, input);
 }

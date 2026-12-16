@@ -51,7 +51,7 @@ import { parseNativePopulationRows } from '@wildshard/format/populationRoster';
 import { NativeBossBindingSchema, parseRoamingEncounter } from '@wildshard/format/bossEncounter';
 import { installNativeSpawnScript, readSpawnScript } from '../population/spawnScript';
 import { ownContractCatalogue } from '../../../shared/game/quest/contracts';
-import { tableDeaths, tableInteractions, tableLeadWalk, tableReadings, tableStepRules, tableStepDecision } from '../../../shared/game/quest/tableRuntime';
+import { tableDeaths, tableInteractions, tableInteractionsRead, tableLeadWalk, tableReadings, tableStepRules, tableStepDecision } from '../../../shared/game/quest/tableRuntime';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { installNativeEliteFeature, readEliteFeature } from '../quest/eliteFeature';
 import { eliteDrops } from '../quest/eliteDrops';
@@ -176,10 +176,6 @@ function bindLoadout<C extends NativeAssemblyContext>(run: AssemblyRun<C>, polic
     } } });
 }
 
-/** A composition read of the quest table section (HA19), not a zone file or another section. */
-function questTableRead(input: unknown): boolean {
-  return typeof input === 'object' && input !== null && (input as { readonly section?: unknown }).section === 'quests/quests';
-}
 
 async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<NativeAssemblyFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product } = at, shard = product.shardfile, read = <T>(input: Parameters<typeof readAssemblyInput>[1]): Promise<T> => readAssemblyInput<T>(product, input);
@@ -188,7 +184,7 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
   const spots = row.placed === true ? questSpotPlaces(await read<Parameters<typeof questSpotPlaces>[0]>(row.spots), await read({ section: 'world/tags' }))
     : await read<NativeQuestCompositionInput['spots']>(row.spots), contracts = row.contracts === undefined ? undefined : await read<NonNullable<NativeQuestCompositionInput['contracts']>>(row.contracts);
   // HOST-AUDIT HA19 (0.117): a read of the quest table is its `interactions` row, admitted by the kit's words
-  const table = row.table === undefined ? need(content, 'Native quest needs a table').table : questTableRead(row.table)
+  const table = row.table === undefined ? need(content, 'Native quest needs a table').table : tableInteractionsRead(row.table)
     ? tableInteractions(await read(row.table)) as NativeQuestCompositionInput['table'] : await read<NativeQuestCompositionInput['table']>(row.table);
   // HOST-AUDIT HA19 (0.117): the runtime parts, each its quest table row where the row reads one
   const stepRows = row.steps === undefined ? undefined : await read(row.steps), steps = stepRows === undefined ? content?.steps : tableStepRules(stepRows);
