@@ -36,7 +36,10 @@ async function nalati(lent: (() => EnvironmentProgram) | undefined, snapshot?: s
   } finally { unlend(); }
 }
 const stand = (host: SimHost, x: number, z: number): void => { const player = leadPlayer(host), at = new Vector3(x, host.groundHeightAt(x, z) + .1, z); player.position.copy(at); player.motor.resetAt(at); };
+/** A world's save, and as compared (`seen`): the `mounts` on build's trail is the page's (`grass.trail`, ha17), the off build's the host row's
+ *  (`nalati.trample`, the same state): the one id is read as the other, as the on build adopts it. */
 const save = (host: SimHost): string => serializeSimSnapshot(snapshotSimHostBytes(host));
+const seen = (host: SimHost): string => save(host).replaceAll('{"id":"nalati.trample"', '{"id":"grass.trail"');
 /** The environment the stallion's herd senses through (the one the plan stood). */
 const environmentOf = (host: SimHost, stallion: AnimalSim): WildSenses => {
   const herd = groupHerdOf(host, stallion) as unknown as { readonly groupPorts?: { environment(): WildSenses } } | null;
@@ -77,7 +80,7 @@ export async function environmentWorld(lent: (() => EnvironmentProgram) | undefi
       const a = observe(old, member.entityId);
       story.said += a.said.length;
       expectSame(observe(brain, member.entityId), a, `tick ${String(tick)}`);
-      if (tick % 120 === 0) expect(save(brain.host), `save at ${String(tick)}`).toBe(save(old.host));
+      if (tick % 120 === 0) expect(seen(brain.host), `save at ${String(tick)}`).toBe(seen(old.host));
       if (stoodWorld !== undefined) {
         expectSame({ ...observe(stoodWorld, member.entityId), said: [] }, { ...a, said: [] }, `stood ${String(tick)}`);
         if (tick - savedAt >= stood) { stoodWorld.dispose(); stoodWorld = undefined; }
@@ -86,7 +89,7 @@ export async function environmentWorld(lent: (() => EnvironmentProgram) | undefi
         // `across`: the old world's own save (a room saved before the switch) stands under the brain; else the brain's
         const source = across ? old : brain;
         stoodWorld = await nalati(lent, save(source.host), folders.brain);
-        expect(save(stoodWorld.host), 'stood as saved').toBe(save(source.host));
+        expect(seen(stoodWorld.host), 'stood as saved').toBe(seen(source.host));
       }
     }
     story.ticks = ticks;
