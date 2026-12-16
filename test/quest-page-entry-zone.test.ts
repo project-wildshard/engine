@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { withTablePages } from '../src/shared/game/quest/tablePageParts';
-import fixture from './fixtures/quest-page/pine-plan.json' with { type: 'json' };
+import fixture from './fixtures/quest-page/zone-plan.json' with { type: 'json' };
 
 // HOST-AUDIT HA19 (lane quest-page, format 0.118): a zone's real plan, off (its page plan rows) and on (its page row's
 // entry instead), as the zone's own test writes them (WS_QUEST_PAGE_OUT). The page row stands for the very rows the plan

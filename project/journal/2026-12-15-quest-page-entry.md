@@ -12,6 +12,6 @@ server's quest secret reads the same derived rows. The format patch is
 now v0.116.0..61f8f653.
 
 The Pine proof: Pine's test writes its plan off and on and its page
-row's entry (`WS_QUEST_PAGE_OUT`), and `quest-page-entry-pine.test.ts`
+row's entry (`WS_QUEST_PAGE_OUT`), and `quest-page-entry-zone.test.ts`
 checks the derived rows equal the dropped ones, canonical JSON, row
 for row. Five runs of both new files: 6 s.
