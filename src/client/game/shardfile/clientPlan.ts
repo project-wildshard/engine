@@ -5,6 +5,8 @@ import { jsonDataNodes } from '@wildshard/format/json';
 import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
 import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
 import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
+// HOST-AUDIT HA19 (lane quest-page, 0.118): a quest table page row with its entry installs with no plan row
+import { withTablePages } from '../../../shared/game/quest/tablePageParts';
 import { checkClientPlanModules } from './clientModules';
 import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
 import { prepareClientReturnModules } from './clientReturnModules';
@@ -443,7 +445,7 @@ function withMoverViews(features: readonly ClientFeatureRow[], product: ShardFol
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withHeldRows(read.features, product), product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withHeldRows(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {

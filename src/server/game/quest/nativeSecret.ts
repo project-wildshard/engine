@@ -18,7 +18,7 @@ import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { commitSeatEffects } from '../../../shared/game/quest/effects';
 import { questObservation } from '../../../shared/game/quest/questObservation';
 import type { QuestStepEffect } from '../../../shared/game/quest/steps';
-import { productPagePart, questCompositionRows } from '../../../shared/game/quest/tablePageParts';
+import { productPagePart, questCompositionRows, withTablePages } from '../../../shared/game/quest/tablePageParts';
 import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
 
 /** The page's own story file (`pageComposition.ts`). */
@@ -40,7 +40,7 @@ export interface NativeQuestSecret {
  *  program and the story's decision. Undefined when a shard's quest views declare none. */
 export async function readNativeQuestSecret(product: ShardFolder): Promise<NativeQuestSecret | undefined> {
   if (!hasServerPlan(product)) return undefined;
-  const features = serverPlan(product).features, views = features.find(row => row.kind === 'quest.views');
+  const features = withTablePages(serverPlan(product).features, product.has('quests/quests') ? product.section('quests/quests') : undefined), views = features.find(row => row.kind === 'quest.views');
   if (views === undefined) return undefined;
   const rows = v.parse(ViewRows, await product.json<unknown>(views.file)), secret = rows.secret;
   if (secret === undefined) return undefined;
