@@ -72,9 +72,11 @@ test('arms project onto the slot grammar the file wrote, with each row’s held 
   expect(bare?.registration).toEqual(['blade', 'spear', 'bow', 'gun']);
   expect([bare?.bindAt, bare?.pause]).toEqual(['equipment', false]);
   expect(armsSlots({ rows: items.rows })).toBeUndefined();
-  // a tool slot is refused by name: the arms carry no presentation for it yet
-  expect(() => armsSlots({ arms: { ...arms, slots: [...arms.slots, { id: 'hook', item: 'tool.hook' }], registration: [...arms.registration ?? [], 'hook'] },
-    rows: [...items.rows, { id: 'tool.hook', kind: 'tool', held: 'items/held/grapple/hook.json' }] })).toThrow(/tool/);
+  // a tool slot stands as a grapple on its one held document (lane ha14-3: Nine's fei zhua), both its rows and its view
+  const hook = 'items/held/grapple/hook.json';
+  const tooled = armsSlots({ arms: { ...arms, slots: [...arms.slots, { id: 'hook', item: 'tool.hook' }], registration: [...arms.registration ?? [], 'hook'] },
+    rows: [...items.rows, { id: 'tool.hook', kind: 'tool', held: hook }] });
+  expect(tooled?.slots.at(-1)).toEqual({ id: 'hook', kind: 'tool', item: 'tool.hook', tool: 'grapple', source: hook, presentation: hook });
   // a slot whose row has no held document is refused by name
   expect(() => armsSlots({ arms, rows: items.rows.slice(1) })).toThrow(/weapon.sword/);
 });

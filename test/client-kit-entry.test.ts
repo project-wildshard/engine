@@ -10,7 +10,9 @@ import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
 function fixture(omitLegacy?: 'economy/loot') {
   const source = emptyShardfile({ slug: 'kit-orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 7 });
-  const sections = new Map<string, unknown>([['held/arms', {}], ['economy/loot', {}]]);
+  // HA14 (ha14-3): admission reads `held/arms` through its schema, so the fixture carries a declared primary
+  const arms = { kind: 'declared-primary', primary: { item: 'weapon.orchard', blade: 'wood', file: 'weapons/orchard-row.json' }, tools: [] };
+  const sections = new Map<string, unknown>([['held/arms', arms], ['economy/loot', {}]]);
   if (omitLegacy !== undefined) sections.delete(omitLegacy);
   const files = new Map<string, { hash: string; url: string }>();
   const product = createShardFolder({ slug: source.identity.slug, revision: 1, shardfile: source, sections, files,
