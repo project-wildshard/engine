@@ -29,3 +29,8 @@ imports the two laws and passes them in, so they are shared roots.
 
 Fix for ha13: host-ruler.test expected clientMeadow.ts entered only
 by `world.meadow`; ha13's `world.grass-field` enters it too.
+
+Cook record: the 0.118 patch moves the cook hash (f9c4b6 to deccfd);
+no cook source moved and the golden cook of both fixtures is unchanged
+(6d3b86), so cook 1.42.0 records same-output (`cookVersion.ts --same`),
+as f114 did for 0.117. The next train must prefill at deccfd first.
