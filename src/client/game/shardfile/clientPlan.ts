@@ -250,6 +250,12 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installClientStealthEntry } = await import('./clientStealthEntry');
     installClientStealthEntry(ctx, row);
   }, world: { rank: 0, when: () => true, install: loadFeature(async () => (await import('./clientStealthEntry')).prepareClientStealthEntry) } },
+  // HOST-AUDIT HA20: the generic successor of `stealth.entry`, at its place (after native animals and equipment exist)
+  'play.entry': { phase: 'prepare-play', rank: 0, lifetime: 'entered', sections: [], install: async (ctx, row) => {
+    if (row.kind !== 'play.entry') throw new Error('Invalid play entry feature');
+    const { installClientPlayEntry } = await import('./clientStealthEntry');
+    installClientPlayEntry(ctx, row);
+  } },
   'elite.construct': { phase: 'world', rank: 75, lifetime: 'entered', needsWorldLooks: false, sections: [], install: async (ctx, row) => {
     if (row.kind !== 'elite.construct') throw new Error('Invalid elite construction feature');
     const { installClientEliteConstruction } = await import('./clientEliteConstruction');
@@ -477,6 +483,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       const nodes = jsonDataNodes(row);
       if (nodes === undefined || nodes > limit) throw new Error(`Owned stage ${row.kind} exceeds its tier limit of ${limit} operations`);
     }
+    if (plan.features.some(row => row.kind === 'stealth.entry') && plan.features.some(row => row.kind === 'play.entry')) throw new Error('A stealth entry and a play entry both enter the ride');
     if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
     for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);
     const prepare = plan.features.find(row => row.kind === 'held.claims.prepare'), install = plan.features.find(row => row.kind === 'held.claims.install');
