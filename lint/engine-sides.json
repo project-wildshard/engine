@@ -904,6 +904,7 @@
     "src/client/game/looks/overcast.ts": "client",
     "src/client/game/looks/paintedGroundMerge.ts": "client",
     "src/client/game/looks/paintedLook.ts": "client",
+    "src/client/game/looks/groundColour.ts": "client",
     "src/client/game/looks/painterlyLook.ts": "client",
     "src/client/game/looks/posedBufferPool.ts": "client",
     "src/client/game/looks/posedInstances.ts": "client",

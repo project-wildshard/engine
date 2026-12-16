@@ -74,6 +74,8 @@ float famTBakedContact( vec3 wp ) {
 }
 `;
 
+/** HA7 (lane ha7-3): the painted ground's colour function, the declaration a product's ground colour replaces by name */
+export const PAINTED_TERRAIN_COLOUR = 'famTOlive';
 const OLIVE_GLSL = /* glsl */`
 vec3 famTOlive( vec3 c ) {
   float gr = smoothstep( 0.02, 0.45, ( c.g - max( c.r, c.b ) ) / max( c.g, 1e-3 ) );
@@ -81,6 +83,8 @@ vec3 famTOlive( vec3 c ) {
   return mix( c, olive, gr );
 }
 `;
+/** the colour host's own declaration (what a ground colour function replaces) */
+export const PAINTED_TERRAIN_COLOUR_GLSL: string = OLIVE_GLSL;
 
 /** the cold ring's granite: two scales (the big tap stretched down the fall line; one turned tap when cheap), fractures, strata */
 const cragGlsl = (cheap: boolean): string => /* glsl */`

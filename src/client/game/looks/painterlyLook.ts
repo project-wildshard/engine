@@ -14,6 +14,7 @@ import { applyPaintedTerrain, bindPaintedTerrainBake } from '@wildshard/engine/r
 import { painterlyMaterial, painterlyUniforms, syncPainterlySun } from '@wildshard/engine/world/painterly';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import { materialColourGraph } from '@wildshard/engine/render/graph/colourFunction';
+import { groundColourFunction } from './groundColour';
 import { createOwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { parsePaintedTerrain } from '@wildshard/format/materialFamilies';
 import { parseWorldScene } from '@wildshard/format/clientChannels';
@@ -32,7 +33,7 @@ import type { CellTile } from '../../../shared/game/shardfile/tileOrder';
 /**
  * The painted ground (the painterly look host, G478): the level's `surface` (the painted-terrain family's maps, metres,
  * snow and ice) over `layers` of tiled specimen textures (the specimen materials of those names), in a painterly material (`bands`, `rim`, `shade`), recoloured
- * by the product's `colour` function (look/colour-functions) and shaded by the static bake. Its meshes are the product's
+ * by the product's `colour` function (look/colour-functions, or its lowered look.materials graph) and shaded by the static bake. Its meshes are the product's
  * `shapes` (world/terrain/<id>.glb), stood by the `recipe` (a world scene in a product JSON file's key); `mesh` is the
  * one the terrain answers for. With `tiles` the level's runtime-bound L0 props tiles are that mesh cut at the tile seams
  * (every painted channel kept): they draw in its place, in its material (G669 DR10).
@@ -50,8 +51,9 @@ export function paintedGroundPainter(slug: string, input: unknown, tiles: unknow
       const texture = materials[name]?.texture; if (texture === undefined) throw new Error(`Missing painted tile ${name}`); return loadSpecimenTexture(texture);
     })), loadCatalogueFolder(slug)]);
     const material = painterlyMaterial(null, rows.material);
-    const colour = product.section('look/colour-functions')[rows.colour];
-    if (colour === undefined) throw new Error(`Missing ground colour graph ${rows.colour}`);
+    // HA7 (lane ha7-3): the section's entry, else the lowered look.materials graph of that id (the same program text)
+    const colour = groundColourFunction(product.has('look/colour-functions') ? product.section('look/colour-functions') : undefined,
+      product.shardfile.look.materials, rows.colour);
     applyPaintedTerrain(material, surface, Object.fromEntries(rows.layers.map((name, index) => [name, textures[index] ?? null]).filter((row): row is [string, Texture] => row[1] !== null)));
     materialColourGraph(material, `${rows.colour}.colour`, colour, true);
     bindPaintedTerrainBake(material, { famTBakeShadow: bake.tBakeShadow, famTBakeMatrix: bake.uBakeMatrix, famTBakeInfo: bake.uBakeInfo,
