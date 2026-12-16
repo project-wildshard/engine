@@ -6,7 +6,7 @@ import {fixedDraws} from '../src/client/game/models/fixedDraws';
 import {registeredJsonSchema} from '../src/shared/host/formatJsonSchema';
 import roots from './fixtures/fixed-draw-root-users.json' with {type:'json'};
 
-const name='models/shape-book.json',source='@wildshard/format/fixedDraws#FixedDrawRowsSchema';
+const name='models/fixed-draws/shape-book.json',source='@wildshard/format/fixedDraws#FixedDrawRowsSchema';
 
 test('the fixed-draw file family admits complete real DW and Nalati roots verbatim',()=>{
   expect(roots['driftwood-isle']).toHaveLength(90);

@@ -151,7 +151,7 @@ test('an owner retired during the atlas read cannot admit late bytes', async () 
 });
 
 test('Explorer, direct dressing and generated encounter adapters prepare the same admitted atlas', async () => {
-  initializeTier('desktop'); const f = fixture(), book = 'models/cover-phone.json';
+  initializeTier('desktop'); const f = fixture(), book = 'models/specimen-books/cover-phone.json';
   const declared = emitNamedBlobs([...f.files].map(([name, bytes]) => nameBlob(name, name.endsWith('.ktx2') ? 'ktx2' : 'glb', bytes))
     .concat(nameBlob(book, 'json', new TextEncoder().encode(JSON.stringify({ rows: f.rows, materials: {} })), {jsonSchema:registeredJsonSchema(book)})));
   const product = createShardFolder({ slug: 'atlas-fixture', revision: 1,

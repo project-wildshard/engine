@@ -23,7 +23,7 @@ it('admits registered named JSON, refuses private names and detects corrupt blob
   const indexPath=join(root,'out/brasscap-mesa/shard.json');
   const index=parseOutputIndex(JSON.parse(readFileSync(indexPath,'utf8')));
   const bytes=new TextEncoder().encode('[{"slot":"shape","channels":[],"file":"models/native.bin"}]');
-  const blob={name:'models/shape-book.json',path:`blobs/json/${hashImmutableBytes(bytes)}.json`,hash:hashImmutableBytes(bytes),kind:'json',compressed:bytes.length,decoded:bytes.length,gpu:0,triangles:0,draws:0,critical:false,dependencies:[],jsonSchema:registeredJsonSchema('models/shape-book.json')};
+  const blob={name:'models/fixed-draws/shape-book.json',path:`blobs/json/${hashImmutableBytes(bytes)}.json`,hash:hashImmutableBytes(bytes),kind:'json',compressed:bytes.length,decoded:bytes.length,gpu:0,triangles:0,draws:0,critical:false,dependencies:[],jsonSchema:registeredJsonSchema('models/fixed-draws/shape-book.json')};
   mkdirSync(join(root,'out/brasscap-mesa/blobs/json'),{recursive:true});
   writeFileSync(join(root,'out/brasscap-mesa',blob.path),bytes);
   writeFileSync(indexPath,JSON.stringify({...index,files:[blob]}));

@@ -6,9 +6,9 @@ const scatterSource = '@wildshard/format/sceneDressing#SceneScatterPageSchema';
 const dressingSource = '@wildshard/format/sceneDressing#SceneDressingSchema';
 const pose = { x: 1, y: 2, z: 3, yaw: .1, sx: 1, sy: 2, sz: 3, far: 40, r: .3, g: .4, b: .5 };
 
-test('G1004 admits exactly the two complete native scatter pages without rewriting poses', () => {
+test('G1004 admits native scatter pages under world/scatter-pages/<id> without rewriting poses', () => {
   const page = { version: 1, members: [{ id: 'boulder', kind: 'poses', rows: [pose] }] };
-  for (const name of ['world/dressing-pages/0.json', 'world/dressing-pages/1.json']) {
+  for (const name of ['world/scatter-pages/0.json', 'world/scatter-pages/1.json']) {
     const before = JSON.stringify(page);
     expect(platformFileFamily(name, scatterSource)?.schema).toBe(SceneScatterPageSchema);
     expect(platformFileFamily(name, scatterSource)?.reader).toBe('src/game/shardfile/sceneScatterPages.ts');
@@ -22,14 +22,14 @@ test('G1004 admits exactly the two complete native scatter pages without rewriti
     expect(platformFileFamily(name, dressingSource)).toBeUndefined();
     expect(platformFileFamily(name, undefined)).toBeUndefined();
   }
-  for (const name of ['world/dressing-pages/2.json', 'world/dressing-pages/private.json', 'private/dressing-pages/0.json']) {
+  for (const name of ['world/dressing-pages/0.json', 'world/scatter-pages/a/b.json', 'private/scatter-pages/0.json']) {
     expect(platformFileFamily(name, scatterSource)).toBeUndefined();
   }
 });
 
-test('G1004 admits both whole dressing books while retaining native reference and unknown-field refusals', () => {
+test('G1004 admits whole dressing books under world/dressings/<id> while retaining native reference and unknown-field refusals', () => {
   const book = { name: 'meadow', instances: [], staticModels: [], catalogues: [], packs: {}, geometry: {}, materials: {}, layers: [], statics: [], animations: [] };
-  for (const name of ['world/dressing-phone.json', 'world/dressing-desktop.json']) {
+  for (const name of ['world/dressings/phone.json', 'world/dressings/desktop.json']) {
     const before = JSON.stringify(book);
     expect(platformFileFamily(name, dressingSource)?.schema).toBe(SceneDressingSchema);
     expect(platformFileFamily(name, dressingSource)?.reader).toBe('src/game/shardfile/sceneDressing.ts');
@@ -41,4 +41,5 @@ test('G1004 admits both whole dressing books while retaining native reference an
     expect(platformFileFamily(name, scatterSource)).toBeUndefined();
   }
   expect(platformFileFamily('world/dressing-private.json', dressingSource)).toBeUndefined();
+  expect(platformFileFamily('world/dressing-phone.json', dressingSource)).toBeUndefined();
 });

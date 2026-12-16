@@ -103,7 +103,7 @@ test('retired owners and replaced readers cannot admit an in-flight GLB',async()
 });
 
 test('Explorer and live dressing geometry, material and encounter adapters use verified GLBs',async()=>{
-  initializeTier('desktop');const book='models/cover-phone.json',siteAsset={url:{file:'models/statue.glb',bytes:phone.length},material};
+  initializeTier('desktop');const book='models/specimen-books/cover-phone.json',siteAsset={url:{file:'models/statue.glb',bytes:phone.length},material};
   const declared=emitNamedBlobs([nameBlob(asset.url.file,'glb',desktop),nameBlob(siteAsset.url.file,'glb',phone),
     nameBlob(book,'json',new TextEncoder().encode(JSON.stringify({rows,materials:{}})),{jsonSchema:registeredJsonSchema(book)})]);
   const product=createShardFolder({slug:'product-glb-fixture',revision:1,

@@ -195,7 +195,7 @@ test('the original URL form keeps its native decoder and strict asset-path admis
 });
 
 test('the existing Explorer and dressing adapters prepare admitted banks without URL fallback',async()=>{
-  const book='models/cover-phone.json',bookBytes=new TextEncoder().encode(JSON.stringify({rows:forge.rows,packed:forge.packed,materials})),
+  const book='models/specimen-books/cover-phone.json',bookBytes=new TextEncoder().encode(JSON.stringify({rows:forge.rows,packed:forge.packed,materials})),
     bankHash=hashImmutableBytes(forge.wire),bookHash=hashImmutableBytes(bookBytes),assets=new Map([[bankHash,forge.wire],[bookHash,bookBytes]]);
   const product=createShardFolder({slug:'packed-file-fixture',revision:1,
     shardfile:emptyShardfile({slug:'packed-file-fixture',name:'Packed fixture',author:'Fixture',revision:1,seed:1}),

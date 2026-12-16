@@ -15,9 +15,9 @@ const rain = {
 };
 const observations = { page: 'forest', audio: 'ambience', guide: 'guide' };
 const cases = [
-  { name: 'world/weather-fx.json', value: fx, malformed: { ...fx, noise: [Number.NaN] } },
-  { name: 'world/rain.json', value: rain, malformed: { ...rain, cover: { roofs: [] } } },
-  { name: 'world/weather-observations.json', value: observations, malformed: { page: 'forest', audio: 'ambience' } },
+  { name: 'world/weather-effects/pine.json', value: fx, malformed: { ...fx, noise: [Number.NaN] } },
+  { name: 'world/rains/pine.json', value: rain, malformed: { ...rain, cover: { roofs: [] } } },
+  { name: 'world/weather-observations/pine.json', value: observations, malformed: { page: 'forest', audio: 'ambience' } },
 ] as const;
 
 test('G1004 admits only the three approved complete weather documents without rewriting them', () => {
@@ -29,6 +29,6 @@ test('G1004 admits only the three approved complete weather documents without re
     expect(() => validatePlatformFile(row.name, contract.source, row.malformed)).toThrow();
     expect(platformFileFamily(row.name, undefined)).toBeUndefined();
     expect(platformFileFamily(row.name, `${contract.source}-private`)).toBeUndefined();
-    expect(platformFileFamily(row.name.replace('.json', '-private.json'), contract.source)).toBeUndefined();
+    expect(platformFileFamily(row.name.replace('.json', '/private.json'), contract.source)).toBeUndefined();
   }
 });
