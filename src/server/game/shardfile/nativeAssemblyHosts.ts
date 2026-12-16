@@ -36,7 +36,7 @@ import { prepareSlots } from '../boss/slotsNative';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
-import { namedDirectorFile, readDirectorDocument } from '../../../shared/game/shard/director';
+import { namedDirectorFile, readDirectorDocument, readDirectorOutputs } from '../../../shared/game/shard/director';
 import { installNativeItems, otherCombatFrame } from '../weapons/nativeItems';
 import { addBakedPieces, bindNativeLoadout, weaponRow } from '../shard/simulation';
 import { installHostPortalRide, type PortalRideRows } from '../../../shared/game/shardfile/portalRide';
@@ -58,6 +58,7 @@ import { eliteDrops } from '../quest/eliteDrops';
 import { installQuestKillSteps } from '../quest/killSteps';
 import { declaredQuestBodies } from '../quest/declaredQuestBodies';
 import { installNativeChapterDirector } from '../quest/nativeChapter';
+import { tableServer, tableServerChapter, withServerParts } from '../../../shared/game/quest/tableServer';
 import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
 import { readNativeQuestSecret } from '../quest/nativeSecret';
 import { installNativeBootRoster, installNativePopulationHunt, type NativePopulationBootRows } from '../riding/nativePopulation';
@@ -197,7 +198,10 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
   const readings = row.readings === undefined ? content?.readings : tableReadings(await read(row.readings));
   const lead = row.lead === undefined ? content?.lead : tableLeadWalk(await read(row.lead));
   // HOST-AUDIT HA22: `director` is `true` (the default director) or the file it names
-  const named: unknown = row.director, rows = parseNativeQuestComposition(await read(row.rows));
+  // HOST-AUDIT HA19 (lane quest-wasm-2, 0.118): the server owners' rows from the quest table's `servers` row, when it has one
+  const named: unknown = row.director, section = row.steps === undefined ? undefined : await read<unknown>({ section: 'quests/quests' }), server = tableServer(section);
+  const serverChapter = server?.director === true ? tableServerChapter(section, await readDirectorOutputs(product, namedDirectorFile(named === true || typeof named === 'string' ? named : true))) : undefined;
+  const rows = parseNativeQuestComposition(withServerParts(await read(row.rows), server, serverChapter));
   const director = named === true || typeof named === 'string' ? await readDirectorDocument(product, undefined, namedDirectorFile(named)) : undefined;
   const feats = counters.feats.filter(feat => feat.kind === undefined);
   const native = row.nativeFeats !== true ? counters : parseAchievementCounterData({ ...counters, feats, write: 'each',

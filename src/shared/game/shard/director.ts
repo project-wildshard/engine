@@ -151,6 +151,15 @@ export function namedDirectorFile(named: unknown): string {
   if (typeof named === 'string' && /^directors\/[\w-][\w.-]{0,179}\.json$/u.test(named)) return named;
   throw new Error('Invalid director file');
 }
+/** HOST-AUDIT HA19 (lane quest-wasm-2): a director declaration's output event keys, in its order (what a server's chapter
+ *  director answers). */
+export function directorOutputKeys(declaration: unknown): readonly string[] {
+  return parseDirector(declaration).events.filter((row) => row.direction === 'output').map((row) => row.key);
+}
+/** A director file's output event keys. */
+export async function readDirectorOutputs(product: { file: (name: string) => Promise<Uint8Array> }, file: string = DEFAULT_DIRECTOR_FILE): Promise<readonly string[]> {
+  return directorOutputKeys(v.parse(embeddedFolder, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(file)))).declaration);
+}
 /** Read the verified binary file and stage contracts from the admitted product; inline modules refuse. */
 export async function readDirectorDocument(product: { file: (name: string) => Promise<Uint8Array> }, scope?: { readonly disposed: boolean; readonly disposing?: boolean }, file: string = DEFAULT_DIRECTOR_FILE): Promise<{
   readonly create: () => DirectorLane; readonly bytes: Uint8Array; readonly stages: unknown;
