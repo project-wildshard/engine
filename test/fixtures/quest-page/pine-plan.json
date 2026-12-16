@@ -1,0 +1,209 @@
+{
+ "off": [
+  {
+   "kind": "strings.register"
+  },
+  {
+   "kind": "held.ranged-page",
+   "file": "client/ranged-page.json",
+   "shadowBatch": {
+    "shard": true,
+    "grid": false
+   }
+  },
+  {
+   "kind": "held.ranged-feel"
+  },
+  {
+   "kind": "debug.expose",
+   "name": "harness.shard.pine-hollow"
+  },
+  {
+   "kind": "content.catalogue",
+   "quests": true,
+   "finishes": true,
+   "weapons": [
+    "weapon.crossbow",
+    "weapon.lever",
+    "weapon.longbow"
+   ],
+   "ammunition": [
+    "weapon.crossbow"
+   ],
+   "effects": [
+    "finishes",
+    "starter"
+   ],
+   "compendiums": [
+    "pine.journal"
+   ],
+   "encounters": [
+    {
+     "id": "antler-king",
+     "displayName": "The Antler King",
+     "showHeadBar": false
+    }
+   ]
+  },
+  {
+   "kind": "quest.composition",
+   "id": "pine.quest-page",
+   "equipment": {
+    "ranged": "pine.ranged",
+    "animals": "pine.animals",
+    "sounds": "pine.quest-sounds"
+   },
+   "table": "pine.quest-page"
+  },
+  {
+   "kind": "quest.spawns",
+   "id": "pine.quest-spawns",
+   "quest": "pine.quest-page",
+   "animals": "pine.animals",
+   "sounds": "pine.quest-sounds",
+   "spawn": "night"
+  },
+  {
+   "kind": "world.forest-page",
+   "file": "world/forest-page.json",
+   "cave": {
+    "file": "world/cave-interior.json",
+    "cap": {
+     "shard": null,
+     "grid": {
+      "through": 1024,
+      "max": 512
+     }
+    },
+    "spots": {
+     "ranged": "pine.ranged",
+     "zone": "cave",
+     "fade": 3,
+     "max": 256
+    }
+   }
+  },
+  {
+   "kind": "weather.forest",
+   "file": "world/forest-weather.json"
+  },
+  {
+   "kind": "page.life",
+   "file": "actors/page-life.json",
+   "ranged": "pine.ranged",
+   "object": "pineLife"
+  },
+  {
+   "kind": "quest.views",
+   "file": "quests/forest-story.json"
+  }
+ ],
+ "on": [
+  {
+   "kind": "strings.register"
+  },
+  {
+   "kind": "held.ranged-page",
+   "file": "client/ranged-page.json",
+   "shadowBatch": {
+    "shard": true,
+    "grid": false
+   }
+  },
+  {
+   "kind": "held.ranged-feel"
+  },
+  {
+   "kind": "debug.expose",
+   "name": "harness.shard.pine-hollow"
+  },
+  {
+   "kind": "content.catalogue",
+   "quests": true,
+   "finishes": true,
+   "weapons": [
+    "weapon.crossbow",
+    "weapon.lever",
+    "weapon.longbow"
+   ],
+   "ammunition": [
+    "weapon.crossbow"
+   ],
+   "effects": [
+    "finishes",
+    "starter"
+   ],
+   "compendiums": [
+    "pine.journal"
+   ],
+   "encounters": [
+    {
+     "id": "antler-king",
+     "displayName": "The Antler King",
+     "showHeadBar": false
+    }
+   ]
+  },
+  {
+   "kind": "world.forest-page",
+   "file": "world/forest-page.json",
+   "cave": {
+    "file": "world/cave-interior.json",
+    "cap": {
+     "shard": null,
+     "grid": {
+      "through": 1024,
+      "max": 512
+     }
+    },
+    "spots": {
+     "ranged": "pine.ranged",
+     "zone": "cave",
+     "fade": 3,
+     "max": 256
+    }
+   }
+  },
+  {
+   "kind": "weather.forest",
+   "file": "world/forest-weather.json"
+  },
+  {
+   "kind": "page.life",
+   "file": "actors/page-life.json",
+   "ranged": "pine.ranged",
+   "object": "pineLife"
+  },
+  {
+   "kind": "quest.views",
+   "file": "quests/forest-story.json"
+  }
+ ],
+ "section": {
+  "quests": {
+   "spawns": [
+    {
+     "id": "night"
+    }
+   ],
+   "pages": [
+    {
+     "id": "pine.quest-page",
+     "entry": {
+      "equipment": {
+       "ranged": "pine.ranged",
+       "animals": "pine.animals",
+       "sounds": "pine.quest-sounds"
+      },
+      "spawns": [
+       {
+        "id": "pine.quest-spawns",
+        "spawn": "night"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
