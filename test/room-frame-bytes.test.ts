@@ -109,5 +109,7 @@ const EXPECTED = '1924d915c93e014a5a3d7d38e74251801fae5e39b3729207415184cf002836
  *  digest, so the wire and bodies hold (old: b91cff29). Re-taken for HA28's wire 1.6 as above (old: a8e4fa25). Re-taken for the Nalati r19 pin as
  *  above: its seats ride the declared mount and hide on `actors/senses`, so the saved owners are r19's (old: 7a736c68). Re-taken for
  *  the Nalati r24 pin (0.0.23, `panels` and `king` on): a room's `boss.arena` entry now carries the King's brain row, and
- *  the old `bag.finds` host is gone; the plain world's digest above holds (old: 2ee91a86). */
-const EXPECTED_ROOM = 'a475b8c7280067f303e22a59fede694c5ba059f67a46096a725a2244ca158767';
+ *  the old `bag.finds` host is gone; the plain world's digest above holds (old: 2ee91a86). Re-taken for the Nalati r25 pin
+ *  (0.0.24, `titan`, `timed` and `elites` on): the room stands the Titan's brain, the night patrol and the elites' brain
+ *  rows; the plain world's digest above holds (old: a475b8c7). */
+const EXPECTED_ROOM = 'd591ed79a0c0d60fd9dab777509a4aa423333be8a683765cdc9a9199a9982422';
