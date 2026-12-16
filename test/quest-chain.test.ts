@@ -38,3 +38,28 @@ test('a `used:` flag with two cables is not guessed; it waits on the clock and s
   if (leg === undefined) throw new Error('No leg');
   expect(new ChainLegStuck(leg, 42, 'flag not raised').message).toBe('Quest chain stuck at zip/clock used:zip (used:zip) on tick 42: flag not raised');
 });
+
+// HOST-AUDIT HA19 (lane dw-quests-2): an isle-shaped table: a chest's contents feed a beacon, a guard's death frees the
+// held sword, two plates hold a door open, a captain falls and the reward is seen where the spot table looks from.
+const ISLE: ChainSources = {
+  quest: { id: 'ring', startWhen: { all: ['talked:castaway'] }, steps: [
+    { id: 'shards', done: { all: ['shard:lookout', 'shard:cave'] } }, { id: 'captain', done: { all: ['dead:captain'] } },
+    { id: 'reward', done: { all: ['seen:reward'] } }] },
+  rows: [
+    { id: 'castaway.talk', sets: ['talked:castaway'] },
+    { id: 'chest', sets: ['open:chest', 'has:flint'], needs: [{ all: ['talked:castaway'] }] },
+    { id: 'beacon', sets: ['lit:beacon'], needs: [{ all: ['has:flint'] }] },
+    { id: 'shard-lookout', sets: ['shard:lookout'], needs: [{ all: ['lit:beacon', 'dead:sailor'] }] },
+    { id: 'shard-cave', sets: ['shard:cave'], needs: [{ all: ['open:sluice'] }] },
+  ],
+  speakers: [], guides: [], cables: [],
+  gates: [{ flag: 'open:sluice', needs: ['plate:a', 'plate:b'] }],
+  acquisition: { id: 'iron-sword', kind: 'sailor' },
+  finale: { flag: 'seen:reward', x: 0, y: 0, z: 0 },
+};
+
+test('dw-quests-2: plates, a freed acquisition and the finale are legs of their own', () => {
+  expect(planChainLegs(ISLE).map(leg => `${leg.step} ${leg.kind} ${leg.target}`)).toEqual([
+    'start interact castaway.talk', 'shards interact chest', 'shards interact beacon', 'shards fight sailor', 'shards acquire iron-sword',
+    'shards interact shard-lookout', 'shards plates open:sluice', 'shards interact shard-cave', 'captain fight captain', 'reward finale reward']);
+});
