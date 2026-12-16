@@ -45,6 +45,7 @@ import { declaredDay } from '../../../shared/game/shard/declaredRows';
 import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
 import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
 import { standsBodyScripts } from '../quest/nativeBodyScripts';
+import { tableQuestHost } from '../../../shared/game/quest/tableServer';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -222,8 +223,9 @@ export async function withSectionPopulation(product: ShardFolder, features: read
  * FORMAT-PRUNE FP16 (carries ONE-FORMAT OF17b3): each primitive family's server hosts have a home section (format
  * `server-hosts.ts`, `quest-server.ts`), holding the native plan's own rows for that family's hosts in install order.
  */
+const QUEST_SECTION = 'server/quest', QUEST_TABLE = 'quests/quests';
 const HOST_SECTIONS: readonly { readonly name: string; readonly owns: (host: string) => boolean }[] = [
-  { name: 'server/quest', owns: host => host.startsWith('quest.') },
+  { name: QUEST_SECTION, owns: host => host.startsWith('quest.') },
   { name: 'server/riding', owns: host => host.startsWith('riding.') },
   { name: 'server/boss', owns: host => host.startsWith('boss.') },
   { name: 'server/patrol', owns: host => host === 'encounter.patrol' },
@@ -280,7 +282,15 @@ const rank = (host: string): number => { const at = HOST_ORDER.indexOf(host); re
 type FamilyRows = ReadonlyMap<string, readonly NativeAssemblyFeature[]>;
 function productFamilies(product: ShardFolder): FamilyRows {
   const any = product as unknown as AnySectionProduct;
-  return new Map(HOST_SECTIONS.filter(row => any.has(row.name)).map(({ name, owns }) => [name, sectionHostRows(name, owns, any.section(name))]));
+  const families = new Map(HOST_SECTIONS.filter(row => any.has(row.name)).map(({ name, owns }) => [name, sectionHostRows(name, owns, any.section(name))]));
+  // HOST-AUDIT HA19 (lane quest-wasm-3, format 0.118): a quest table whose `servers` row carries the composition's frame
+  // stands the quest family's host itself; a `server/quest` section beside it would stand it twice
+  const quest = any.has(QUEST_TABLE) ? tableQuestHost(any.section(QUEST_TABLE)) : undefined;
+  if (quest !== undefined) {
+    if (families.has(QUEST_SECTION)) throw new Error(`${QUEST_SECTION} and the quest table's server frame both stand the quest family`);
+    families.set(QUEST_SECTION, sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: [quest] }));
+  }
+  return families;
 }
 /**
  * FORMAT-PRUNE FP16, FP21: the hosts a native world stands, all from its family sections: each section's rows; the quest

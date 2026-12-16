@@ -9,6 +9,8 @@ import { QuestTableServerSchema, type QuestTableServer } from '@wildshard/format
 type TableRows = { readonly quests?: Readonly<Record<string, readonly unknown[] | undefined>> } | undefined;
 /** The server row's parts, without its id. */
 export type QuestServerParts = Omit<QuestTableServer, 'id'>;
+/** HOST-AUDIT HA19 (lane quest-wasm-3): the row's quest secret. */
+export type QuestServerSecret = NonNullable<QuestTableServer['secret']>;
 /** What a chapter director's rows carry that the server keeps: its actions by event key. */
 interface DirectorRows { readonly actions: Readonly<Record<string, readonly { readonly kind: string }[]>> }
 
@@ -55,4 +57,28 @@ export function tableServerChapter(section: unknown, outputs: readonly string[])
   const page = (row as { readonly director?: DirectorRows } | undefined)?.director;
   if (page === undefined) throw new Error('Quest table server row runs the director, but the table has no director row');
   return serverChapterDirector(page, outputs);
+}
+
+const SECTION = 'quests/quests';
+/** The registered counters file a quest composition counts its feats from. */
+const COUNTERS = 'quests/achievements.json';
+/** The quest table rows a composition reads, each under the host row's field that names it (row 0 of each). */
+const TABLE_READS = [['table', 'interactions'], ['steps', 'stepRules'], ['deaths', 'deaths'], ['readings', 'readings'], ['lead', 'leads'],
+  ['contracts', 'contracts']] as const;
+const tableAt = (...path: string[]): { readonly section: string; readonly path: readonly string[] } => ({ section: SECTION, path: ['quests', ...path] });
+
+/**
+ * HOST-AUDIT HA19 (lane quest-wasm-3, format 0.118): the quest family's host row, from the quest table alone, when its
+ * `servers` row carries the composition's frame: the frame is the rows; the table's spots stand at their tagged points;
+ * the counters are the registered counters file; each runtime part, and the contracts, is the table row the table has; a
+ * trader barters; the director runs when the row runs it. Undefined without a frame, so a zone with a `server/quest`
+ * section plays as before.
+ */
+export function tableQuestHost(section: unknown): Record<string, unknown> | undefined {
+  const parts = tableServer(section);
+  if (parts?.frame === undefined) return undefined;
+  const quests = (section as TableRows)?.quests ?? {}, has = (key: string): boolean => (quests[key]?.length ?? 0) > 0;
+  return { host: 'quest.composition', rows: tableAt('servers', '0', 'frame'), ...has('spots') ? { spots: tableAt('spots'), placed: true } : {},
+    counters: { file: COUNTERS }, ...Object.fromEntries(TABLE_READS.filter(([, key]) => has(key)).map(([field, key]) => [field, tableAt(key, '0')])),
+    ...parts.trade === undefined ? {} : { barter: true }, ...parts.director === true ? { director: true } : {} };
 }

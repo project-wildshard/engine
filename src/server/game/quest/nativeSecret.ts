@@ -18,7 +18,8 @@ import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { commitSeatEffects } from '../../../shared/game/quest/effects';
 import { questObservation } from '../../../shared/game/quest/questObservation';
 import type { QuestStepEffect } from '../../../shared/game/quest/steps';
-import { productPagePart, questCompositionRows, withTablePages } from '../../../shared/game/quest/tablePageParts';
+import { productPagePart, questCompositionRows, tablePagePart, withTablePages } from '../../../shared/game/quest/tablePageParts';
+import { tableServer } from '../../../shared/game/quest/tableServer';
 import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
 
 /** The page's own story file (`pageComposition.ts`). */
@@ -36,11 +37,34 @@ export interface NativeQuestSecret {
   readonly program: unknown; readonly signal: string; readonly at: readonly [number, number, number]; readonly floorY: number; readonly decision: Decision;
 }
 
+/** The rows a secret is read from: its signal, place and floor, its program (else the decision's), and its story. */
+export interface QuestSecretRows {
+  readonly signal: string; readonly at: readonly [number, number, number]; readonly floorY: number; readonly program?: unknown; readonly story: unknown;
+}
+/** The secret from its rows: the story's chapter decision answers the signal on the program. */
+export function questSecret(rows: QuestSecretRows): NativeQuestSecret {
+  const decision = parseQuestStory(rows.story).chapters?.decision, program = rows.program ?? decision?.program;
+  if (decision === undefined || program === undefined) throw new Error('Quest secret needs its chapter decision and program');
+  return { program, signal: rows.signal, at: rows.at, floorY: rows.floorY, decision };
+}
+
+/** HOST-AUDIT HA19 (lane quest-wasm-3, format 0.118): the secret on the quest table's `servers` row, its story the table's
+ *  `stories` row it names. */
+export function tableQuestSecret(section: unknown): NativeQuestSecret | undefined {
+  const secret = tableServer(section)?.secret;
+  if (secret === undefined) return undefined;
+  const { story, ...rows } = secret;
+  return questSecret({ ...rows, story: tablePagePart(section, 'stories', story) });
+}
+
 /** The page's quest-view secret, from the rows the page reads: the `quest.views` file's `secret`, its quest composition's chapter
- *  program and the story's decision. Undefined when a shard's quest views declare none. */
+ *  program and the story's decision. Undefined when a shard's quest views declare none. HOST-AUDIT HA19 (lane quest-wasm-3):
+ *  a quest table whose `servers` row carries the secret is read instead. */
 export async function readNativeQuestSecret(product: ShardFolder): Promise<NativeQuestSecret | undefined> {
+  const section = product.has('quests/quests') ? product.section('quests/quests') : undefined, table = tableQuestSecret(section);
+  if (table !== undefined) return table;
   if (!hasServerPlan(product)) return undefined;
-  const features = withTablePages(serverPlan(product).features, product.has('quests/quests') ? product.section('quests/quests') : undefined), views = features.find(row => row.kind === 'quest.views');
+  const features = withTablePages(serverPlan(product).features, section), views = features.find(row => row.kind === 'quest.views');
   if (views === undefined) return undefined;
   const rows = v.parse(ViewRows, await product.json<unknown>(views.file)), secret = rows.secret;
   if (secret === undefined) return undefined;
@@ -50,9 +74,8 @@ export async function readNativeQuestSecret(product: ShardFolder): Promise<Nativ
   const composition = await questCompositionRows(product, page) as QuestPageRows, storyRow = composition.table?.story;
   if (storyRow === undefined && !product.hasFile(STORY)) throw new Error('Quest secret needs its quest composition and story');
   const story = storyRow === undefined ? await product.json<unknown>(STORY) : productPagePart(product, 'stories', storyRow);
-  const decision = parseQuestStory(story).chapters?.decision, program = composition.chapter.program ?? decision?.program;
-  if (decision === undefined || program === undefined) throw new Error('Quest secret needs its chapter decision and program');
-  return { program, signal: secret.projection, at: secret.mid, floorY: secret.floorY, decision };
+  return questSecret({ signal: secret.projection, at: secret.mid, floorY: secret.floorY, story,
+    ...(composition.chapter.program === undefined ? {} : { program: composition.chapter.program }) });
 }
 
 const presents = (effect: QuestStepEffect): boolean => effect.kind === 'toast' || effect.kind === 'sting' || effect.kind === 'reading';
