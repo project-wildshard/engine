@@ -26,3 +26,6 @@ nativeAssemblyHosts.ts but reached by no case (only the plan-top
 `prepareDeclaredEnvironment` and `prepareDeclaredHunt`, which no
 host id owns). nativeAssembly.ts, which always runs those steps, now
 imports the two laws and passes them in, so they are shared roots.
+
+Fix for ha13: host-ruler.test expected clientMeadow.ts entered only
+by `world.meadow`; ha13's `world.grass-field` enters it too.

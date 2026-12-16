@@ -239,7 +239,7 @@ describe('the inventory (HR8, HA1)', () => {
     for (const [module, use] of report.modules) if (/\.tsx?$/u.test(module)) expect(byModule.get(module)?.users, module).toEqual(use.users);
   });
   test('it names the entry table, the register row and the users', () => {
-    expect(byModule.get('src/client/game/shardfile/clientMeadow.ts')).toMatchObject({ users: ['closure-a'], entry: 'kind world.meadow' });
+    expect(byModule.get('src/client/game/shardfile/clientMeadow.ts')).toMatchObject({ users: ['closure-a'], entry: 'kind world.grass-field, kind world.meadow' });
     expect(byModule.get('src/client/game/shardfile/worldScenes.ts')?.entry).toContain('section world/scenes');
     expect(byModule.get('src/client/game/shardfile/clientForestPage.ts')?.register).toBe('silly G571');
     expect(byModule.get('src/server/game/shardfile/nativeAssemblyHosts.ts')?.entry).toBe('section held/melee');
