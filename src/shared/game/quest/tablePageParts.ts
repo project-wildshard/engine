@@ -46,6 +46,8 @@ interface PageEntry {
   readonly equipment?: { readonly ranged: string; readonly animals: string; readonly sounds: string };
   readonly figures?: { readonly file?: string; readonly draws: string; readonly catalogue?: string; readonly models?: string }; readonly reference?: string;
   readonly spawns?: readonly { readonly id: string; readonly spawn: string }[];
+  // HOST-AUDIT HA19 (lane dw-quest-rows, format 0.120): the page's continuation, quest world and owned places reference
+  readonly continuation?: true; readonly world?: { readonly ambient?: string }; readonly referenceOwner?: true;
 }
 interface PageRow { readonly id: string; readonly entry?: PageEntry }
 
@@ -63,10 +65,11 @@ export function withTablePages(features: readonly ClientFeatureRow[], section: u
     rows.push({ kind: 'quest.chapter-view', table: id, ...entry });
   }
   for (const { id, entry = {} } of pages) {
-    const { spawns = [], ...owners } = entry;
+    const { spawns = [], continuation: _continuation, world: _world, referenceOwner: _owner, ...owners } = entry;
     if (features.some(row => (row.kind === 'quest.composition' && row.id === id) || (row.kind === 'quest.spawns' && (row.quest === id || spawns.some(spawn => spawn.id === row.id)))))
       throw new Error(`Quest page ${id} is named by both its table entry and a plan row`);
     rows.push({ kind: 'quest.composition', id, table: id, ...owners });
+    rows.push(...pageEntryRows(features, id, entry));
     for (const spawn of spawns) {
       if (!(quests?.spawns ?? []).some(row => row.id === spawn.spawn)) throw new Error(`Quest page ${id} draws table spawn ${spawn.spawn}, which quests/quests does not declare`);
       if (owners.equipment === undefined) throw new Error(`Quest page ${id} draws spawns without its equipment`);
@@ -74,6 +77,20 @@ export function withTablePages(features: readonly ClientFeatureRow[], section: u
     }
   }
   return [...features, ...rows];
+}
+
+/** HOST-AUDIT HA19 (lane dw-quest-rows, format 0.120): the continuation, quest world and places reference rows a page's
+ *  entry stands, each the very row the plan held; a plan that also names one refuses. */
+function pageEntryRows(features: readonly ClientFeatureRow[], id: string, entry: PageEntry): ClientFeatureRow[] {
+  const rows: ClientFeatureRow[] = [];
+  if (entry.continuation === true) rows.push({ kind: 'quest.continuation', table: id });
+  if (entry.world !== undefined) rows.push({ kind: 'quest.world', table: id, ...entry.world });
+  if (entry.referenceOwner === true) {
+    if (entry.reference === undefined) throw new Error(`Quest page ${id} owns a places reference it does not publish to`);
+    rows.push({ kind: 'quest.reference', id: entry.reference });
+  }
+  for (const row of rows) if (features.some(feature => feature.kind === row.kind)) throw new Error(`Quest page ${id}'s ${row.kind} is named by both its table entry and a plan row`);
+  return rows;
 }
 
 interface ChapterViewRow { readonly id: string; readonly entry: { readonly arena: string; readonly fight: string; readonly taming?: string } }

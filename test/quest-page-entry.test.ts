@@ -33,3 +33,21 @@ test('quest-page: the entry and a plan row never both install one page', () => {
 test('quest-page: an entry spawn names a declared table spawn', () => {
   expect(() => withTablePages([], section({ equipment: EQUIPMENT, spawns: [{ id: 'gate.spawns', spawn: 'dawn' }] }))).toThrow(/dawn/);
 });
+
+// HOST-AUDIT HA19 (lane dw-quest-rows, format 0.120): the entry also stands the page's continuation, its quest world and
+// the places reference it publishes to, each the very row the plan held (Driftwood's `entries` build)
+test('dw-quest-rows: the entry stands the continuation, world and reference rows', () => {
+  const entry = { reference: 'gate.places', figures: { draws: 'gate.draws' }, continuation: true, world: { ambient: 'gate.flock' }, referenceOwner: true };
+  expect(withTablePages([OTHER], section(entry))).toEqual([OTHER,
+    { kind: 'quest.composition', id: 'gate.page', table: 'gate.page', reference: 'gate.places', figures: { draws: 'gate.draws' } },
+    { kind: 'quest.continuation', table: 'gate.page' }, { kind: 'quest.world', table: 'gate.page', ambient: 'gate.flock' },
+    { kind: 'quest.reference', id: 'gate.places' }]);
+  expect(withTablePages([], section({ world: {} }))).toEqual([{ kind: 'quest.composition', id: 'gate.page', table: 'gate.page' }, { kind: 'quest.world', table: 'gate.page' }]);
+});
+
+test('dw-quest-rows: the entry and a plan row never both stand one of the three', () => {
+  expect(() => withTablePages([{ kind: 'quest.continuation', table: 'gate.page' }], section({ continuation: true }))).toThrow(/both/);
+  expect(() => withTablePages([{ kind: 'quest.world', file: 'quests/page.json' }], section({ world: {} }))).toThrow(/both/);
+  expect(() => withTablePages([{ kind: 'quest.reference', id: 'gate.places' }], section({ reference: 'gate.places', referenceOwner: true }))).toThrow(/both/);
+  expect(() => withTablePages([], section({ referenceOwner: true }))).toThrow(/reference/);
+});
