@@ -23,3 +23,10 @@ every row carries `arena`, so neither worked.
 
 `room-frame-bytes`' armed-room digest is re-taken: the room now
 stands those brain rows. The plain world's digest holds.
+
+Later, main ci (3631c255c) went red on `encounter-brain-timed-world-as`.
+`timedWorld` asserted that the pin's own world runs the old timed law,
+but r25 runs `timed` on and ships no old law. The pin's world is now
+the brain's, and the lent AS law still has to play it tick for tick;
+only a named off build is held to "no brain". All seven timed-world
+files pass.

@@ -64,7 +64,9 @@ export async function timedWorld(lent: LentProgram | undefined, folders: { reado
   let restored: NativeHeadlessResident | undefined;
   try {
     // the old world runs the old law, the other its brain (lent, or the on build's own)
-    if (withOld) expect(patrolOf(old.host)?.brain, 'old world').toBeUndefined();
+    // lane f114: from Nalati r25 the pin runs `timed` on and ships no old law, so the pin's own world is the brain's,
+    // and the lent law must play it tick for tick; only a named off build is the old law's
+    if (withOld && folders.old !== undefined) expect(patrolOf(old.host)?.brain, 'old world').toBeUndefined();
     expect(patrolOf(brain.host)?.brain, 'brain world').toBeDefined();
     for (const { host } of withOld ? [old, brain] : [brain]) { host.addPlayer('bot:1'); void host.dayClock?.set('night'); }
     let riders = 0, savedAt = -1;
