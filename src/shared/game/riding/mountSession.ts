@@ -43,12 +43,14 @@ export function mountSessionOf(shard: Pick<Shardfile, 'rows'>): { readonly speci
   return null;
 }
 
-/** A mount's ride speeds (trot and canter, when it has none, at the gait below), its thrown hit and its road lines. */
+/** A mount's ride speeds (trot and canter, when it has none, at the gait below), its thrown hit (or its session's, for a
+ *  mount whose server never throws its rider) and its road lines. */
 export function mountRideProfile(mount: MountRow, tags: unknown): Pick<RideSessionRows, 'profile' | 'roads'> {
   const { walk, gallop } = mount.gaits, trot = mount.gaits.trot ?? walk, canter = mount.gaits.canter ?? trot;
-  if (mount.thrown === undefined) throw new Error('A ride session needs its mount\'s thrown hit');
+  const thrown = mount.thrown ?? mount.session?.thrown;
+  if (thrown === undefined) throw new Error('A ride session needs a thrown hit');
   const roads = mount.roads === undefined ? [] : taggedRoads(tags, mount.roads).map(line => line.map(([x, z]): [number, number] => [x, z]));
-  return { profile: { speeds: { walk, trot, canter, gallop }, thrownDamage: mount.thrown.damage, thrownLabel: mount.thrown.label }, roads };
+  return { profile: { speeds: { walk, trot, canter, gallop }, thrownDamage: thrown.damage, thrownLabel: thrown.label }, roads };
 }
 
 /** The page's session rows: a mount session's (`file` null), or a session file's, whose speeds, thrown hit and roads,

@@ -38,6 +38,9 @@ test('HA17: the page rides a mount session with the mount\'s speeds, thrown hit 
   expect(gaited.profile.speeds).toEqual({ walk: 1.5, trot: 4, canter: 7, gallop: 11 });
   expect(gaited.roads).toEqual([]);
   expect(() => pageRidingRows(shard({ id: 'wolf' }), TAGS, null)).toThrow('needs its file or a mount session');
+  // a mount whose server never throws its rider: the page's thrown hit is the session's
+  const { thrown: _thrown, ...serverless } = horse({ session: { ...SESSION, thrown: { damage: 9, label: 'Down' } } }).mount ?? { gaits: { walk: 1, gallop: 2 } };
+  expect(pageRidingRows(shard({ id: 'horse', mount: serverless }), TAGS, null).profile).toMatchObject({ thrownDamage: 9, thrownLabel: 'Down' });
 });
 
 test('HA17: a session file without speeds or roads takes the mount\'s; one with them is read as written', () => {

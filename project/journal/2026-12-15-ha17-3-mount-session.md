@@ -14,3 +14,5 @@ chapters' bonded feat read the mount session when there is no file. The
 Explorer's specimen with no seat file is seated by its species' session figure.
 
 Test: test/mount-session.test.ts (3, about 0.7 s).
+
+A session may carry the page's thrown hit for a mount with none (format c55bbbe4): Nalati's server never throws a rider.
