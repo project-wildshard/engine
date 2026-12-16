@@ -1,8 +1,17 @@
 diff --git a/package.json b/package.json
-index 299a7b63..99aa4313 100644
+index 299a7b63..8493bbbc 100644
 --- a/package.json
 +++ b/package.json
-@@ -189,7 +189,9 @@
+@@ -92,6 +92,8 @@
+     "./clientTrails": "./src/format/clientTrails.ts",
+     "./collectionDisplay": "./src/format/collectionDisplay.ts",
+     "./colourFunction": "./src/format/colourFunction.ts",
++    "./colourLowering": "./src/format/colour-lowering.ts",
++    "./postLowering": "./src/format/post-lowering.ts",
+     "./colourLut": "./src/format/colourLut.ts",
+     "./commonsCosts": "./src/format/commonsCosts.ts",
+     "./compendiumRows": "./src/format/compendiumRows.ts",
+@@ -189,7 +191,9 @@
      "./heldEquipment": "./src/format/heldEquipment.ts",
      "./heldFinishes": "./src/format/heldFinishes.ts",
      "./heldGear": "./src/format/heldGear.ts",
@@ -14,7 +23,7 @@ index 299a7b63..99aa4313 100644
      "./heldView": "./src/format/heldView.ts",
      "./heldWeaponDocuments": "./src/format/heldWeaponDocuments.ts",
 diff --git a/src/format/clientPlan.ts b/src/format/clientPlan.ts
-index af345df8..b3f22498 100644
+index af345df8..3e139186 100644
 --- a/src/format/clientPlan.ts
 +++ b/src/format/clientPlan.ts
 @@ -21,6 +21,12 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
@@ -30,7 +39,26 @@ index af345df8..b3f22498 100644
  /** A page-mode texture cap (game/shard/pagePolicy pageModeCap): inputs through `through` are held to `max`. */
  const PageCapSchema = v.strictObject({ through: v.pipe(finite, v.minValue(0)), max: v.pipe(finite, v.minValue(0)) });
  const attribute = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[_a-zA-Z][_a-zA-Z0-9]*$/u));
-@@ -114,16 +120,20 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+@@ -44,6 +50,8 @@ export const RuntimeBoundsSchema: v.GenericSchema<RuntimeBounds> = v.pipe(v.stri
+   outer: v.strictObject({ maxAbsXZ: v.pipe(finite, v.minValue(0)), floor: finite }),
+ }), v.check(row => row.x[0] < row.x[1] && row.z[0] < row.z[1], 'ordered play bounds'));
+ /** Client-only declarations select compiled platform features, never modules, owners or property paths. */
++const pageInterior = v.strictObject({ file: label, cap: v.strictObject({ shard: v.nullable(PageCapSchema), grid: v.nullable(PageCapSchema) }),
++  spots: v.exactOptional(v.strictObject({ ranged: label, zone: id, fade: finite, max: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(256)) })) })
+ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeatureRow> = v.variant('kind', [
+   v.strictObject({ kind: v.literal('strings.register') }),
+   v.strictObject({ kind: v.literal('content.catalogue'), quests: v.boolean(), finishes: v.boolean(),
+@@ -105,25 +113,27 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+   v.strictObject({kind:v.literal('look.painterly'),shadeTint:rgb,rimColor:rgb,wind:v.strictObject({x:finite,z:finite,strength:finite})}),
+   v.strictObject({ kind: v.literal('audio.scene') }),
+   // G571: a shard's declared forest page (and its cave at the page-mode texture cap), its weather and its ambient life
+-  v.strictObject({ kind: v.literal('world.forest-page'), file: label, cave: v.exactOptional(v.strictObject({ file: label,
+-    cap: v.strictObject({ shard: v.nullable(PageCapSchema), grid: v.nullable(PageCapSchema) }),
+-    spots: v.exactOptional(v.strictObject({ ranged: label, zone: id, fade: finite, max: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(256)) })) })) }),
++  v.strictObject({ kind: v.literal('world.forest-page'), file: label, cave: v.exactOptional(pageInterior) }),
+   v.strictObject({ kind: v.literal('weather.forest'), file: label, owner: v.exactOptional(id), hud: v.exactOptional(v.literal(true)) }),
+   v.strictObject({ kind: v.literal('page.life'), file: label, ranged: label, object: v.exactOptional(id) }),
+   v.strictObject({ kind: v.literal('held.ranged-page'), file: label, shadowBatch: v.exactOptional(v.strictObject({ shard: v.boolean(), grid: v.boolean() })) }),
    v.strictObject({ kind: v.literal('arena-room.entry'), owner: id, claims: id, reward: id, publish: id, equipment: v.exactOptional(v.literal('held-finishes')) }),
    v.strictObject({ kind: v.literal('taming.entry'), riding: id, publish: id, object: v.exactOptional(id) }),
    v.strictObject({ kind: v.literal('elite.entry'), owner: id, adventure: id, body: id, rock: v.strictObject({ x: finite, z: finite, top: finite }), taming: v.exactOptional(id) }),
@@ -57,7 +85,24 @@ index af345df8..b3f22498 100644
    v.strictObject({kind:v.literal('world.water'),rows:v.pipe(v.array(v.union([v.strictObject({id,surface:WaterSurfaceSchema,geometry:v.pipe(v.string(),v.minLength(1),v.maxLength(256))}),v.strictObject({id,surface:WaterSurfaceSchema,draw:WaterDrawSchema})])),v.minLength(1),v.maxLength(8),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length))}),
    v.strictObject({ kind: v.literal('world.scenes') }),
    v.strictObject({ kind: v.literal('world.baked'), rows: v.pipe(v.array(BakedTilesSchema), v.minLength(1), v.maxLength(4), v.check(rows => new Set(rows.map(row => row.id)).size === rows.length, 'unique baked tile ids')) }),
-@@ -182,13 +192,13 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+@@ -138,6 +148,8 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+       v.strictObject({kind:v.literal('timed-riders'),owner:id}),v.strictObject({kind:v.literal('world-weather'),owner:id}),
+       v.strictObject({kind:v.literal('arena-room'),owner:id}),
+     ])) }),v.check(row=>row.objects===undefined||row.source===undefined,'Debug exposure requires one concrete source')),
++  // HOST-AUDIT HA12 (ha12-3): `world.forest-page`'s successor, no zone noun: the page and its optional interior (cave shell)
++  v.strictObject({ kind: v.literal('world.scene-page'), file: label, interior: v.exactOptional(pageInterior) }),
+ ]);
+ /** Rows are unordered. Phase, rank and lifetime belong exclusively to the compiled registry. */
+ export const ClientPlanSchema: v.GenericSchema<unknown, ClientPlan> = v.pipe(v.unknown(), v.check(isJsonData, 'Client plan requires plain JSON'), v.strictObject({ version: v.literal(1), features: v.pipe(v.array(ClientFeatureSchema), v.maxLength(64)) }),
+@@ -176,19 +188,20 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+   number, number]; rimColor: [number, number, number]; wind: { x: number; z: number; strength: number; }; } | {
+   kind: 'audio.scene'; } | { kind: 'world.forest-page'; file: string; cave?: { file: string; cap: { shard: ({
+   through: number; max: number; }) | null; grid: ({ through: number; max: number; }) | null; }; spots?: {
+-  ranged: string; zone: string; fade: number; max: number; }; }; } | { kind: 'weather.forest'; file: string;
++  ranged: string; zone: string; fade: number; max: number; }; }; } | { kind: 'world.scene-page'; file: string; interior?: { file: string; cap: { shard: ({ through: number; max: number; }) |
++  null; grid: ({ through: number; max: number; }) | null; }; spots?: { ranged: string; zone: string; fade: number; max: number; }; }; } | { kind: 'weather.forest'; file: string;
+   owner?: string; hud?: true; } | { kind: 'page.life'; file: string; ranged: string; object?: string; } | {
+   kind: 'held.ranged-page'; file: string; shadowBatch?: { shard: boolean; grid: boolean; }; } | { kind:
    'arena-room.entry'; owner: string; claims: string; reward: string; publish: string; equipment?:
    'held-finishes'; } | { kind: 'taming.entry'; riding: string; publish: string; object?: string; } | { kind:
    'elite.entry'; owner: string; adventure: string; body: string; rock: { x: number; z: number; top: number; };
@@ -77,7 +122,15 @@ index af345df8..b3f22498 100644
    id: string; surface: v.InferInput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferInput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferInput<typeof BakedSourceSchema>;
    desktop: v.InferInput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number; floor?:
-@@ -242,13 +252,13 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+@@ -236,19 +249,20 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+   number, number]; rimColor: [number, number, number]; wind: { x: number; z: number; strength: number; }; } | {
+   kind: 'audio.scene'; } | { kind: 'world.forest-page'; file: string; cave?: { file: string; cap: { shard: ({
+   through: number; max: number; }) | null; grid: ({ through: number; max: number; }) | null; }; spots?: {
+-  ranged: string; zone: string; fade: number; max: number; }; }; } | { kind: 'weather.forest'; file: string;
++  ranged: string; zone: string; fade: number; max: number; }; }; } | { kind: 'world.scene-page'; file: string; interior?: { file: string; cap: { shard: ({ through: number; max: number; }) |
++  null; grid: ({ through: number; max: number; }) | null; }; spots?: { ranged: string; zone: string; fade: number; max: number; }; }; } | { kind: 'weather.forest'; file: string;
+   owner?: string; hud?: true; } | { kind: 'page.life'; file: string; ranged: string; object?: string; } | {
+   kind: 'held.ranged-page'; file: string; shadowBatch?: { shard: boolean; grid: boolean; }; } | { kind:
    'arena-room.entry'; owner: string; claims: string; reward: string; publish: string; equipment?:
    'held-finishes'; } | { kind: 'taming.entry'; riding: string; publish: string; object?: string; } | { kind:
    'elite.entry'; owner: string; adventure: string; body: string; rock: { x: number; z: number; top: number; };
@@ -97,6 +150,66 @@ index af345df8..b3f22498 100644
    id: string; surface: v.InferOutput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferOutput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferOutput<typeof BakedSourceSchema>;
    desktop: v.InferOutput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number;
+diff --git a/src/format/colour-lowering.ts b/src/format/colour-lowering.ts
+new file mode 100644
+index 00000000..fd459717
+--- /dev/null
++++ b/src/format/colour-lowering.ts
+@@ -0,0 +1,54 @@
++/**
++ * HOST-AUDIT HA7 (G5, lane ha7-3): a colour function's home is a `look.materials` graph entry with its `lowering`, the
++ * `locals` and `layout` that fix the program text a `look/colour-functions` entry lowered to. Its name is the material
++ * host's (the declaration it replaces) and its input the graph's sole param, so the entry carries neither.
++ */
++import { array, maxLength, picklist, pipe, strictObject, string } from 'valibot'
++
++import { parseColourFunction } from './colourFunction.ts'
++
++import type { ColourFunctionRow } from './colourFunction.ts'
++import type { GraphIr } from './materialGraph.ts'
++import type { GenericSchema } from 'valibot'
++
++/** How a lowered colour graph becomes program text: the nodes kept as locals, and the spacing. */
++interface ColourLowering {
++  readonly locals: readonly string[]
++  readonly layout: 'compact' | 'lines' | 'spaced'
++}
++
++/** A graph material entry with a lowering. */
++interface LoweredGraph {
++  readonly graph: Readonly<GraphIr>
++  readonly lowering: Readonly<ColourLowering>
++}
++
++/** The colour function's local cap (the section's). */
++const LOCALS = 32
++
++/** A lowering: at most 32 locals and the three layouts; each local is checked as the section's (`loweredColourFunction`). */
++const LocalsSchema = pipe(array(string()), maxLength(LOCALS))
++const ColourLoweringSchema: GenericSchema<ColourLowering, ColourLowering> =
++  strictObject({
++    locals: LocalsSchema,
++    layout: picklist(['compact', 'lines', 'spaced']),
++  })
++
++/** A lowered look material as the colour function `name`: the row a `look/colour-functions` entry was. Throws where the
++ * pair is no pure colour function (the section's own checks). */
++function loweredColourFunction(
++  entry: Readonly<LoweredGraph>,
++  name: string,
++): ColourFunctionRow {
++  const [input = ''] = Object.keys(entry.graph.params ?? {})
++  return parseColourFunction({
++    name,
++    input,
++    locals: [...entry.lowering.locals],
++    layout: entry.lowering.layout,
++    graph: entry.graph,
++  })
++}
++
++export type { ColourLowering, LoweredGraph }
++export { ColourLoweringSchema, loweredColourFunction }
 diff --git a/src/format/creature-mount-session.ts b/src/format/creature-mount-session.ts
 new file mode 100644
 index 00000000..1731089e
@@ -621,6 +734,181 @@ index 28a5d35a..bea570d8 100644
      } & {
          id?: string;
          name?: string;
+diff --git a/src/format/feature-sides.ts b/src/format/feature-sides.ts
+index 1764f783..4c902879 100644
+--- a/src/format/feature-sides.ts
++++ b/src/format/feature-sides.ts
+@@ -81,6 +81,7 @@ const CLIENT_FEATURE_SIDES: Readonly<Record<ClientFeatureKind, SideEntry>> =
+     'world.bind-sets': VIEW,
+     'world.dressing': COLLISION,
+     'world.forest-page': COLLISION,
++    'world.scene-page': COLLISION,
+     'world.meadow': VIEW,
+     'world.movers': both('movers'),
+     'world.paths': COLLISION,
+diff --git a/src/format/format-migrate.ts b/src/format/format-migrate.ts
+index c08d6d7b..266adbea 100644
+--- a/src/format/format-migrate.ts
++++ b/src/format/format-migrate.ts
+@@ -95,6 +95,10 @@ function admitOriginal(files: Files, hash: Hash, to: string): Admitted {
+ 
+ const MOUNT = /^mounts\/.*\.json$/u
+ 
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++
+ /** Each JSON cook mount under `mounts/`, parsed, with its text as read (to write back only what a step changed). */
+ function readMounts(
+   files: Files,
+@@ -164,14 +168,35 @@ function writeMeasured(
+   }
+ }
+ 
++/** HA7 (lane ha7-4): each named JSON file the copy holds (`blobs/json/<hash>.json`), parsed, by name; read only. */
++function readNamed(files: Files, index: unknown): ReadonlyMap<string, unknown> {
++  const named = new Map<string, unknown>()
++  const rows =
++    isRecord(index) && Array.isArray(index['files']) ? index['files'] : []
++  for (const row of rows) {
++    const name: unknown = isRecord(row) ? row['name'] : undefined
++    const hash: unknown = isRecord(row) ? row['hash'] : undefined
++    const bytes =
++      typeof hash === 'string'
++        ? files.get(`blobs/json/${hash}.json`)
++        : undefined
++    if (typeof name === 'string' && bytes !== undefined && !named.has(name)) {
++      const value: unknown = JSON.parse(new TextDecoder().decode(bytes))
++      named.set(name, value)
++    }
++  }
++  return named
++}
++
+ /** A fresh copy of the original's index and sections for one pass. */
+ function readShard(
+   files: Files,
+   admitted: Readonly<Admitted>,
+-): Pick<MigratingShard, 'index' | 'sections'> {
++): Pick<MigratingShard, 'index' | 'sections' | 'named'> {
+   return {
+     index: structuredClone(admitted.index),
+     sections: readSections(files, admitted.index),
++    named: readNamed(files, admitted.index),
+   }
+ }
+ 
+diff --git a/src/format/format-migration-colour.ts b/src/format/format-migration-colour.ts
+new file mode 100644
+index 00000000..ac2e15ca
+--- /dev/null
++++ b/src/format/format-migration-colour.ts
+@@ -0,0 +1,105 @@
++// oxlint-disable typescript/prefer-readonly-parameter-types -- a step edits the shard it is handed, in place
++/**
++ * HOST-AUDIT HA7 (G5, lane ha7-3): a colour function's home is a `look/look` `look.materials` graph entry. Each
++ * `look/colour-functions` entry becomes `look.materials[<id>]`: `{ family: 'graph', graph, lowering: { locals, layout } }`.
++ * The function's `name` is the material host's (the declaration it replaces) and its `input` the graph's sole param, so
++ * the entry needs neither; `locals` and `layout` fix the program text, so the engine lowers the same program from either.
++ *
++ * It fills, never moves: an id is written only while `look.materials` has none of that name, and the section stays
++ * until HA7's delete step (D). A same-version repair: format 0.118 admits the lowered entry. `affects: []`: while the
++ * section stays the engine reads it, and the material lowers to the same program text (the engine's ha7-3 test).
++ */
++import { safeParse } from 'valibot'
++
++import { ColourFunctionSchema } from './colourFunction.ts'
++import { fitsSourceBytes } from './format-migration-fit.ts'
++import { MaterialsSchema } from './materials.ts'
++
++import type { FormatMigration, MigratingShard } from './format-migrations.ts'
++
++type JsonRecord = Record<string, unknown>
++
++const CURRENT = '0.1.0.6'
++const LOOK = 'look/look'
++const SECTION = 'look/colour-functions'
++const NONE = 0
++
++function isRecord(value: unknown): value is JsonRecord {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++
++/** `look/look`'s look, when it has one. */
++function lookOf(shard: Readonly<MigratingShard>): JsonRecord | undefined {
++  const section = shard.sections.get(LOOK)
++  const look = isRecord(section) ? section['look'] : undefined
++  return isRecord(look) ? look : undefined
++}
++
++/** A section row as its lowered material entry, when the row is an admitted colour function. */
++function entryOf(row: unknown): JsonRecord | undefined {
++  const parsed = safeParse(ColourFunctionSchema, row)
++  if (!parsed.success || !isRecord(row)) {
++    return undefined
++  }
++  const { locals, layout } = parsed.output
++  // The authored graph as it was written (the parse fills defaults), so the entry holds the section's bytes
++  return { family: 'graph', graph: row['graph'], lowering: { locals, layout } }
++}
++
++/** The lowered entries the section's functions become, for the ids the catalogue does not hold (a function id that is
++ * no material id, or a graph the catalogue refuses, stays in the section). */
++function fills(shard: Readonly<MigratingShard>): Record<string, JsonRecord> {
++  const look = lookOf(shard)
++  const book = shard.sections.get(SECTION)
++  const held = isRecord(look?.['materials']) ? look['materials'] : {}
++  if (look === undefined || !isRecord(book)) {
++    return {}
++  }
++  return Object.fromEntries(
++    Object.entries(book).flatMap(
++      ([id, row]: readonly [string, unknown]): [string, JsonRecord][] => {
++        const entry = id in held ? undefined : entryOf(row)
++        return entry !== undefined &&
++          safeParse(MaterialsSchema, { [id]: entry }).success
++          ? [[id, entry]]
++          : []
++      },
++    ),
++  )
++}
++
++/** The catalogue with the fills, when `look/look` still fits the source byte cap with them. */
++function filled(shard: Readonly<MigratingShard>): JsonRecord | undefined {
++  const added = fills(shard)
++  const section = shard.sections.get(LOOK)
++  const look = lookOf(shard)
++  if (Object.keys(added).length === NONE || !isRecord(section) || !look) {
++    return undefined
++  }
++  const held = isRecord(look['materials']) ? look['materials'] : {}
++  const materials = { ...held, ...added }
++  return fitsSourceBytes(shard, LOOK, {
++    ...section,
++    look: { ...look, materials },
++  })
++    ? materials
++    : undefined
++}
++
++/** HA7: a `look/colour-functions` entry becomes a lowered `look.materials` graph of the same id. */
++const colourFunctions: FormatMigration = {
++  id: 'ha7-colour-functions',
++  to: CURRENT,
++  touches: 'data',
++  affects: [],
++  apply: (shard: MigratingShard): void => {
++    const look = lookOf(shard)
++    const materials = filled(shard)
++    if (look !== undefined && materials !== undefined) {
++      look['materials'] = materials
++    }
++  },
++  repairs: (shard: MigratingShard): boolean => filled(shard) !== undefined,
++}
++
++export { colourFunctions }
 diff --git a/src/format/format-migration-population.ts b/src/format/format-migration-population.ts
 index 78ff3acc..1787750e 100644
 --- a/src/format/format-migration-population.ts
@@ -634,6 +922,184 @@ index 78ff3acc..1787750e 100644
      migration: undefined,
      uses: (shard: Readonly<{ index: unknown }>): boolean => {
        const { index } = shard
+diff --git a/src/format/format-migration-post.ts b/src/format/format-migration-post.ts
+new file mode 100644
+index 00000000..366f8bc9
+--- /dev/null
++++ b/src/format/format-migration-post.ts
+@@ -0,0 +1,93 @@
++// oxlint-disable typescript/prefer-readonly-parameter-types -- a step edits the shard it is handed, in place
++/**
++ * HOST-AUDIT HA7 (G5, G27, lane ha7-4): a named `look/post.json` post-graph look's home is `look/look`: a lowered
++ * `look.post` entry, `look.style.chain` rows (its bloom side, its graph pass and uniforms) and `look.painted` (its painted
++ * world). The rows are `postLookRows` of the file; `postLookOf` gives the engine the same row back.
++ *
++ * It fills, never moves: the rows are written only while the look has a style with no chain, no `look.post` entries
++ * and no `look.painted`, and the file stays until HA7's delete step (D). It reads the file through `named` (the runner's
++ * named JSON files); where a runner has none it does nothing. A same-version repair: format 0.118 admits the rows.
++ * `affects: []`: the engine draws the same row from either home (the engine's ha7-4 test).
++ */
++import { fitsSourceBytes } from './format-migration-fit.ts'
++import { postLookRows } from './post-lowering.ts'
++
++import type { FormatMigration, MigratingShard } from './format-migrations.ts'
++import type { PostLookRows } from './post-lowering.ts'
++
++type JsonRecord = Record<string, unknown>
++
++const CURRENT = '0.1.0.6'
++const LOOK = 'look/look'
++const FILE = 'look/post.json'
++const NONE = 0
++
++function isRecord(value: unknown): value is JsonRecord {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++
++/** `look/look`'s look, when it has one. */
++function lookOf(shard: Readonly<MigratingShard>): JsonRecord | undefined {
++  const section = shard.sections.get(LOOK)
++  const look = isRecord(section) ? section['look'] : undefined
++  return isRecord(look) ? look : undefined
++}
++
++/** Whether the index names the named file. */
++function namesFile(index: unknown): boolean {
++  const files = isRecord(index) ? index['files'] : undefined
++  return (
++    Array.isArray(files) &&
++    files.some(
++      (file: unknown): boolean => isRecord(file) && file['name'] === FILE,
++    )
++  )
++}
++
++/** The look with the file's rows, when the look holds none of them yet and `look/look` still fits the source cap. */
++function filled(shard: Readonly<MigratingShard>): JsonRecord | undefined {
++  const section = shard.sections.get(LOOK)
++  const look = lookOf(shard)
++  const style = look?.['style']
++  const post = look?.['post']
++  const free =
++    look !== undefined &&
++    isRecord(style) &&
++    style['chain'] === undefined &&
++    look['painted'] === undefined &&
++    (post === undefined || (Array.isArray(post) && post.length === NONE))
++  const rows: PostLookRows | undefined =
++    free && namesFile(shard.index)
++      ? postLookRows(shard.named?.get(FILE))
++      : undefined
++  if (rows === undefined || !isRecord(section) || !isRecord(style)) {
++    return undefined
++  }
++  const next = {
++    ...look,
++    post: rows.post,
++    style: { ...style, chain: rows.chain },
++    ...(rows.painted === undefined ? {} : { painted: rows.painted }),
++  }
++  return fitsSourceBytes(shard, LOOK, { ...section, look: next })
++    ? next
++    : undefined
++}
++
++/** HA7: a `look/post.json` post-graph look becomes `look/look` rows. */
++const postGraphFile: FormatMigration = {
++  id: 'ha7-post',
++  to: CURRENT,
++  touches: 'data',
++  affects: [],
++  apply: (shard: MigratingShard): void => {
++    const next = filled(shard)
++    const section = shard.sections.get(LOOK)
++    if (next !== undefined && isRecord(section)) {
++      section['look'] = next
++    }
++  },
++  repairs: (shard: MigratingShard): boolean => filled(shard) !== undefined,
++}
++
++export { postGraphFile }
+diff --git a/src/format/format-migration-style.ts b/src/format/format-migration-style.ts
+index 51c94835..dccbe9b7 100644
+--- a/src/format/format-migration-style.ts
++++ b/src/format/format-migration-style.ts
+@@ -194,8 +194,9 @@ const lookStyle: FormatMigration = {
+   id: 'ha7-look-style',
+   to: CURRENT,
+   touches: 'data',
+-  // Codex HA11 r2: the engine reads none of it yet, so the cook's preparation stays good
+-  affects: [],
++  // Lane ha7-3: the engine reads the style now (the painterly preset, engine plan/ha7-2), so a fill can change look/look's
++  // drawn light where the old row goes: the cook prepares again (was `[]` while no engine read it, Codex HA11 r2)
++  affects: ['render'],
+   apply: (shard: MigratingShard): void => {
+     const look = styleless(shard)
+     const style = styleFor(shard)
+@@ -286,8 +287,8 @@ const STYLE_DEPRECATIONS: readonly StyleDeprecation[] = [
+     path: 'the look/post.json named post-graph look (HOST-AUDIT HA7, G5 and G27)',
+     since: CURRENT,
+     replacement:
+-      'look.style.chain with look.post graph passes, tone and screen states',
+-    migration: undefined,
++      'look.style.chain with a lowered look.post graph pass, and look.painted for its painted world',
++    migration: 'ha7-post',
+     uses: (shard: Readonly<{ index: unknown }>): boolean =>
+       namesFile(shard.index, 'look/post.json'),
+   },
+@@ -296,8 +297,8 @@ const STYLE_DEPRECATIONS: readonly StyleDeprecation[] = [
+     path: 'section look/colour-functions (HOST-AUDIT HA7, G5)',
+     since: CURRENT,
+     replacement:
+-      'look.materials graphs (a lighting stage grade) or look.style.tone',
+-    migration: undefined,
++      'a look.materials graph of the same id with its lowering (locals, layout)',
++    migration: 'ha7-colour-functions',
+     uses: (
+       shard: Readonly<{ sections: ReadonlyMap<string, unknown> }>,
+     ): boolean => shard.sections.has('look/colour-functions'),
+diff --git a/src/format/format-migrations.ts b/src/format/format-migrations.ts
+index a823f5da..91ea7769 100644
+--- a/src/format/format-migrations.ts
++++ b/src/format/format-migrations.ts
+@@ -1,3 +1,4 @@
++import { colourFunctions } from './format-migration-colour.ts'
+ import { heldDay } from './format-migration-day-held.ts'
+ import { daySky } from './format-migration-day.ts'
+ import { DELETED_FIELD_IDS } from './format-migration-deleted.ts'
+@@ -24,6 +25,7 @@ import {
+ } from './format-migration-manifest.ts'
+ import { modelLibrary } from './format-migration-models.ts'
+ import { spawnPosts } from './format-migration-places.ts'
++import { postGraphFile } from './format-migration-post.ts'
+ import {
+   dropRuntimeTrust,
+   schemaSource,
+@@ -42,11 +44,13 @@ import {
+ } from './version.ts'
+ 
+ /** What a migration may read and rewrite: the parsed `shard.json`, each section by name and each JSON cook mount under
+- * `mounts/` by path. */
++ * `mounts/` by path. `named` (read only, HA7 lane ha7-4) is each named JSON file the runner holds, parsed, by name;
++ * a runner with no blobs leaves it out, and a step that needs it does nothing there. */
+ interface MigratingShard {
+   readonly index: Record<string, unknown>
+   readonly sections: Map<string, unknown>
+   readonly mounts: Map<string, unknown>
++  readonly named?: ReadonlyMap<string, unknown> | undefined
+ }
+ 
+ /** One step of the chain. `to` is the format version the step writes; it runs on every file below it. A repair step
+@@ -95,6 +99,8 @@ const FORMAT_MIGRATIONS: readonly FormatMigration[] = [
+   itemTemplates,
+   hudRowsStep,
+   lookStyle,
++  colourFunctions,
++  postGraphFile,
+   modelLibrary,
+   weatherClimate,
+   skyLeftovers,
 diff --git a/src/format/held-class-documents.ts b/src/format/held-class-documents.ts
 new file mode 100644
 index 00000000..0c517603
@@ -1455,6 +1921,89 @@ index 6d518b08..00f3e557 100644
    if (document['$comment'] !== contract.source)
      throw new Error(`Registered JSON defining binding differs: ${name}`)
    return document
+diff --git a/src/format/materials.ts b/src/format/materials.ts
+index 54f5a5c5..12f775a3 100644
+--- a/src/format/materials.ts
++++ b/src/format/materials.ts
+@@ -9,6 +9,8 @@ import {
+ 
+ import { GRAPH_ADMISSION_LIMITS, validateGraph, type GraphIr } from './materialGraph.ts';
+ import { isJsonData } from './json.ts';
++import { ColourLoweringSchema, loweredColourFunction } from './colour-lowering.ts';
++import type { ColourLowering } from './colour-lowering.ts';
+ import type { Shardfile } from './shardSchema.ts';
+ 
+ const graph = v.pipe(v.unknown(), v.rawTransform(({ dataset, addIssue, NEVER }): GraphIr => {
+@@ -20,6 +22,16 @@ const graph = v.pipe(v.unknown(), v.rawTransform(({ dataset, addIssue, NEVER }):
+   return checked.graph;
+ }));
+ const graphMaterial = v.strictObject({ family: v.literal('graph'), graph });
++/** HOST-AUDIT HA7 (lane ha7-3): a colour graph with its `lowering` (a `look/colour-functions` entry's home): a pure colour
++ *  function a material host swaps in by name, so it stays inline (D74's files are for draw graphs; this is a few nodes) */
++const COLOUR_PROBE = 'colourFunction';
++const LOWERED_REFUSAL = 'a lowered graph is one pure colour input/output with unique declared locals';
++type LoweredEntry = Readonly<{ family: 'graph'; graph: GraphIr; lowering: ColourLowering }>;
++/** Whether a lowered entry is a colour function (under a probe name: the host names it). */
++function lowersAsColour(entry: LoweredEntry): boolean {
++  try { loweredColourFunction(entry, COLOUR_PROBE); return true; } catch { return false; }
++}
++const loweredGraph = v.pipe(v.strictObject({ family: v.literal('graph'), graph, lowering: ColourLoweringSchema }), v.check<LoweredEntry, typeof LOWERED_REFUSAL>(lowersAsColour, LOWERED_REFUSAL));
+ /** a graph file: a JSON file of the product's library closure holding one material graph (validated with its bytes) */
+ const graphFile = v.strictObject({ family: v.literal('graph'), file: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u)) });
+ /** an engine-owned built-in preset: a family entry the engine re-expresses as graph IR (`familyPresetGraph`) */
+@@ -29,7 +41,7 @@ const graphPreset = v.strictObject({ family: v.literal('graph'), preset: FamilyM
+ const GRAPH_FILE_BYTES = GRAPH_ADMISSION_LIMITS.bytes;
+ const id = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9.-]*$/u), v.maxLength(128));
+ /** Authored material IDs select bounded platform presets or validated material graph data, never shader source. */
+-export const MaterialsSchema: v.GenericSchema<MaterialsRowsInput, MaterialsRows> = v.pipe(v.record(id, v.union([FamilyMaterialSchema, graphMaterial, graphFile, graphPreset])), v.check((rows) => Object.keys(rows).length <= 256, 'bounded material catalogue'));
++export const MaterialsSchema: v.GenericSchema<MaterialsRowsInput, MaterialsRows> = v.pipe(v.record(id, v.union([FamilyMaterialSchema, graphMaterial, graphFile, graphPreset, loweredGraph])), v.check((rows) => Object.keys(rows).length <= 256, 'bounded material catalogue'));
+ /** An admitted catalogue entry. */
+ export type MaterialEntry = v.InferOutput<typeof MaterialsSchema>[string];
+ 
+@@ -64,7 +76,7 @@ export const INLINE_GRAPH_REFUSAL = 'material catalogue holds no inline graph: t
+ /** The wire boundary (product admission): every graph of a built product's catalogue is a graph file or a preset. An
+  *  authored declaration may still hold inline graphs; the SDK lowers them before admission. */
+ export function inlineGraphRules(materials: Readonly<v.InferOutput<typeof MaterialsSchema>>): string[] {
+-  return Object.entries(materials).flatMap(([materialId, material]) => material.family === 'graph' && 'graph' in material ? [`material ${materialId}: ${INLINE_GRAPH_REFUSAL}`] : []);
++  return Object.entries(materials).flatMap(([materialId, material]) => material.family === 'graph' && 'graph' in material && !('lowering' in material) ? [`material ${materialId}: ${INLINE_GRAPH_REFUSAL}`] : []);
+ }
+ /** The texture params of the catalogue's graph files (their bytes from `bytes`; a missing or unreadable file names none). */
+ export function graphFileTextureRefs(materials: Readonly<v.InferOutput<typeof MaterialsSchema>>, bytes: (hash: string) => Uint8Array | undefined): string[] {
+@@ -324,24 +336,32 @@ export function materialCurveRules(source: Pick<Shardfile, 'look' | 'state' | 'r
+ export type MaterialsRowsInput = Record<string, (v.InferInput<typeof FamilyMaterialSchema>) | ({
+     family: 'graph';
+     graph: unknown;
+-}) | ({
++})  | ({
+     family: 'graph';
+     file: string;
+ }) | ({
+     family: 'graph';
+     preset: v.InferInput<typeof FamilyMaterialSchema>;
+     version: (typeof GRAPH_PRESET_VERSION);
++}) | ({
++    family: 'graph';
++    graph: unknown;
++    lowering: ColourLowering;
+ })>;
+ export type MaterialsRows = Record<string, (v.InferOutput<typeof FamilyMaterialSchema>) | ({
+     family: 'graph';
+     graph: GraphIr;
+-}) | ({
++})  | ({
+     family: 'graph';
+     file: string;
+ }) | ({
+     family: 'graph';
+     preset: v.InferOutput<typeof FamilyMaterialSchema>;
+     version: (typeof GRAPH_PRESET_VERSION);
++}) | ({
++    family: 'graph';
++    graph: GraphIr;
++    lowering: ColourLowering;
+ })>;
+ interface FamilyLooksRowsInputFields {
+     toon?: v.InferInput<typeof ToonLookSchema>;
 diff --git a/src/format/mountedSpecimenRows.ts b/src/format/mountedSpecimenRows.ts
 index 3d34b205..027dd907 100644
 --- a/src/format/mountedSpecimenRows.ts
@@ -1479,7 +2028,7 @@ index 3d34b205..027dd907 100644
      variant: string;
      tint: number;
 diff --git a/src/format/nativeAssembly.ts b/src/format/nativeAssembly.ts
-index 0c85d3f1..776b6107 100644
+index 0c85d3f1..cd3b2c43 100644
 --- a/src/format/nativeAssembly.ts
 +++ b/src/format/nativeAssembly.ts
 @@ -20,6 +20,8 @@ export type NativeAssemblyFeature =
@@ -1491,7 +2040,7 @@ index 0c85d3f1..776b6107 100644
      contracts?: NativeAssemblyRead; props?: NativeAssemblyRead; readSpots?: boolean; placed?: boolean; nativeFeats?: boolean; barter?: boolean; director?: boolean | string; restoring?: boolean }
    | { host: 'quest.chapter'; id: string; rows: NativeAssemblyRead; reward: unknown; population?: string }
    | { host: 'quest.kill-steps'; rows: NativeAssemblyRead; counters: NativeAssemblyRead }
-@@ -73,6 +75,14 @@ export interface NativeAssemblyPlan {
+@@ -73,6 +75,20 @@ export interface NativeAssemblyPlan {
    boot?: NativeAssemblyRead;
    /** A native riding world's field and its named masks. */
    field?: { rows: NativeAssemblyRead; pond: string };
@@ -1503,10 +2052,16 @@ index 0c85d3f1..776b6107 100644
 +   * `riding.environment` host's place.
 +   */
 +  environment?: NativeAssemblyRead;
++  /**
++   * HOST-AUDIT HA17 (0.118): the group runner, a read of the world's native group rows (creatures
++   * `NativeGroupRowsSchema`: its packs and herds, each run by its guest in the zone's module group step, the raid delay,
++   * the bounds and contacts). It stands in the `riding.groups` host's place, after the environment.
++   */
++  groups?: NativeAssemblyRead;
    features: NativeAssemblyFeature[];
  }
  
-@@ -91,7 +101,7 @@ const grants = v.pipe(v.array(grant), v.maxLength(MAX_GRANTS));
+@@ -91,7 +107,7 @@ const grants = v.pipe(v.array(grant), v.maxLength(MAX_GRANTS));
  /** The quest family's four hosts (FORMAT-PRUNE FP16, ONE-FORMAT OF17b3); `quest-server.ts` admits the same rows for the
   *  `server/quest` section (`quest-server-section.test.ts` holds the two together), and outlives this plan (FP21). */
  const QUEST_HOST_ROWS = [
@@ -1515,11 +2070,12 @@ index 0c85d3f1..776b6107 100644
      readSpots: flag, nativeFeats: flag, barter: flag, restoring: flag,
      // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
      placed: flag,
-@@ -144,6 +154,7 @@ export const NativeAssemblySchema: v.GenericSchema<unknown, NativeAssemblyPlan>
+@@ -144,6 +160,8 @@ export const NativeAssemblySchema: v.GenericSchema<unknown, NativeAssemblyPlan>
    collision: v.exactOptional(collisionSchema),
    entries: entriesSchema,
    boot: v.exactOptional(read), field: v.exactOptional(v.strictObject({ rows: read, pond: key })),
 +  environment: v.exactOptional(read),
++  groups: v.exactOptional(read),
    // FORMAT-PRUNE FP16: a plan may name no host; each family stands from its `server/*` section
    features: v.pipe(v.array(feature), v.maxLength(64)),
  }));
@@ -1798,6 +2354,452 @@ index 41633a9b..6ca1eb0a 100644
  ];
  
  /** Match both logical name and defining schema identity. An unregistered or
+diff --git a/src/format/post-lowering.ts b/src/format/post-lowering.ts
+new file mode 100644
+index 00000000..628648f8
+--- /dev/null
++++ b/src/format/post-lowering.ts
+@@ -0,0 +1,403 @@
++// oxlint-disable typescript/prefer-readonly-parameter-types, eslint/max-lines, eslint/max-statements, eslint/max-lines-per-function, unicorn/max-nested-calls -- valibot's rows are mutable types nothing here writes; the split, the join and their rules read as one
++/**
++ * HOST-AUDIT HA7 (G5, G27, lane ha7-4): a post-graph look's home is `look/look`, not a named `look/post.json`. Its one
++ * graph pass is a `look.post` entry: the post graph, with the `lowering` that fixes how the engine draws it (the pass
++ * and program ids, links, targets, draws, settings, outputs, the output the chain displays, the texture links the
++ * chain's bloom fills, the lent uniform set and its own scene pass). Its bloom side is the `look.style.chain` bloom
++ * pass (`threshold`, `smoothing`, `radius`, `levels` as params); its uniforms are the chain graph pass's params; its
++ * painted world is `look.painted` (the painterly host's rows, `PaintedWorldSchema`).
++ *
++ * `postLookRows` splits a row into those rows when they hold it whole (else undefined: the file stays); `postLookOf`
++ * joins them back into the row the engine's post-graph look draws. Plain data, no three.js.
++ */
++import {
++  array,
++  check,
++  custom,
++  exactOptional,
++  literal,
++  maxLength,
++  minLength,
++  pipe,
++  record,
++  regex,
++  safeParse,
++  strictObject,
++  string,
++} from 'valibot'
++
++import { isJsonData } from './json.ts'
++import { PostGraphLookSchema } from './postGraphLook.ts'
++
++import type { GenericSchema } from 'valibot'
++
++type JsonRecord = Record<string, unknown>
++
++/** How a lowered post pass is drawn: everything but its graph (valibot's mutable output shape). */
++// oxlint-disable-next-line typescript/consistent-type-definitions -- valibot's output rows are type literals
++type PostLowering = {
++  pass: string
++  program: string
++  name: string
++  links: string[]
++  targets: JsonRecord
++  draws: unknown[]
++  settings: JsonRecord
++  outputs: Record<string, string>
++  display: string
++  reads?: Record<string, 'bloom'>
++  live?: string
++  scene?: Record<string, never>
++}
++
++/** The generic rows a post-graph look becomes. */
++interface PostLookRows {
++  readonly post: readonly JsonRecord[]
++  readonly chain: readonly JsonRecord[]
++  readonly painted?: unknown
++}
++
++/** The look a post-graph look is read from. */
++interface PostLookSource {
++  readonly post?: readonly unknown[]
++  readonly style?: unknown
++  readonly painted?: unknown
++}
++
++const NONE = 0
++const ONE = 1
++/** `onePass`'s program row, and `lowered`'s drawing chain rows, by place. */
++const CODE = 3
++const DRAWN = 2
++const LINKS = 64
++const DRAWS = 16
++const ID = 128
++const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u
++/** The row's keys the rows hold; any other key keeps the file. */
++const HELD = new Set([
++  'passes',
++  'sides',
++  'composite',
++  'inputs',
++  'uniforms',
++  'live',
++  'scene',
++  'painted',
++])
++/** The bloom side's params, as the chain bloom pass's. */
++const BLOOM = ['threshold', 'smoothing', 'radius'] as const
++const LEVELS = 'levels'
++const SIDE = 'bloom'
++const TIERS = ['phone', 'desktop']
++
++const nameSchema = pipe(string(), regex(NAME))
++const json = custom<unknown>(isJsonData, 'plain JSON data')
++
++function isRecord(value: unknown): value is JsonRecord {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++
++/** A lowering: the pass's own rows, and the output it displays is one of its outputs. */
++const PostLoweringSchema: GenericSchema<PostLowering, PostLowering> = pipe(
++  strictObject({
++    pass: nameSchema,
++    program: nameSchema,
++    name: pipe(string(), minLength(ONE), maxLength(ID)),
++    links: pipe(array(nameSchema), maxLength(LINKS)),
++    targets: record(nameSchema, json),
++    draws: pipe(array(json), maxLength(DRAWS)),
++    settings: record(nameSchema, json),
++    outputs: record(nameSchema, nameSchema),
++    display: nameSchema,
++    reads: exactOptional(record(nameSchema, literal(SIDE))),
++    live: exactOptional(pipe(string(), minLength(ONE), maxLength(ID))),
++    scene: exactOptional(strictObject({})),
++  }),
++  check(
++    (row: PostLowering): boolean => Object.hasOwn(row.outputs, row.display),
++    'a lowered pass displays one of its outputs',
++  ),
++)
++
++/** The row's one graph pass and its one program, when it has exactly that. */
++function onePass(
++  passes: unknown,
++): readonly [string, JsonRecord, string, JsonRecord] | undefined {
++  const entries = isRecord(passes) ? Object.entries(passes) : []
++  const [only] = entries
++  if (entries.length !== ONE || only === undefined || !isRecord(only[ONE])) {
++    return undefined
++  }
++  const [pass, row] = only
++  const programs = isRecord(row['programs'])
++    ? Object.entries(row['programs'])
++    : []
++  const [program] = programs
++  return programs.length === ONE &&
++    program !== undefined &&
++    isRecord(program[ONE])
++    ? [pass, row, program[NONE], program[ONE]]
++    : undefined
++}
++
++/** The bloom side as the chain's bloom pass (`false`: no side), when the sides are that one bloom or none. */
++function bloomPass(sides: unknown): JsonRecord | false | undefined {
++  if (!Array.isArray(sides) || sides.length > ONE) {
++    return undefined
++  }
++  const side: unknown = sides[NONE]
++  if (side === undefined) {
++    return false
++  }
++  if (!isRecord(side) || side['bloom'] !== SIDE) {
++    return undefined
++  }
++  const { tiers, levels } = side
++  const params = Object.fromEntries(
++    BLOOM.map((key: string): [string, unknown] => [key, side[key]]),
++  )
++  return {
++    pass: SIDE,
++    ...(tiers === undefined ? {} : { tiers }),
++    params: levels === undefined ? params : { ...params, [LEVELS]: levels },
++  }
++}
++
++/** The composite's side inputs as texture links the chain's bloom fills, when each reads the bloom. */
++function readsOf(inputs: unknown): Record<string, 'bloom'> | undefined {
++  if (!isRecord(inputs)) {
++    return undefined
++  }
++  const rows = Object.entries(inputs)
++  return rows.every(
++    ([, input]: readonly [string, unknown]): boolean =>
++      isRecord(input) && input['side'] === SIDE && input['output'] === SIDE,
++  )
++    ? Object.fromEntries(
++        rows.map(([key]: readonly [string, unknown]): [string, 'bloom'] => [
++          key,
++          SIDE,
++        ]),
++      )
++    : undefined
++}
++
++/** The uniforms as chain params, when each is a number. */
++function numbers(uniforms: unknown): JsonRecord | undefined {
++  return isRecord(uniforms) &&
++    Object.values(uniforms).every(
++      (value: unknown): boolean => typeof value === 'number',
++    )
++    ? uniforms
++    : undefined
++}
++
++/** The pass's lowering from the row (undefined where a field is not the lowering's). */
++function loweringOf(
++  row: Readonly<JsonRecord>,
++  pass: readonly [string, JsonRecord, string, JsonRecord],
++  reads: Readonly<Record<string, 'bloom'>>,
++): JsonRecord {
++  const [id, body, program, code] = pass
++  const composite = isRecord(row['composite']) ? row['composite'] : {}
++  const { live, scene } = row
++  return {
++    pass: id,
++    program,
++    name: body['name'],
++    links: code['links'],
++    targets: body['targets'],
++    draws: body['draws'],
++    settings: body['settings'],
++    outputs: body['outputs'],
++    display: composite['output'],
++    ...(Object.keys(reads).length === NONE ? {} : { reads }),
++    ...(live === undefined ? {} : { live }),
++    ...(scene === undefined ? {} : { scene }),
++  }
++}
++
++/** The generic rows a post-graph look row becomes, when they hold it whole (its one graph pass, at most the one bloom
++ * side, the side inputs from that bloom, number uniforms; nothing else); else undefined and the file stays. */
++function postLookRows(row: unknown): PostLookRows | undefined {
++  if (
++    !isRecord(row) ||
++    !safeParse(PostGraphLookSchema, row).success ||
++    !Object.keys(row).every((key: string): boolean => HELD.has(key))
++  ) {
++    return undefined
++  }
++  const pass = onePass(row['passes'])
++  const bloom = bloomPass(row['sides'])
++  const reads = readsOf(row['inputs'])
++  const uniforms = numbers(row['uniforms'])
++  const composite = isRecord(row['composite']) ? row['composite'] : {}
++  if (
++    pass === undefined ||
++    bloom === undefined ||
++    reads === undefined ||
++    uniforms === undefined ||
++    composite['pass'] !== pass[NONE] ||
++    (bloom === false) !== (Object.keys(reads).length === NONE)
++  ) {
++    return undefined
++  }
++  const lowering = loweringOf(row, pass, reads)
++  if (!safeParse(PostLoweringSchema, lowering).success) {
++    return undefined
++  }
++  const graph = {
++    pass: 'graph',
++    post: NONE,
++    ...(Object.keys(uniforms).length === NONE ? {} : { params: uniforms }),
++  }
++  const { painted } = row
++  return {
++    post: [{ graph: pass[CODE]['graph'], lowering }],
++    chain: bloom === false ? [graph] : [bloom, graph],
++    ...(painted === undefined ? {} : { painted }),
++  }
++}
++
++/** The style's chain rows. */
++function chainOf(style: unknown): readonly JsonRecord[] {
++  const chain = isRecord(style) ? style['chain'] : undefined
++  return Array.isArray(chain)
++    ? chain.filter((row: unknown): row is JsonRecord => isRecord(row))
++    : []
++}
++
++/** The lowered `look.post` entries and the chain graph passes that draw each. */
++function lowered(
++  look: Readonly<PostLookSource>,
++): readonly (readonly [number, JsonRecord, readonly JsonRecord[]])[] {
++  const chain = chainOf(look.style)
++  return (look.post ?? []).flatMap(
++    (
++      entry: unknown,
++      index: number,
++    ): (readonly [number, JsonRecord, readonly JsonRecord[]])[] =>
++      isRecord(entry) && entry['lowering'] !== undefined
++        ? [
++            [
++              index,
++              entry,
++              chain.filter(
++                (row: Readonly<JsonRecord>): boolean =>
++                  row['pass'] === 'graph' && row['post'] === index,
++              ),
++            ],
++          ]
++        : [],
++  )
++}
++
++/** The chain's bloom pass when it carries the side's params. */
++function chainBloom(look: Readonly<PostLookSource>): JsonRecord | undefined {
++  const row = chainOf(look.style).find(
++    (one: Readonly<JsonRecord>): boolean => one['pass'] === SIDE,
++  )
++  const params = isRecord(row?.['params']) ? row['params'] : {}
++  return row !== undefined &&
++    BLOOM.every((key: string): boolean => typeof params[key] === 'number')
++    ? row
++    : undefined
++}
++
++/** The post-graph look row the look's rows draw (`look/post.json`'s shape), or undefined when no chain graph pass
++ * draws a lowered `look.post` entry (the rules refuse every other mix). */
++function postLookOf(look: Readonly<PostLookSource>): JsonRecord | undefined {
++  const [first] = lowered(look)
++  const draw = first?.[DRAWN][NONE]
++  const lowering = safeParse(PostLoweringSchema, first?.[ONE]['lowering'])
++  if (first === undefined || draw === undefined || !lowering.success) {
++    return undefined
++  }
++  const low = lowering.output
++  const reads = Object.keys(low.reads ?? {})
++  const bloom = chainBloom(look)
++  const params = isRecord(bloom?.['params']) ? bloom['params'] : {}
++  const { [LEVELS]: levels, ...side } = params
++  const tiers = bloom?.['tiers'] ?? TIERS
++  const sides =
++    bloom === undefined || reads.length === NONE
++      ? []
++      : [
++          {
++            bloom: SIDE,
++            tiers,
++            ...side,
++            ...(levels === undefined ? {} : { levels }),
++          },
++        ]
++  return {
++    passes: {
++      [low.pass]: {
++        name: low.name,
++        programs: {
++          [low.program]: { graph: first[ONE]['graph'], links: low.links },
++        },
++        targets: low.targets,
++        draws: low.draws,
++        settings: low.settings,
++        outputs: low.outputs,
++      },
++    },
++    sides,
++    composite: { pass: low.pass, output: low.display },
++    inputs: Object.fromEntries(
++      reads.map((key: string): [string, JsonRecord] => [
++        key,
++        { side: SIDE, output: SIDE },
++      ]),
++    ),
++    uniforms: isRecord(draw['params']) ? draw['params'] : {},
++    ...(low.live === undefined ? {} : { live: low.live }),
++    ...(low.scene === undefined ? {} : { scene: low.scene }),
++    ...(look.painted === undefined ? {} : { painted: look.painted }),
++  }
++}
++
++/** The checks no one schema makes: one lowered pass at most, drawn by exactly one chain graph pass; a bloom read needs
++ * the chain's bloom with its side params; a painted world needs the lowered pass that draws it. */
++function postLoweringRules(look: Readonly<PostLookSource>): string[] {
++  const rows = lowered(look)
++  const errors = rows.flatMap(
++    ([index, entry, draws]: readonly [
++      number,
++      JsonRecord,
++      readonly JsonRecord[],
++    ]): string[] => {
++      const at = `look.post[${String(index)}]`
++      const lowering = isRecord(entry['lowering']) ? entry['lowering'] : {}
++      const reads = isRecord(lowering['reads'])
++        ? Object.keys(lowering['reads'])
++        : []
++      return [
++        ...(draws.length === ONE
++          ? []
++          : [
++              `${at}: a lowered pass is drawn by one look.style.chain graph pass`,
++            ]),
++        ...(reads.length === NONE || chainBloom(look) !== undefined
++          ? []
++          : reads.map(
++              (key: string): string =>
++                `${at}: reads ${key} needs a look.style.chain bloom pass with threshold, smoothing and radius`,
++            )),
++      ]
++    },
++  )
++  return [
++    ...errors,
++    ...(rows.length > ONE ? ['look.post: at most one lowered pass'] : []),
++    ...(look.painted !== undefined && rows.length === NONE
++      ? [
++          'look.painted: a painted world needs a lowered look.post pass to draw it',
++        ]
++      : []),
++  ]
++}
++
++export type { PostLookRows, PostLookSource, PostLowering }
++export { PostLoweringSchema, postLookOf, postLookRows, postLoweringRules }
+diff --git a/src/format/postStack.ts b/src/format/postStack.ts
+index 908069c9..ab77f5d7 100644
+--- a/src/format/postStack.ts
++++ b/src/format/postStack.ts
+@@ -15,6 +15,8 @@ import { graphBindingSources, graphFileJson } from './materials.ts';
+ import { graphTierLimits } from './budget-tiers.ts';
+ import { isJsonData } from './json.ts';
+ import type { Shardfile } from './shardSchema.ts';
++import { PostLoweringSchema } from './post-lowering.ts';
++import type { PostLowering } from './post-lowering.ts';
+ 
+ /** budget v1: at most 4 authored post passes and 1,000 post instructions per pixel at 2× (a pair at a blend included) */
+ export const POST_STACK_BUDGET: Readonly<{passes:4;instructions:1000}> = Object.freeze({ passes: 4, instructions: 1000 });
+@@ -34,7 +36,8 @@ const postGraph: v.GenericSchema<PostGraphRowsInput, PostGraphRows> = v.pipe(v.u
+ }));
+ /** one authored pass: inline post graph IR, or a graph file of the library closure */
+ const PostPassSchema: v.GenericSchema<PostPassInput, PostPass> = v.union([
+-  v.strictObject({ graph: postGraph }),
++  // HA7 (lane ha7-4): an inline pass may carry its `lowering`, how the engine's post-graph look draws it (post-lowering.ts)
++  v.strictObject({ graph: postGraph, lowering: v.exactOptional(PostLoweringSchema) }),
+   v.strictObject({ file: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u)) }),
+ ]);
+ /** `look.post`: the shard's ordered post passes (empty: the platform's own post only) */
+@@ -104,11 +107,13 @@ export type PostGraphRowsInput = unknown;
+ export type PostGraphRows = GraphIr;
+ export type PostPassInput = ({
+     graph: PostGraphRowsInput;
++    lowering?: PostLowering;
+ }) | ({
+     file: string;
+ });
+ export type PostPass = ({
+     graph: PostGraphRows;
++    lowering?: PostLowering;
+ }) | ({
+     file: string;
+ });
 diff --git a/src/format/quest-page-parts.ts b/src/format/quest-page-parts.ts
 new file mode 100644
 index 00000000..23c69929
@@ -3809,31 +4811,69 @@ index 847ea534..c8650ad0 100644
    'view/modules': ViewModuleRow[];
    /** WASM-HOST H13: the ABI v2 modules numeric hosts run. */
 diff --git a/src/format/server-world.ts b/src/format/server-world.ts
-index 9a817b92..95c6ee12 100644
+index 9a817b92..10439518 100644
 --- a/src/format/server-world.ts
 +++ b/src/format/server-world.ts
-@@ -32,6 +32,8 @@ interface ServerWorld {
+@@ -32,6 +32,10 @@ interface ServerWorld {
    readonly entries: Settings
    readonly boot?: Settings
    readonly field?: Settings
 +  /** HOST-AUDIT HA17 (0.118): the environment brain's program row (nativeAssembly.ts `environment`). */
 +  readonly environment?: Settings
++  /** HOST-AUDIT HA17 (0.118): the group runner's rows (nativeAssembly.ts `groups`). */
++  readonly groups?: Settings
  }
  
  const SettingsSchema = looseObject({})
-@@ -51,6 +53,7 @@ const ServerWorldSchema: GenericSchema<unknown, ServerWorld> = strictObject({
+@@ -51,6 +55,8 @@ const ServerWorldSchema: GenericSchema<unknown, ServerWorld> = strictObject({
    entries: SettingsSchema,
    boot: exactOptional(SettingsSchema),
    field: exactOptional(SettingsSchema),
 +  environment: exactOptional(SettingsSchema),
++  groups: exactOptional(SettingsSchema),
  })
  
  export { type ServerWorld, ServerWorldSchema }
 diff --git a/src/format/shardSchema.ts b/src/format/shardSchema.ts
-index 352a944e..c15ee819 100644
+index 352a944e..186c25aa 100644
 --- a/src/format/shardSchema.ts
 +++ b/src/format/shardSchema.ts
-@@ -375,7 +375,9 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
+@@ -89,6 +89,8 @@ import { LookDetailsSchema, detailLayerRules } from './look-details.ts';
+ import { LookStyleSchema, WorldFieldsSchema, lookStyleRules, styleSourceOf } from './look-style.ts';
+ import type { LookStyle, WorldField } from './look-style.ts';
+ import { LookLevelSchema, lookLevelRules } from './look-level.ts';
++import { postLoweringRules } from './post-lowering.ts';
++import { PaintedWorldSchema } from './postGraphLook.ts';
+ import { VehiclesSchema, vehicleRules } from './vehicles.ts';
+ import { shardPlaceTagRules } from './place-tag-rules.ts';
+ import type { LookLevel, LookLevelInput } from './look-level.ts';
+@@ -113,7 +115,7 @@ const rawSchema: v.GenericSchema<ShardfileRowsInput, ShardfileRows> & { readonly
+   map: v.exactOptional(MapSchema),
+   requires: RequiresSchema,
+   budgets: BudgetsSchema,
+-  look: v.strictObject({ families: names, materials: v.optional(MaterialsSchema, {}), familyLooks: v.optional(FamilyLooksSchema, {}), curves: v.exactOptional(MaterialCurvesSchema), samplers: v.exactOptional(TextureSamplersSchema), post: v.exactOptional(PostStackSchema), sky: v.exactOptional(LookSkySchema), light: v.exactOptional(LookLightSchema), level: v.exactOptional(LookLevelSchema), details: v.exactOptional(LookDetailsSchema), style: v.exactOptional(LookStyleSchema), fields: v.exactOptional(WorldFieldsSchema), grade: lookGrade, clock: v.literal('engine'), day: v.optional(day), dayOverride: v.nullable(channel), keys: v.pipe(v.array(key), v.maxLength(64)) }),
++  look: v.strictObject({ families: names, materials: v.optional(MaterialsSchema, {}), familyLooks: v.optional(FamilyLooksSchema, {}), curves: v.exactOptional(MaterialCurvesSchema), samplers: v.exactOptional(TextureSamplersSchema), post: v.exactOptional(PostStackSchema), painted: v.exactOptional(PaintedWorldSchema), sky: v.exactOptional(LookSkySchema), light: v.exactOptional(LookLightSchema), level: v.exactOptional(LookLevelSchema), details: v.exactOptional(LookDetailsSchema), style: v.exactOptional(LookStyleSchema), fields: v.exactOptional(WorldFieldsSchema), grade: lookGrade, clock: v.literal('engine'), day: v.optional(day), dayOverride: v.nullable(channel), keys: v.pipe(v.array(key), v.maxLength(64)) }),
+   sim: SimSchema,
+   state: StateSchema,
+   migrations: v.optional(MigrationsSchema, []),
+@@ -230,6 +232,7 @@ export interface Shardfile {
+     curves?: v.InferOutput<typeof MaterialCurvesSchema>;
+     samplers?: v.InferOutput<typeof TextureSamplersSchema>;
+     post?: v.InferOutput<typeof PostStackSchema>;
++    painted?: v.InferOutput<typeof PaintedWorldSchema>;
+     sky?: LookSky;
+     light?: LookLight;
+     level?: LookLevel;
+@@ -308,7 +311,7 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
+   if ((s.clientChannels?.length ?? 0) > 0 && !pageOwner && s.runtime?.binds?.includes('clientChannels') !== true) errors.push('native visual channels require their declared page or runtime owner');
+   if (s.runtime?.binds?.includes('state') === true && (s.state.player.length > 0 || s.state.shared.some((field) => field.privacy !== 'host' && !(field.privacy === 'public' && field.type !== 'string' && ((s.runtime?.spawns?.bosses.length ?? 0) > 0 || retainedBoss))))) errors.push('runtime-bound state supports host fields and retained-actor numeric fields');
+   const bindings = graphBindingSources(s), styleSource = styleSourceOf(s, bindings.state);
+-  errors.push(...materialGraphRules(s), ...materialCurveRules(s), ...textureSamplerRules(s.look, s.files, skinLookTextureRefs(s)), ...postStackRules(s), ...lookSkyRules(s.look.sky?.graph, bindings), ...lookStyleRules(styleSource));
++  errors.push(...materialGraphRules(s), ...materialCurveRules(s), ...textureSamplerRules(s.look, s.files, skinLookTextureRefs(s)), ...postStackRules(s), ...postLoweringRules(s.look), ...lookSkyRules(s.look.sky?.graph, bindings), ...lookStyleRules(styleSource));
+   const materialRefs = materialTextureRefs(s.look.materials), libraryClosure = new Set<string>();
+   const libraryPending = [...s.library];
+   while (libraryPending.length > 0) {
+@@ -375,7 +378,9 @@ export function shardfileRules(s: Shardfile, sections?: ReadonlyMap<string, unkn
    errors.push(...harvestSpeciesRules(s.rows.species, harvestItems));
    if (s.migrations.some(step => step.equipmentSlots?.some(rename => !s.items.rows.some(row => row.kind === 'weapon' && row.slot === rename.to)))) errors.push('migration equipment slots resolve declared weapons');
    if ((s.items.runtimeContexts?.length ?? 0) > 0 && !pageOwner && s.runtime?.binds?.includes('items') !== true) errors.push('native input contexts require their declared page or runtime owner');
@@ -3844,8 +4884,16 @@ index 352a944e..c15ee819 100644
    if (s.modes !== undefined && (s.modes.traverse.some(row => row.kind !== 'ladder') || (s.modes.ride?.length ?? 0) > 0 || (s.modes.grapple ?? []).some((row): boolean => row.profile === undefined)) && !pageOwner && s.runtime?.binds?.includes('modes') !== true) errors.push('traverse modes require their declared page or runtime player phase');
    // OF41c: a grapple row that carries its tool installs from the row alone (the engine's server grapple and page claw), so
    // only a timing-only row needs a page or runtime above; the looks it draws with are graph looks the page compiles from
+@@ -531,6 +536,7 @@ interface ShardfileRowsInputFields {
+         curves?: v.InferInput<typeof MaterialCurvesSchema>;
+         samplers?: v.InferInput<typeof TextureSamplersSchema>;
+         post?: v.InferInput<typeof PostStackSchema>;
++        painted?: v.InferInput<typeof PaintedWorldSchema>;
+         sky?: LookSkyInput;
+         light?: LookLightInput;
+         level?: LookLevelInput;
 diff --git a/src/tools/runtime-hosts.json b/src/tools/runtime-hosts.json
-index a7100b6e..4384d09c 100644
+index a7100b6e..6546a7f5 100644
 --- a/src/tools/runtime-hosts.json
 +++ b/src/tools/runtime-hosts.json
 @@ -137,6 +137,14 @@
@@ -3863,3 +4911,14 @@ index a7100b6e..4384d09c 100644
      "models/island-library": {
        "hosts": ["page IslandLibrary"]
      },
+@@ -485,6 +493,10 @@
+       "page": ["enterClientForestPage", "installClientForestPage"],
+       "reads": []
+     },
++    "world.scene-page": {
++      "page": ["enterClientForestPage", "installClientForestPage"],
++      "reads": []
++    },
+     "world.meadow": {
+       "page": ["installClientMeadow"],
+       "reads": []
