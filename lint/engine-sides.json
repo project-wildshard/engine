@@ -1493,6 +1493,7 @@
     "src/shared/game/boss/wake.ts": "shared",
     "src/shared/game/population/groupNotices.ts": "shared",
     "src/server/game/population/nativeBake.ts": "server",
+    "src/server/game/population/environmentBrain.ts": "server",
     "src/server/game/population/nativeManager.ts": "server",
     "src/server/game/population/signals.ts": "server",
     "src/server/game/population/nativeReturns.ts": "server",

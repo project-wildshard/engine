@@ -25,6 +25,7 @@ import { StalkerBrain } from '@wildshard/engine/ai/stalker';
 import { Rng } from '@wildshard/format/seededRng';
 import type { SimHost } from '@wildshard/engine/sim';
 import { emitFault } from '@wildshard/engine/core/faults';
+import { rowEnvironmentLaw, type EnvironmentLaw, type EnvironmentRows } from './environmentBrain';
 
 /** Existing native envelope fields; adapters retain their historical wire names. */
 export interface NativeHuntContinuation {
@@ -439,12 +440,13 @@ export class NativeWildEnvironment extends WildSenses {
   private frame: NativeWildlifeFrame | null = null;
   readonly field: GrassField;
   readonly trampleField: TrampleField;
-  private readonly rows: { wind: { x: number; z: number; strength: number }; flatten: number };
+  /** HOST-AUDIT HA17 (lane ha17-5): the environment's law, the host row's or its brain's (environmentBrain.ts). */
+  private readonly law: EnvironmentLaw;
   private readonly author: ReturnProgram;
-  constructor(field: GrassField, trampleField: TrampleField, rows: { wind: { x: number; z: number; strength: number }; flatten: number }, author: ReturnProgram) {
+  constructor(field: GrassField, trampleField: TrampleField, rows: EnvironmentRows | EnvironmentLaw, author: ReturnProgram) {
     super();
-    this.field = field; this.trampleField = trampleField; this.rows = rows; this.author = author;
-    if (!(field instanceof GrassField) || !(trampleField instanceof TrampleField)) throw new Error('Invalid native grass owners'); this.wind = { ...rows.wind };
+    this.field = field; this.trampleField = trampleField; this.law = 'height' in rows ? rows : rowEnvironmentLaw(rows); this.author = author;
+    if (!(field instanceof GrassField) || !(trampleField instanceof TrampleField)) throw new Error('Invalid native grass owners'); this.wind = { ...this.law.wind };
   }
   protected senses(): ReturnProgram { return this.author; }
   bind(host: SimHost, frame: NativeWildlifeFrame): void {
@@ -452,7 +454,7 @@ export class NativeWildEnvironment extends WildSenses {
     installPopulationSignals(host);
   }
   grassStandingAt(x: number, z: number): number { return this.field.baseHeightAt(x,z); }
-  grassHeightAt(x: number, z: number): number { return this.field.baseHeightAt(x,z)*(1-this.rows.flatten*this.trampleField.amountAt(x,z)); }
+  grassHeightAt(x: number, z: number): number { return this.law.height(this.field.baseHeightAt(x,z),this.trampleField.amountAt(x,z)); }
   trample(x: number, z: number, radius: number, strength: number, vx: number, vz: number): void { this.trampleField.push(x,z,radius,strength,vx,vz); }
   onEvent(name: string, x: number, z: number): void {
     if (this.host === null) throw new Error('Unbound native world signal'); this.host.events.emit('creature.signal', { name,x,z });

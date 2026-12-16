@@ -44,6 +44,7 @@ import { installHostPortalRide, type PortalRideRows } from '../../../shared/game
 import { installPopulationEnvironment } from '../population/environment';
 import { installNativeCollision } from '../population/nativeBake';
 import { NativeWildEnvironment } from '../population/nativeManager';
+import { brainEnvironmentLaw, rowEnvironmentLaw, standingEnvironmentLaw, type EnvironmentLaw } from '../population/environmentBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installPopulationRoster } from '../population/roster';
 import { declaredBossProgram, declaredRosterPopulation } from '../population/declaredNative';
@@ -243,6 +244,19 @@ export const DELETED_HOSTS = {
 /** Whether a feature names a deleted host. A plain test, not a type guard: format 0.113 dropped both literals, so a
  *  guard would narrow to `never`. */
 export function deletedHost(row: NativeAssemblyFeature): boolean { return Object.hasOwn(DELETED_HOSTS, row.host); }
+/** HOST-AUDIT HA17 (lane ha17-5): the environment stands with its law (the host row's, the plan's brain's, or a lent one,
+ *  environmentBrain.ts) over the field's grass, its senses the boot's admission. */
+function standEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, law: (run: AssemblyRun<C>) => EnvironmentLaw): Step<C> {
+  return run => { const { grass } = fieldOf(at); run.wild = new NativeWildEnvironment(grass.field, grass.trample, standingEnvironmentLaw(() => law(run)), ReturnProgram.native(run.host, bootOf(at).admission)); };
+}
+/** HOST-AUDIT HA17 (lane ha17-5): a native world whose plan names no `riding.environment` row stands its environment from
+ *  the field's brain (format 0.118 `field.environment`, a program row the zone's module answers), where the host stood. */
+export async function prepareDeclaredEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Promise<Step<C> | null> {
+  const declared = at.plan.field?.environment;
+  if (declared === undefined) return null;
+  const program: unknown = await readAssemblyInput(at.product, declared);
+  return standEnvironment(at, run => brainEnvironmentLaw(ReturnProgram.native(run.host, program)));
+}
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
@@ -253,7 +267,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       run.roster = installNativeBootRoster(run.host, { boot: bootOf(at), bake: bake as Parameters<typeof installNativeBootRoster>[1]['bake'], spawnY: shard.spawn.y, clock: { phase: dayOf(run).dayPhase, storm: false }, elites: run.bindings, field, declared: at.declaredRoster });
     };
     case 'riding.trample': { const { id, radius, strength, speedLimit } = row; return run => { installTrampleTrail(run.host, fieldOf(at).grass.trample, { id, radius, strength, speedLimit }); }; }
-    case 'riding.environment': return run => { const { grass } = fieldOf(at); run.wild = new NativeWildEnvironment(grass.field, grass.trample, { wind: row.wind, flatten: row.flatten }, ReturnProgram.native(run.host, bootOf(at).admission)); };
+    case 'riding.environment': return standEnvironment(at, () => rowEnvironmentLaw({ wind: row.wind, flatten: row.flatten }));
     case 'riding.groups': { const input = await readAssemblyInput(product, row.rows); return run => { run.groups = installNativeGroupRows(run.host, input, need(at.grid, 'Native groups need their grid'), need(run.wild, 'Native groups need their environment')); }; }
     case 'riding.elites': return prepareRidingElites(row, at);
     case 'riding.hunt': {
