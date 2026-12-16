@@ -459,7 +459,8 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       if(prepare!==undefined&&(prepare.source===undefined||prepare.id!==install.claims))throw new Error('World-prepared held claims cannot repeat kit preparation');
     } else if((prepare!==undefined||install!==undefined)&&(prepare===undefined||install===undefined||prepare.id!==install.claims))throw new Error('Held claims require one matching preparation and installation');
     if(install!==undefined&&install.preparation!=='world')product.section('held/arms');
-    if(prepare?.source!==undefined&&(install?.preparation!=='world'||!product.hasFile(prepare.source.slots)||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
+    // HOST-AUDIT HA14: declared `items.arms` stand in for the slots file a port may still name (readHeldSlots reads them first)
+    if(prepare?.source!==undefined&&(install?.preparation!=='world'||(!product.hasFile(prepare.source.slots)&&product.shardfile.items.arms===undefined)||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
     for (const row of plan.features) if (row.kind === 'world.bind-sets') {
       if (!plan.features.some(feature => feature.kind === 'world.sets')) throw new Error('Named-place binding requires its declared sets');
       if (row.quest !== undefined && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.id === row.quest)) throw new Error('Named-place binding requires its declared quest');
