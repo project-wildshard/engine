@@ -60,6 +60,9 @@ export interface DeclaredItemPorts {
   /** TEMPLATE-E2E TC-E4b: melee rows that start on a rack (`rackMeleeRows`): locked in the page's kit until taken, as a lever is.
    *  SS-GF1a1a: and tools on a stand (`rackToolRows`): in the kit, locked (not drawn, not used) until taken. */
   racked?: ReadonlySet<string>;
+  /** Tool rows another owner on the page builds (a grid data cell's declared grapple claw): parsed with the rest, never built
+   *  here, so a native tool's family and controller stay that owner's. */
+  claimed?: ReadonlySet<string>;
 }
 /** Merge a native shard's own item families over the kit's, refusing a foreign or shadowing name. */
 export function shardItemFamilies(kit: ReadonlyMap<string, ItemFamily>, shard: NonNullable<DeclaredItemPorts['shardFamilies']>): ReadonlyMap<string, ItemFamily> {
@@ -137,8 +140,11 @@ function bindToolAction(spec: Extract<ItemSpec, { kind: 'tool' }>, ports: Declar
 function nativeTool(spec: ItemSpec): boolean { return spec.kind === 'tool' && spec.action === null; }
 /** Resolve every family before construction, register baseline contexts, and expose the normal buildEquipment handoff. */
 export function installDeclaredItems(input: unknown, ports: DeclaredItemPorts): DeclaredItems {
-  const data = parseItems(input);
-  if (data.rows.some(nativeTool) && ports.contexts !== 'runtime') throw new Error('Native tools require runtime-owned items');
+  const data = parseItems(input), claimed = ports.claimed ?? new Set<string>();
+  for (const id of claimed) if (!data.rows.some(row => row.kind === 'tool' && row.id === id)) throw new Error(`Claimed item ${id} is not a declared tool`);
+  // a claimed tool's row stays in the parsed items (the arms and the loadout name it); its owner builds it, never this installer
+  const rows = data.rows.filter(row => !claimed.has(row.id));
+  if (rows.some(nativeTool) && ports.contexts !== 'runtime') throw new Error('Native tools require runtime-owned items');
   const runtimeContexts = data.runtimeContexts ?? [];
   if (ports.contexts !== 'runtime') {
     for (const row of data.contexts) {
@@ -149,20 +155,20 @@ export function installDeclaredItems(input: unknown, ports: DeclaredItemPorts): 
   if (runtimeContexts.length > 0 && ports.contexts !== 'runtime') throw new Error('Existing runtime input contexts require a runtime-owned items installer');
   for (const id of runtimeContexts) if (!ports.input.has(id)) throw new Error(`Unresolved runtime input context ${id}`);
   const resolved = ports.shardFamilies === undefined ? ports.families : shardItemFamilies(ports.families, ports.shardFamilies);
-  const families = data.rows.map((row) => {
+  const families = rows.map((row) => {
     const family = resolved.get(row.family);
     if (family?.kind !== row.kind) throw new Error(`Unresolved item family ${row.family}`);
     if (row.kind === 'weapon' && row.profile !== undefined && !family.profiles?.includes(row.profile.family)) throw new Error(`Unhosted weapon profile ${row.profile.family}`);
     return family;
   });
-  const models = data.rows.map(row => {
+  const models = rows.map(row => {
     if (row.view.asset === undefined) return undefined;
     const model = ports.models?.get(row.view.asset);
     if (model === undefined) throw new Error(`Unresolved item model ${row.view.asset}`);
     return model;
   });
-  const icons = data.rows.map((row) => ports.icon(row.ui.icon));
-  const runtimePorts = data.rows.map((row) => {
+  const icons = rows.map((row) => ports.icon(row.ui.icon));
+  const runtimePorts = rows.map((row) => {
     const deps = ports.runtime(row);
     if (deps.actor.id !== ports.actorId) throw new Error('Item actor must be host-bound');
     if (row.hook !== null && deps.hook === null) throw new Error('Missing admitted item hook');
@@ -170,13 +176,13 @@ export function installDeclaredItems(input: unknown, ports: DeclaredItemPorts): 
   });
   const scope = ports.scope.child('declared-items');
   const weapons = new Map<string, Weapon>(), tools = new Map<string, Tool>(), runtimes = new Map<string, ItemRuntime>();
-  const locked = new Set(data.rows.filter((row, index) => families[index]?.locked === true || ports.racked?.has(row.id) === true).map(row => row.id));
+  const locked = new Set(rows.filter((row, index) => families[index]?.locked === true || ports.racked?.has(row.id) === true).map(row => row.id));
   try {
     if (ports.contexts !== 'runtime') for (const ctx of data.contexts) {
       ports.input.register(declaredItemContext(ctx, ports.observation), scope);
       if (ctx.extra?.describe !== undefined) ports.bindings?.describe({ rows: ctx.extra.describe }, scope);
     }
-    for (const [index, declaration] of data.rows.entries()) {
+    for (const [index, declaration] of rows.entries()) {
       const family = families[index], icon = icons[index]; if (family === undefined || icon === undefined) throw new Error('Missing resolved item');
       const deps = runtimePorts[index]; if (deps === undefined) throw new Error('Missing resolved runtime');
       const itemScope = scope.child(declaration.id);

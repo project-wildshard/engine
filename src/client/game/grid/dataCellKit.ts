@@ -19,6 +19,7 @@ import { playerModes } from '@wildshard/engine/player/modes';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';
 import { installDeclaredItems, leverLines, rackMeleeRows, rackToolRows, takenLine } from '../../../shared/game/shardfile/items';
+import { declaredGrappleItem } from '../../../shared/game/grapple/declared';
 import { declaredItemIcon, declaredKitItemFamilies, declaredLever } from '../weapons/weaponFamily';
 import { itemScene } from '../shardfile/clientItems';
 import { clientMaterials } from '../shardfile/clientMaterials';
@@ -51,7 +52,11 @@ export async function enterDataCellKit(source: Shardfile, assets: ReadonlyMap<st
     const { dims, scale = 1 } = target.target;
     return { ...target, aimPoint: target.position.clone().add(new Vector3(0, dims === undefined ? 0.9 : dims.bodyY * scale, 0)), reach: (dims?.bodyRadius ?? 0) * scale };
   };
+  // a native tool (no numeric action) is a runtime's family and controller, and a data cell has no runtime: the one it holds is
+  // its declared grapple's claw, which `installDataCellGrapple` builds below from the mode row, so the items leave that row alone
+  const claw = declaredGrappleItem(source);
   const items = installDeclaredItems(source.items, { scope: entry, actorId: actor.id, input: app.input, bindings: app.input.bindings,
+    ...(claw === null ? {} : { claimed: new Set([claw]) }),
     observation: { get mode() { return playerModes(player).current(); }, get item() { return app.equipment?.current.row.id ?? null; }, get flags() { return wirePage.client === null ? [] : [...wirePage.client.flags()]; } },
     families: declaredKitItemFamilies(), models, icon: declaredItemIcon, racked: new Set([...rackMeleeRows(source), ...rackToolRows(source)]),
     aim: () => ({ origin: camera.getWorldPosition(new Vector3()), direction: camera.getWorldDirection(new Vector3()) }),

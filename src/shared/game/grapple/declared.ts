@@ -13,6 +13,20 @@ export function declaredGrappleRow(shard: Pick<Shardfile, 'modes'>): DeclaredGra
   return rows[0] ?? null;
 }
 
+/** The equipped tool's id: a `tool.` id, as every equipped tool has. */
+export function declaredGrappleToolId(row: Pick<DeclaredGrappleRow, 'id'>): `tool.${string}` {
+  return row.id.startsWith('tool.') ? row.id as `tool.${string}` : `tool.${row.id}`;
+}
+
+/** The declared tool row the grapple's claw is (by its equipped id or the row's own), or null. The claw builds it from the
+ *  mode row, so an items installer without a runtime leaves it alone: a native tool's family is only ever a runtime's. */
+export function declaredGrappleItem(shard: Pick<Shardfile, 'modes' | 'items'>): string | null {
+  const row = declaredGrappleRow(shard);
+  if (row === null) return null;
+  const id = declaredGrappleToolId(row);
+  return shard.items.rows.find(item => item.kind === 'tool' && (item.id === row.id || item.id === id))?.id ?? null;
+}
+
 /** The row's timings, the course mode both sides step. */
 export function declaredGrappleMode(row: DeclaredGrappleRow): GrappleMode {
   const { profile: _profile, hooks: _hooks, guard: _guard, rise: _rise, ...mode } = row;

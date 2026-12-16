@@ -4,7 +4,7 @@ import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
 import type { EquipmentService } from '@wildshard/engine/combat/EquipmentService';
 import type { ShardContext } from '@wildshard/engine/game/shard/context';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
-import { declaredGrappleProfile, declaredGrappleRow, type DeclaredGrappleRow } from '../../../shared/game/grapple/declared';
+import { declaredGrappleProfile, declaredGrappleRow, declaredGrappleToolId, type DeclaredGrappleRow } from '../../../shared/game/grapple/declared';
 import { hasLentLook, lendLooks } from '../shardfile/lentLooks';
 import { runtimeLookMaterials } from '../shardfile/runtimeFolder';
 import { GrappleTool } from './tool';
@@ -62,11 +62,6 @@ export function declaredGrapplePresentation(name: string): GrappleRows {
       dock: { name: `${name}:dock-flash`, shape: 'flake', count: 1, life: 0.12 }, sparks: { name: `${name}:bite-sparks`, shape: 'streak', count: 24, life: 0.7 },
     },
   };
-}
-
-/** The equipped tool's id: a `tool.` id, as every equipped tool has. */
-export function declaredGrappleToolId(row: Pick<DeclaredGrappleRow, 'id'>): `tool.${string}` {
-  return row.id.startsWith('tool.') ? row.id as `tool.${string}` : `tool.${row.id}`;
 }
 
 /** The tool's equipment row: its declared `combat/items` row when the shard names one, else the platform's grapple. */
