@@ -1,6 +1,6 @@
 import { STARTER_BOW } from './starter.generated';
 import { wind } from '@wildshard/engine/world/worldWind';
-import type { BowProfile as PlatformBowProfile } from '@wildshard/engine/combat/view/bowProfile';
+import type { BowProfile as PlatformBowProfile } from '@wildshard/engine/game/weapons/bow/bowProfile';
 
 /** The starter view recipes keep their existing repaint vocabulary. */
 const BOW_STYLES = ['recurve', 'golden', 'sky-wolf'] as const;

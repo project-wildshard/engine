@@ -1,7 +1,7 @@
 import { MathUtils } from 'three';
 import { DRAW_TIME } from './bowDraw';
-import { drawnSpreadDegrees } from './shotSpread';
-import type { BowProfile } from '../../../client/engine/combat/view/bowProfile';
+import { drawnSpreadDegrees } from '@wildshard/engine/combat/shotSpread';
+import type { BowProfile } from '../../../client/game/weapons/bow/bowProfile';
 
 /** A held bow's gameplay law as numbers only: what blocks the draw and the AIM toggle, the saddle's draw rate, spread,
  *  rear (Parthian) shot and carrier velocity, the loose's spread and the arrow's launch speed and muzzle. No view, rig

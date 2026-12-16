@@ -6,7 +6,7 @@ import * as v from 'valibot';
 import {Vector3} from 'three';
 import {HeldBowFileSchema} from '@wildshard/format/weaponProfiles';
 import {heldBowBase} from '../../../src/shared/game/weapons/heldBowBase';
-import {bowLaunchSpeed} from '../../../src/shared/engine/combat/bowLaw';
+import {bowLaunchSpeed} from '../../../src/shared/game/weapons/bowLaw';
 import {nativeGroupCollection} from '../../../src/server/game/shardfile/groupRuntime';
 import {runNativeHeadlessTape} from '../../../src/shared/host/headlessTape';
 import type {HeadlessCommand,HeadlessEffect} from '../../../src/shared/host/tickProtocol';

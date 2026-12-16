@@ -6,7 +6,7 @@ import type { SimHost, SimValue } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
 import { RangedAction } from '@wildshard/engine/combat/Firearm';
-import { BowDraw } from '@wildshard/engine/combat/bowDraw';
+import { BowDraw } from '@wildshard/engine/game/weapons/bowDraw';
 import { ProjectileSlots, projectileFlightStep, type FlightSlot } from '@wildshard/engine/combat/projectileFlight';
 import { ProjectileContact, StoppedProjectileSlots, stoppedProjectileSaved } from '@wildshard/engine/combat/projectileContact';
 import { drawnSpreadDegrees, instantSpreadDegrees, shotRandom, shotSpread } from '@wildshard/engine/combat/shotSpread';

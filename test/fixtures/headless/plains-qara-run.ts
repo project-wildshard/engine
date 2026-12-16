@@ -15,7 +15,7 @@ import {decodeSimSnapshot,snapshotSimHost,serializeSimSnapshot} from '../../../s
 import {HeldBowFileSchema} from '@wildshard/format/weaponProfiles';
 import {parseHeldSlots} from '@wildshard/format/heldArms';
 import {heldBowBase} from '../../../src/shared/game/weapons/heldBowBase';
-import {bowLaunchSpeed} from '../../../src/shared/engine/combat/bowLaw';
+import {bowLaunchSpeed} from '../../../src/shared/game/weapons/bowLaw';
 import {runNativeHeadlessTape,type HeadlessTapeObservation} from '../../../src/shared/host/headlessTape';
 import type {HeadlessCommand,HeadlessEffect,HeadlessTickCommit} from '../../../src/shared/host/tickProtocol';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';

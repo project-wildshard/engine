@@ -63,7 +63,7 @@
     "src/client/engine/physics/ropeDeck.ts": 1,
     "src/client/engine/player/Hands.ts": 1,
     "src/client/engine/player/WeaponPickup.ts": 14,
-    "src/client/engine/player/firstPersonArms.ts": 2,
+    "src/client/game/weapons/bow/firstPersonArms.ts": 2,
     "src/client/engine/player/viewmodelTextures.ts": 22,
     "src/client/engine/practice/DummyMotion.ts": 1,
     "src/client/engine/practice/TrainingArena.ts": 1,

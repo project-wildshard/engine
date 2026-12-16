@@ -7,7 +7,7 @@ import {HeadlessCloudBody} from '../../../src/server/game/boss/headlessCloudBody
 import {HeldBowFileSchema} from '@wildshard/format/weaponProfiles';
 import {WeatherWorldSchema,WindStateSchema} from '@wildshard/format/weatherProgram';
 import {heldBowBase} from '../../../src/shared/game/weapons/heldBowBase';
-import {bowLaunchSpeed,bowMuzzle,bowMount} from '../../../src/shared/engine/combat/bowLaw';
+import {bowLaunchSpeed,bowMuzzle,bowMount} from '../../../src/shared/game/weapons/bowLaw';
 import {projectileFlightStep} from '../../../src/shared/engine/combat/projectileFlight';
 import {Wind} from '../../../src/shared/engine/world/worldWind';
 import {mountedPlayerOf} from '../../../src/server/game/riding/native';

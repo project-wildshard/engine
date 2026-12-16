@@ -292,7 +292,7 @@
  "src/shared/engine/app/scoped-debug-lifetime.test.ts",
  "src/shared/engine/boot/timeline-starts.test.ts",
  "src/shared/engine/boot/waits.test.ts",
- "src/shared/engine/combat/bow-law.test.ts",
+ "src/shared/game/weapons/bow-law.test.ts",
  "src/shared/engine/combat/swept-base-pose.test.ts",
  "src/shared/engine/combat/swept-move-continuation.test.ts",
  "src/shared/engine/core/faults.test.ts",

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { BowDrawProfile } from '../../../../shared/engine/combat/bowDraw';
-import type { ShotCone } from '../../../../shared/engine/combat/shotSpread';
-import type { EquipmentRow } from '../../../../shared/engine/combat/Equipment';
-import type { ProjectileKind, WindField } from './projectile';
-import type { SkyRig as Sky } from '../../world/skyRig';
+import type { BowDrawProfile } from '../../../../shared/game/weapons/bowDraw';
+import type { ShotCone } from '@wildshard/engine/combat/shotSpread';
+import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
+import type { ProjectileKind, WindField } from '@wildshard/engine/combat/view/projectile';
+import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 
 
 /** Authored grip position and aim for a bow view. */

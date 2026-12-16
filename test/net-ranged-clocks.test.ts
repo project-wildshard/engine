@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { Bow } from '../src/client/engine/combat/view/Bow';
-import { BowDraw, DEFAULT_BOW_DRAW } from '../src/shared/engine/combat/bowDraw';
+import { Bow } from '../src/client/game/weapons/bow/Bow';
+import { BowDraw, DEFAULT_BOW_DRAW } from '../src/shared/game/weapons/bowDraw';
 import { RangedAction, stepActionClock, type RangedCycleEvent, type RangedCycleRow } from '../src/shared/engine/combat/Firearm';
 import type { WeaponWire } from '../src/shared/engine/combat/Weapon';
 import { FIXED_STEP } from '../src/shared/engine/core/fixedStep';

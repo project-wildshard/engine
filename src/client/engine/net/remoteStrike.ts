@@ -54,7 +54,7 @@ interface Clip { readonly keys: readonly (readonly [time: number, pose: Pose])[]
  * combo's first slash and the heavy): windup 0.07 s, the slash to 0.235 s, done at 0.35 s; the heavy's windup 0.06 s, its chop
  * to 0.30 s, done at 0.62 s. The count arrives as the swing starts: a heavy's charge is not on the wire, so its windup is the
  * snap up from wherever the arm was. The bow's loose is the shot (the count): a 0.2 s draw stands in for the draw no one sent,
- * then the string hand flies back and the arms hold to the next nock (shared/engine/combat/bowDraw.ts RENOCK_TIME 0.62 s).
+ * then the string hand flies back and the arms hold to the next nock (shared/game/weapons/bowDraw.ts RENOCK_TIME 0.62 s).
  */
 const CLIPS: Readonly<Record<Strike, Clip>> = {
   tap: { back: 0.2, keys: [

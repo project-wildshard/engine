@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { app, gameplayRandom } from '@wildshard/engine/app/runtime';
 import type { AmmoRow } from '@wildshard/engine/combat/ammo';
 import type { EquipContext } from '@wildshard/engine/combat/Equipment';
-import { BowShape, type BowProfile, type BowView, type GripPose } from '@wildshard/engine/combat/view/bowProfile';
+import { BowShape, type BowProfile, type BowView, type GripPose } from '@wildshard/engine/game/weapons/bow/bowProfile';
 import { RangedAction } from '@wildshard/engine/combat/Firearm';
 import { ProjectileContact } from '@wildshard/engine/combat/projectileContact';
 import { projectileFlightStep, ProjectileSlots, type FlightSlot } from '@wildshard/engine/combat/projectileFlight';

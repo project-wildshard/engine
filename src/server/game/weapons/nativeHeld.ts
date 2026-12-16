@@ -3,8 +3,8 @@
  *  keeps the owner's exact continuation; only a net room's commands reach it as attacks, equips and launchers. */
 import * as v from 'valibot';
 import { Vector3, Quaternion, Euler, MathUtils } from 'three';
-import { BowDraw } from '@wildshard/engine/combat/bowDraw';
-import { bowBlocked, bowAimOn, bowMount, bowLooseSpreadDegrees, bowLaunchSpeed, bowMuzzle, type BowMountState } from '@wildshard/engine/combat/bowLaw';
+import { BowDraw } from '@wildshard/engine/game/weapons/bowDraw';
+import { bowBlocked, bowAimOn, bowMount, bowLooseSpreadDegrees, bowLaunchSpeed, bowMuzzle, type BowMountState } from '@wildshard/engine/game/weapons/bowLaw';
 import { ProjectileLaw } from '@wildshard/engine/combat/projectileLaw';
 import { shotSpread } from '@wildshard/engine/combat/shotSpread';
 import { SweptMeleeCore, sweptLunge, sweptMoveDamage } from '@wildshard/engine/combat/sweptMeleeCore';

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { MathUtils } from 'three';
 import { DRAW_TIME } from './bowDraw';
-import { drawnSpreadDegrees } from './shotSpread';
+import { drawnSpreadDegrees } from '@wildshard/engine/combat/shotSpread';
 import { bowAimOn, bowBlocked, bowLaunchSpeed, bowLooseSpreadDegrees, bowMount, bowMuzzle, type BowLawProfile } from './bowLaw';
 
 const riding: BowLawProfile = { aimSpread: 0.35, speedBase: 38, speedDraw: 24,

@@ -14,7 +14,7 @@ import type { Player } from '@wildshard/engine/player/Player';
 import { inChunk, waterLevel } from '@wildshard/engine/world/Heightfield';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
-import { Bow } from '@wildshard/engine/combat/view/Bow';
+import { Bow } from '@wildshard/engine/game/weapons/bow/Bow';
 import { MountCompanions, type Companion } from '../../../shared/game/riding/companions';
 import { enterMount } from '../../../shared/game/riding/entered';
 

@@ -1,19 +1,19 @@
 import { smoothstep as sstep } from '@wildshard/format/noise';
-import { app, gameplayRandom } from '../../app/runtime';
-import type { EquipContext, EquipmentRow } from '../../../../shared/engine/combat/Equipment';
-import type { Targets, TargetHit } from '../types';
-import { DropArc } from './DropArc';
-import { Projectiles, type WindField } from './projectile';
-import { fovForAspect, FOV_HIP, isMesh } from './ranged';
-import { Weapon, quiverState, type OwnHit } from '../../../../shared/engine/combat/Weapon';
-import { FIXED_STEP } from '../../../../shared/engine/core/fixedStep';
-import type { Game } from '../../core/Game';
-import { weaponActionGate } from '../../input/weaponActions';
-import { placeArm } from '../../player/firstPersonArms';
-import type { Player } from '../../player/Player';
-import { getSetting } from '../../ui/Settings';
-import type { Forest } from '../../world/trees/Forest';
-import type { SkyRig as Sky } from '../../world/skyRig';
+import { app, gameplayRandom } from '@wildshard/engine/app/runtime';
+import type { EquipContext, EquipmentRow } from '@wildshard/engine/combat/Equipment';
+import type { Targets, TargetHit } from '@wildshard/engine/combat/types';
+import { DropArc } from '@wildshard/engine/combat/view/DropArc';
+import { Projectiles, type WindField } from '@wildshard/engine/combat/view/projectile';
+import { fovForAspect, FOV_HIP, isMesh } from '@wildshard/engine/combat/view/ranged';
+import { Weapon, quiverState, type OwnHit } from '@wildshard/engine/combat/Weapon';
+import { FIXED_STEP } from '@wildshard/engine/core/fixedStep';
+import type { Game } from '@wildshard/engine/core/Game';
+import { weaponActionGate } from '@wildshard/engine/input/weaponActions';
+import { placeArm } from './firstPersonArms';
+import type { Player } from '@wildshard/engine/player/Player';
+import { getSetting } from '@wildshard/engine/ui/Settings';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
+import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 
 
 import * as THREE from 'three';
@@ -26,9 +26,9 @@ import * as THREE from 'three';
 
 
 
-import { BowDraw, RENOCK_TIME, type DrawEvent } from '../../../../shared/engine/combat/bowDraw';
-import { shotRandom, shotSpread } from '../../../../shared/engine/combat/shotSpread';
-import { bowAimOn, bowBlocked, bowLaunchSpeed, bowLooseSpreadDegrees, bowMount, bowMuzzle } from '../../../../shared/engine/combat/bowLaw';
+import { BowDraw, RENOCK_TIME, type DrawEvent } from '../../../../shared/game/weapons/bowDraw';
+import { shotRandom, shotSpread } from '@wildshard/engine/combat/shotSpread';
+import { bowAimOn, bowBlocked, bowLaunchSpeed, bowLooseSpreadDegrees, bowMount, bowMuzzle } from '../../../../shared/game/weapons/bowLaw';
 
 import type { BowProfile, BowView } from './bowProfile';
 

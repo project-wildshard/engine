@@ -1,4 +1,4 @@
-import { Bow as PlatformBow, type BowOptions as PlatformBowOptions, type BowWorld as PlatformBowWorld } from '@wildshard/engine/combat/view/Bow';
+import { Bow as PlatformBow, type BowOptions as PlatformBowOptions, type BowWorld as PlatformBowWorld } from '@wildshard/engine/game/weapons/bow/Bow';
 import type { Targets } from '@wildshard/engine/combat/types';
 import type { BowStyle } from '../../../shared/game/weapons/starterBowProfile';
 

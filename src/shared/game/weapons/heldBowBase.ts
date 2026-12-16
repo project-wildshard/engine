@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import type { BowProfile } from '@wildshard/engine/combat/view/bowProfile';
+import type { BowProfile } from '@wildshard/engine/game/weapons/bow/bowProfile';
 import { HeldBowDefinitionSchema } from '@wildshard/format/weaponProfiles';
 
 /** The profile's numbers: all but what the rows build (the view, arrow, wind, poses, the arrow's rest and length). */

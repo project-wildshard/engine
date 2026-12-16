@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { lin } from '../math/color';
+import { lin } from '@wildshard/engine/math/color';
 
 /** Build-time geometry and client-only placement for first-person arms.
  * Numeric colours for a glove, cuff and sleeve builder.

@@ -86,7 +86,7 @@ export const DONE = {
     'src/client/game/shardfile/worldSceneBatch.ts': { why: 'G483: one declared world-scene batch of fixed LOD instances, drawn instanced (E271 / E272: no multi-draw) and registered as one world piece; bounded rows own capacity and material, never shard drawing callbacks. Its `merge: true` copies fold into one geometry at their near LOD', counts: { 'registry add with object': 1, mergeGeometries: 1 } },
     // TEST-COVERAGE row 11: draws the lift imported (1a9fdc62) or added since, declared at their current counts so the
     // real tree holds and the next one fails
-    'src/client/engine/player/firstPersonArms.ts': { why: "the player's own first-person arms, merged into one geometry: the player, not a thing in the world", counts: { mergeGeometries: 1 } },
+    'src/client/game/weapons/bow/firstPersonArms.ts': { why: "the player's own first-person arms, merged into one geometry: the player, not a thing in the world", counts: { mergeGeometries: 1 } },
     'src/client/engine/render/hoverboardGeometry.ts': { why: "NINE-DRAGON-BENCHMAX NB8: the board under you (and its Explorer specimen, models/hoverboard.ts) merged from its primitives, two draws: held gear, not a thing in the world", counts: { mergeGeometries: 1 } },
     'src/client/engine/render/graph/glslMaterial.ts': { why: "an instanced mesh's outline hull, mirroring the mesh it outlines: a material effect, never a new world thing", counts: { InstancedMesh: 1 } },
     'src/client/engine/render/lookLight.ts': { why: 'look.light pools of light (85944cce, behind Debug) and, past a crowded look\'s light reserve, one additive glow card per declared lamp (meta QA 11-25 row 153): effects', counts: { InstancedMesh: 2 } },
