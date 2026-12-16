@@ -5,6 +5,7 @@ import { budgetTierLimits } from '@wildshard/format/budget-tiers';
 import { jsonDataNodes } from '@wildshard/format/json';
 import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
 import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
+import { toonLookOf } from '@wildshard/format/lookWorldRows';
 import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
 // HOST-AUDIT HA19 (lane quest-page, 0.118): a quest table page row with its entry installs with no plan row
 import { pageEntryAdmitted, withTablePages } from '../../../shared/game/quest/tablePageParts';
@@ -581,7 +582,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
         if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
       }
       // HOST-AUDIT HA20: a senses shard keeps `stealth.entry` (night, riding, a shot's landing) with no `player/stealth`
-      const required = row.kind === 'stealth.entry' && product.has('actors/senses') ? [] : row.kind === 'world.updates' && !row.rows.some(update => update.kind === 'toon-look') ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
+      const required = row.kind === 'stealth.entry' && product.has('actors/senses') ? [] : row.kind === 'world.updates' && (!row.rows.some(update => update.kind === 'toon-look') || toonLookOf(product.shardfile.look) !== undefined) ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
       for (const name of required) {
         if (!product.has(name)) throw new Error(`Missing feature section ${name}`);
         product.section(name); // A listed stream section is not an admitted boot dependency.

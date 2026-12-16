@@ -41,6 +41,7 @@ import { countedShard } from './declaredSpawnCount';
 import { DayCycle, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { declaredWaterBody } from '@wildshard/engine/world/water/declared';
 import { TOON_DAY_PRESET } from '@wildshard/format/toonLook';
+import { hasToonLook, toonLookRow } from '../../../shared/game/looks/toonLookSource';
 import { photoSkyInput, toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
@@ -138,7 +139,8 @@ function declaredBossScripts(plan: NativeAssemblyPlan): ReadonlySet<string> {
  */
 function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: NativePopulationField | null): (host: SimHost) => DayCycleClock | null {
   const shard = product.shardfile, families = new Set(plan.features.map(row => row.host.split('.')[0]));
-  const toon = families.has('day') || !product.has('look/toon') ? undefined : product.section('look/toon').sky;
+  // HOST-AUDIT HA7 (lane ha7-5): the toon look's `look/look` rows (`look.backdrop` its sky), else its section
+  const toon = families.has('day') || !hasToonLook(product) ? undefined : toonLookRow(product).sky;
   const keyed = families.has('day') || toon !== undefined || !product.has('look/keyed-sky') ? undefined : keyedSkyDaySpec(product.section('look/keyed-sky'));
   // HOST-AUDIT HA6 (G2): the `world/days` row is the clock, read before the look sections; a look the format's
   // `ha6-day-sky` repair copied it from lends only the light curves the row has no field for. A photo dome's row with no
