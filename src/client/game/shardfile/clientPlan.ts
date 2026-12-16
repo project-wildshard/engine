@@ -12,6 +12,7 @@ import { checkClientPlanModules } from './clientModules';
 import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
 import { prepareClientReturnModules } from './clientReturnModules';
 import { preflightWorldAssembly } from './worldAssemblyPreflight';
+import { withSceneDressing } from './sceneDressingRow';
 import { enteredAdventurePersistence } from '../../../shared/game/quest/chapterBindings';
 import { timeClientPreparation } from './preparationTiming';
 import { runtimeLookMaterials } from './runtimeFolder';
@@ -486,7 +487,7 @@ export function withMountSession(features: readonly ClientFeatureRow[], shard: P
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product), product.shardfile.look.style?.lighting), product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withTablePages(read.features, product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1]));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
