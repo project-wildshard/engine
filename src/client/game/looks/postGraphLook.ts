@@ -1,4 +1,5 @@
 import { parsePostGraphDocument } from '@wildshard/format/postGraphDocument';
+import { postLookOf } from '@wildshard/format/postLowering';
 import { PainterlyWorldSchema } from '@wildshard/format/paintedResources';
 /**
  * A post-graph look (G599 N1, format/postGraphLook rows): a level's whole colour chain as scaled post graph passes on the
@@ -218,6 +219,15 @@ function lentTextures(rows: NonNullable<PostGraphLookRow['textures']>, bag: Unif
 }
 
 /** Read a level's post-graph look from its product file (`field` the path to its row) and make its strategy. */
+const LOOK_ROWS_FILE = 'look/look';
+/** HA7 (lane ha7-4): the post-graph look row `look/look`'s rows join into (`postLookOf`), wrapped so the field path
+ *  (`look`) reaches it; throws when the look carries none (`declaredPost` names the rows only when it does). */
+function lookRowsOf(shardfile: Shardfile | undefined): { readonly value: unknown } {
+  const row = shardfile === undefined ? undefined : postLookOf(shardfile.look);
+  if (row === undefined) throw new Error('look/look carries no post-graph look rows');
+  return { value: { look: row } };
+}
+
 export async function postGraphLook(product: { readonly slug: string; readonly shardfile?: Shardfile; readonly json: (name: string) => Promise<unknown>; readonly file?: (name:string)=>Promise<Uint8Array> }, source: { readonly file: string; readonly field: readonly string[] }): Promise<LookStrategy> {
   const json=product.json,readFile=product.file,tier=TIER;
   const live=():void=>{if(product.json!==json||product.file!==readFile)throw new Error('Painted world product reader changed');};
@@ -226,9 +236,11 @@ export async function postGraphLook(product: { readonly slug: string; readonly s
     ? '@wildshard/format/postGraphLook#PostGraphLookSchema'
     : source.file === 'weapons/jian-row.json' && source.field.length === 2 && source.field[0] === 'look' && source.field[1] === 'post'
       ? '@wildshard/format/heldJianDocument#HeldJianDocumentSchema' : undefined;
-  const cooked = schema === undefined || product.shardfile === undefined || readFile === undefined ? undefined
+  // HA7 (lane ha7-4): the look's own rows (`declaredRender` LOOK_ROWS) join into the row a look/post.json file held
+  const rows = source.file === LOOK_ROWS_FILE ? lookRowsOf(product.shardfile) : undefined;
+  const cooked = rows !== undefined || schema === undefined || product.shardfile === undefined || readFile === undefined ? undefined
     : await readCookedDocument(product.shardfile, source.file, schema, name => readFile.call(product, name));
-  let at: unknown = cooked === undefined ? await json.call(product,source.file) : cooked.value;
+  let at: unknown = rows !== undefined ? rows.value : cooked === undefined ? await json.call(product,source.file) : cooked.value;
   live();
   for (const key of source.field) at = typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined;
   const row = cooked === undefined ? parsePostGraphDocument(at) : at as PostGraphLookRow;

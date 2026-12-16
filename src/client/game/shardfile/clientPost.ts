@@ -50,7 +50,8 @@ function insertAt(composer: Pick<EffectComposer, 'passes'>): number {
  * composer's render pass draws (the normal pre-pass draws them again).
  */
 export async function clientPostStack(shard: Pick<Shardfile, 'identity' | 'look' | 'state' | 'budgets' | 'runtime' | 'questHost'>, assets: ReadonlyMap<string, Uint8Array>, page: { readonly compiler: () => Promise<ScenePostGraphCompiler>; readonly composer: () => Pick<EffectComposer, 'passes' | 'addPass' | 'removePass'>; readonly scene: Scene; readonly camera: Camera }, scope: Scope, options: { readonly enabled: boolean }): Promise<ClientPost | null> {
-  const stack = shard.look.post ?? [];
+  // HA7 (lane ha7-4): a lowered pass is the post-graph look's (`postLookOf`), drawn there, not by this stack
+  const stack = (shard.look.post ?? []).filter(pass => !('lowering' in pass) || pass.lowering === undefined);
   if (!options.enabled || stack.length === 0) return null;
   const limit = graphTierLimits(shard).passes;
   if (stack.length > limit) throw new Error(`post: ${stack.length} passes (at most ${limit})`);
