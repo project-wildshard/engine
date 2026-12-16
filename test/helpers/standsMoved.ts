@@ -40,3 +40,5 @@ export function standsMoved(product: ShardFolder, encounters: Readonly<Record<st
 function need<T>(value: T | undefined, message: string): T { if (value === undefined) throw new Error(message); return value; }
 /** Nalati's three fights: the King's room, the Titan's open arena and the night patrol. */
 export const NALATI_STANDS = { 'nalati.king': 'golden-king', 'nalati.titan': 'storm-titan', 'nalati.patrol': 'nalati.night-patrol' } as const;
+/** Pine's one fight: the Antler King's ground fight. */
+export const PINE_STANDS = { ground: 'pine.king.boss' } as const;

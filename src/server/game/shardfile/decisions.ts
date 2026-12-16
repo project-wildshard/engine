@@ -193,6 +193,11 @@ function inverse(registry: ReadonlyMap<string, number> | undefined): ReadonlyMap
 function readName(name: string): name is ScriptReadName { return Object.hasOwn(SCRIPT_READS, name); }
 function listName(name: string): name is ScriptListName { return Object.hasOwn(SCRIPT_LISTS, name); }
 
+/** HOST-AUDIT HA18 (lane enc-home, format 0.120): an encounter's `stand` is how its host is installed, never executable
+ *  state, so never in the decision contract: a save made before a zone moved its fight host onto the row stands after. */
+function executableEncounter<Row extends { readonly stand?: unknown }>(row: Row): Omit<Row, 'stand'> {
+  const { stand: _stand, ...fight } = row; return fight;
+}
 /** HOST-AUDIT HA19: the quest table's rows that are never executable state, so never in the decision contract. */
 const PAGE_ROWS: ReadonlySet<string> = new Set(['placeGuides', 'spots', 'spawns', 'contracts', 'stepRules', 'deaths', 'readings', 'leads', 'interactions',
   'stalls', 'serviceActions', 'directors', 'stories', 'pageInteractions', 'pages', 'interactionSources', 'discoveries', 'hintSets']);
@@ -299,7 +304,7 @@ export class ShardDecisions {
     this.contract = JSON.stringify({ rows: this.rows.map(decisionScriptContract), moves: this.moves, ...(this.spots.size === 0 ? {} : { spots: [...this.spots] }), actors: [...this.names], state: source.state,
       ...(this.spawnGroups.size === 0 ? {} : { spawnGroups: [...this.spawnGroups] }),
       ...(sim.borrowedActors === undefined ? {} : { borrowed: [...sim.borrowedActors].sort() }),
-      strikes: source.rows.strikes, ...(nativeStrikes.length === 0 ? {} : { nativeStrikes }), quests, encounters: source.encounters, ledger: source.ledger, cues: source.audio.cues, channels: source.clientChannels, movers: source.movers,
+      strikes: source.rows.strikes, ...(nativeStrikes.length === 0 ? {} : { nativeStrikes }), quests, encounters: source.encounters.map(executableEncounter), ledger: source.ledger, cues: source.audio.cues, channels: source.clientChannels, movers: source.movers,
       ...((this.registries.weather?.size ?? 0) === 0 ? {} : { weather: [...this.registries.weather ?? []] }) });
     const modules = new Map<string, Uint8Array>(), scripts: DecisionScript[] = [], owners = new Set<string>(), bodies = new Set<AnimalSim>();
     const bindings = this.rows.map((row, index) => {
