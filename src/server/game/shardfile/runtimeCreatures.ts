@@ -229,7 +229,9 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
     return { ...declaredOwnerHooks(host, owner.row, body, { fact: ports.fact, coins: owner.coins }, () => fights.value?.get(id)?.boss), ...(kept === undefined ? {} : { kept }) };
   };
   // OF23d: a `boss` row on a body a native fight owns declares that boss; the native fight runs him, so no PhaseEncounter
-  const posted = postedEncounters(shard, sections), rows = posted.filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)));
+  // HOST-AUDIT HA18: an elite brain's row (format 0.116 `elite`) is its elite fight's: the elites'
+  // host (EliteCore, its roster or spawn-script feature) runs it, so no PhaseEncounter stands for it
+  const posted = postedEncounters(shard, sections), rows = posted.filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)) && row.brain?.elite !== true);
   // Codex HA18 r2: a native fight's boss reads no encounter `flags` (read loosely until the pin): refused, never dropped
   for (const row of posted) if (!rows.includes(row) && (row as { readonly flags?: unknown }).flags !== undefined) throw new Error(`Encounter ${row.id} names flags, but a native fight runs its boss`);
   const fight = rows.length === 0 ? undefined : nativeFightReads(shard, sections);

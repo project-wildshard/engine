@@ -30,12 +30,23 @@ const root = v.strictObject({ t: v.pipe(finite, v.minValue(0)), x: finite, y: fi
 export async function readEliteFeature(product: ShardFolder, name: string): Promise<EliteFeatureRows> {
   const rows = parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name)))), brains = productEliteBrains(product);
   const fights = await Promise.all(rows.fights.map(async fight => {
-    // HOST-AUDIT HA18 (spawn-script elites): a fight the product's own brain runs ships no guest module
-    const program = await readSpawnScript(product, fight.program.step, undefined, brains(fight.def.id)?.().brain.views.includes('strike') === true);
+    // HOST-AUDIT HA18 (spawn-script elites): a fight the product's own brain runs ships no guest module, and may
+    // ship no spawn-script row either: admission refuses a row whose module is no declared Wasm, and
+    // the fight's own program rows (bodies, moves, strikes, cues) ride its actors/elites row
+    const brainRun = brains(fight.def.id)?.().brain.views.includes('strike') === true;
+    if (brainRun && !spawnScriptSteps(product).has(fight.program.step)) return { ...fight, program: { ...fight.program, bytes: '' } };
+    const program = await readSpawnScript(product, fight.program.step, undefined, brainRun);
     if (JSON.stringify({ ...program, bytes: '' }) !== JSON.stringify({ ...fight.program, bytes: '' })) throw new Error('Elite program catalogue mismatch');
     return { ...fight, program };
   }));
   return { ...rows, fights };
+}
+
+/** The steps the product's `actors/spawn-scripts` rows name (none when it has no such section). */
+function spawnScriptSteps(product: ShardFolder): ReadonlySet<string> {
+  if (!product.has('actors/spawn-scripts')) return new Set();
+  const rows = product.section('actors/spawn-scripts');
+  return new Set(Array.isArray(rows) ? rows.map((row: unknown) => typeof row === 'object' && row !== null && 'step' in row ? String(row.step) : '') : []);
 }
 
 /** HOST-AUDIT HA18 (spawn-script elites): each host's feature, for a room's proofs. */

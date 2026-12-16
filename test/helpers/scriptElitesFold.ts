@@ -14,7 +14,7 @@ import { BLACKPAW_ROWS, BULL_ROWS, GHOST_ROWS, IRONHIDE_ROWS, lawBrain, type Law
 
 /**
  * HOST-AUDIT HA18 (lane pine-elites-3): Pine Hollow's four elite laws folded into one module, `pine.elites`, as Pine
- * writes it (`fixtures/encounter-brain/pineElites.as`, Pine's `behaviour/pineElites.as`), with one generated file,
+ * writes it (`fixtures/encounter-brain/scriptElitesFold.as`, Pine's `behaviour/pineElites.as`), with one generated file,
  * `pineElitesRows.as`: each law's memory (frame field, channel, initial) by the module's ids, the verb channels, the
  * frame's fields and entries, and each law's numbers (its guest's params). Each law's brain shares the module (`shares`:
  * the other laws' names), so one module instance answers all four fights. Pine's generator writes the same file.
@@ -87,7 +87,7 @@ export function pineElitesCompile(params: (id: string) => Readonly<Record<string
   const { names, brains } = pineElitesShared(), binding = './generated/pineElites';
   const book = (list: readonly string[]): Record<string, string> => Object.fromEntries(list.map(name => [alias(name), name]));
   const registry = (list: readonly string[]): Map<string, number> => new Map(list.map((name, index) => [name, index + 1] as const));
-  const sources = new Map([['behaviour/pineElites.as', readFileSync(`${DIR}/pineElites.as`, 'utf8')], ['behaviour/pineElitesRows.as', pineElitesRowsSource(params, binding)]]);
+  const sources = new Map([['behaviour/pineElites.as', readFileSync(`${DIR}/scriptElitesFold.as`, 'utf8')], ['behaviour/pineElitesRows.as', pineElitesRowsSource(params, binding)]]);
   const outputCapacity = brains[0]?.shares?.outputCapacity ?? 0;
   return [{ id: 'pineElites', abi: '2.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/pineElites.as',
     binding: { shard: true }, pages: 1, onFail: 'hold', on: ['signal'], tick: null, reads: ['field', 'random', 'groundHeight'], commands: ['channel'],

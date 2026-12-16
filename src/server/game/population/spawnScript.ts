@@ -107,6 +107,7 @@ export class SpawnScript {
   private readonly channels = new Map<number, number>();
   private readonly motions = new Map<number, Motion>();
   private readonly contract: string;
+  private readonly brainRun: boolean;
   private readonly combat: ScriptStrikes;
   private readonly bindings = new Map<number, number>();
   private readonly observations = new Map<string, number>();
@@ -160,7 +161,11 @@ export class SpawnScript {
     if (brain !== undefined && (rows.v2 !== undefined || lentModule !== undefined)) throw new Error('A brain-run spawn script runs no guest module');
     if (rows.v2 === undefined && brain === undefined) admitScriptContract(bytes, decisionContract(rows.script));
     const { v2: selected,...originalRows } = rows;
-    this.contract = JSON.stringify({ ...originalRows, script: decisionScriptContract(rows.script), bytes: undefined });
+    // HOST-AUDIT HA18: a brain-run fight's contract names no module (its row's is the zero hash, as no
+    // guest is compiled), so a save from its guest's room (whose row names the guest's module) still stands under it
+    this.brainRun = brain !== undefined;
+    this.contract = this.brainRun ? moduleless(JSON.stringify({ ...originalRows, script: decisionScriptContract(rows.script), bytes: undefined }))
+      : JSON.stringify({ ...originalRows, script: decisionScriptContract(rows.script), bytes: undefined });
     this.v2Contract = selected === undefined ? undefined : JSON.stringify({ ...selected,bytes: undefined });
     if (selected !== undefined && v2Owners === undefined) throw new Error('V2 spawn requires entered concrete owners');
     if ((selected !== undefined || v2Owners?.module !== undefined) && (v2Owners?.scope.disposed === true || v2Owners?.scope.disposing === true)) throw new Error('Retired v2 actor scope');
@@ -805,7 +810,7 @@ export class SpawnScript {
   private restoreSnapshot(input: SimValue,validateOnly: boolean): void {
     const raw: unknown = typeof input === 'string' ? JSON.parse(input) : input;
     const migrated = this.migrate(raw), saved = v.parse(Saved, migrated);
-    if (saved.contract !== this.contract) throw new Error('Incompatible population script continuation');
+    if ((this.brainRun ? moduleless(saved.contract) : saved.contract) !== this.contract) throw new Error('Incompatible population script continuation');
     if (saved.v2Input !== undefined && (this.rows.v2 === undefined || saved.v2Input.contract !== this.v2Contract)) throw new Error('Incompatible v2 actor input contract');
     const fields = new Map<string, number>(), channels = new Map<number, number>();
     for (const [actor, id, n] of saved.fields) {
@@ -939,6 +944,13 @@ export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock,
 }
 
 /** Resolve a spawn-owned catalogue row and its exact admitted module bytes before installing the synchronous owner. */
+/** A continuation contract with its script's module left out (a brain-run fight's: HOST-AUDIT HA18). */
+function moduleless(contract: string): string {
+  const parsed: unknown = JSON.parse(contract);
+  if (typeof parsed !== 'object' || parsed === null || !('script' in parsed) || typeof parsed.script !== 'object' || parsed.script === null) return contract;
+  const { module: _module, ...script } = parsed.script as Record<string, unknown>;
+  return JSON.stringify({ ...parsed, script });
+}
 export async function readSpawnScript(product: ShardFolder, step: string, rawModules?: Map<string,Uint8Array>, brainRun = false): Promise<SpawnScriptRows> {
   const rows = v.parse(SpawnScriptsSchema, product.section('actors/spawn-scripts'));
   const row = value(rows.find(item => item.step === step), 'catalogue step');

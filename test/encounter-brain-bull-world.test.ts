@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import { loadScaledMs } from './fixtures/loadBudget';
 import { BULL_ROWS, bullLaw } from './helpers/scriptEliteLaws';
 import { playBoth } from './helpers/scriptEliteWorld';
-import { PINE_ELITE_PLAYS } from './helpers/pineElitePlays';
+import { PINE_ELITE_PLAYS } from './helpers/scriptElitePlays';
 
 // HOST-AUDIT HA18 (lane pine-elites-2): the Imperial Bull's law as an in-step encounter brain (the TS reference), lent to
 // all three of his bodies, plays his guest tick for tick in a room of the pinned Pine Hollow, as w3-ports' rivals play

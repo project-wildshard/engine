@@ -10,7 +10,7 @@ import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import type { HeadlessCommand } from '../../src/shared/host/tickProtocol';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { Brain } from '@wildshard/format/encounterBrain';
-import { uncampedCreatures, zoneProduct, zoneRoom } from '../fixtures/campPort';
+import { productAt, uncampedCreatures, zoneProduct, zoneRoom } from '../fixtures/campPort';
 import { lawBrain, type LawRows } from './scriptEliteLaws';
 
 /**
@@ -27,11 +27,10 @@ export async function pineEliteParams(): Promise<(id: string) => Readonly<Record
 
 /** A room of the pin, its elite `id` fighting by `law` when one is given, stood from `snapshot` when one is given. */
 async function room(id: string, law: EliteLaw | undefined,
-  snapshot?: string): Promise<NativeHeadlessResident> {
-  const product = await pine();
+  snapshot?: string, built?: Product): Promise<NativeHeadlessResident> {
+  const product = built ?? await pine();
   if (law === undefined && snapshot === undefined) return zoneRoom(product);
-  const params = paramsOf(product, id);
-  const unlend = law === undefined ? () => undefined : lendScriptEliteBrain(id, host => ({ brain: law.brain?.(id) ?? lawBrain(law.rows, `pine.elites.${id}`), program: law.program(params, host) }));
+  const unlend = law === undefined ? () => undefined : lendScriptEliteBrain(id, host => ({ brain: law.brain?.(id) ?? lawBrain(law.rows, `pine.elites.${id}`), program: law.program(paramsOf(product, id), host) }));
   try {
     if (snapshot === undefined) return await zoneRoom(product);
     rapier ??= await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
@@ -85,13 +84,16 @@ export interface ElitePlay { readonly id: string; readonly offset: number; reado
   /** what each room stands before the play (and each restored room): the day's clock, a step hook */
   readonly setup?: (live: NativeHeadlessResident, body: string) => void }
 
-/** The play in the guest's room and the brain's, tick for tick; each save (the guest's, then the brain's) stood under the
+/** A built Pine folder as a room's product (the pin's own read, `zoneProduct`, over any folder). */
+export async function folderProduct(directory: string): Promise<Product> { return productAt(directory); }
+/** The play in the guest's room and the brain's, tick for tick (with `products`, the guest's room on the old build and
+ *  the brain's on the new, `law` undefined: the product's own brain); each save (the guest's, then the brain's) stood under the
  *  brain and played `stood` ticks beside its source. */
-export async function playBoth(play: ElitePlay, law: EliteLaw): Promise<void> {
-  const product = await pine();
+export async function playBoth(play: ElitePlay, law: EliteLaw | undefined, products?: { readonly old: Product; readonly brain: Product }): Promise<void> {
+  const product = products?.brain ?? await pine();
   const bodies = uncampedCreatures(product.product.shardfile).spawns.filter(row => row.group === `pine.elite.${play.id}`).map(row => row.id), [body] = bodies;
   if (body === undefined) throw new Error(`No body for ${play.id}`);
-  const old = await room(play.id, undefined), brain = await room(play.id, law);
+  const old = await room(play.id, undefined, undefined, products?.old), brain = await room(play.id, law, undefined, products?.brain);
   const heard = [listen(old), listen(brain)] as const;
   standBy(old, body, play.offset); standBy(brain, body, play.offset);
   play.setup?.(old, body); play.setup?.(brain, body);
@@ -115,7 +117,7 @@ export async function playBoth(play: ElitePlay, law: EliteLaw): Promise<void> {
       const save = play.saves.indexOf(tick);
       if (save >= 0 && restored === undefined) {
         // the even saves are the guest's own (an old save stood under the brain), the odd ones the brain's
-        const source = save % 2 === 0 ? old : brain, live = await room(play.id, law, serializeSimSnapshot(snapshotSimHostBytes(source.host)));
+        const source = save % 2 === 0 ? old : brain, live = await room(play.id, law, serializeSimSnapshot(snapshotSimHostBytes(source.host)), products?.brain);
         play.setup?.(live, body);
         restored = { live, source, heard: listen(live), until: tick + play.stood };
       }

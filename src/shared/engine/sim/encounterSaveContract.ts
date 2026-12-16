@@ -46,10 +46,14 @@ function doorRow(row: unknown): boolean {
 }
 /** A contract whose `encounters` list holds encounter rows and whose `movers` list holds mover rows, each read as a save
  *  checks it. */
+const eliteRow = (row: unknown): boolean => typeof row === 'object' && row !== null && 'brain' in row && typeof row.brain === 'object' && row.brain !== null
+  && 'elite' in row.brain && row.brain.elite === true;
 export function savedEncountersContract(contract: unknown): unknown {
   if (contract === null || typeof contract !== 'object' || Array.isArray(contract)) return contract;
   const record = contract as Record<string, unknown>;
   const { encounters, movers } = record;
-  return { ...record, ...(Array.isArray(encounters) ? { encounters: encounters.map(savedEncounterRow) } : {}),
+  // HOST-AUDIT HA18: an elite brain's encounter row (format 0.116 `elite`) is its elite fight's,
+  // whose own save holds it: no part of a decision save, so a save from before the elite's row stands under it
+  return { ...record, ...(Array.isArray(encounters) ? { encounters: encounters.filter(row => !eliteRow(row)).map(savedEncounterRow) } : {}),
     ...(Array.isArray(movers) ? { movers: movers.filter(row => !doorRow(row)).map(savedMoverRow) } : {}) };
 }

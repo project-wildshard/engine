@@ -120,7 +120,11 @@ export function uncampedCreatures(shard: Shardfile): Shardfile['creatures'] {
 
 /** A zone's shipped product, and a copy whose creatures `edit` rewrites (the rest, its sections included, shared). */
 export async function zoneProduct(slug: string, edit?: (shard: Shardfile) => Shardfile['creatures']): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
-  const directory = builtFolder(slug), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
+  return productAt(builtFolder(slug), edit);
+}
+/** `zoneProduct` over a built folder at `directory` (a candidate build, not a pin). */
+export async function productAt(directory: string, edit?: (shard: Shardfile) => Shardfile['creatures']): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
+  const product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   // the copy keeps `files`, which carries the verified descriptor with it
   const shardfile: Shardfile = edit === undefined ? product.shardfile : { ...product.shardfile, creatures: edit(product.shardfile) };
