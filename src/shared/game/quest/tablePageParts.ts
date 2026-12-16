@@ -44,7 +44,7 @@ export async function questCompositionRows(product: Pick<ShardFolder, 'section' 
 /** HOST-AUDIT HA19 (lane quest-page, format 0.118): a page row's entry, what its plan rows held. */
 interface PageEntry {
   readonly equipment?: { readonly ranged: string; readonly animals: string; readonly sounds: string };
-  readonly figures?: { readonly file?: string; readonly draws: string }; readonly reference?: string;
+  readonly figures?: { readonly file?: string; readonly draws: string; readonly catalogue?: string; readonly models?: string }; readonly reference?: string;
   readonly spawns?: readonly { readonly id: string; readonly spawn: string }[];
 }
 interface PageRow { readonly id: string; readonly entry?: PageEntry }
