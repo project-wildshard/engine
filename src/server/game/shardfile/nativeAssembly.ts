@@ -169,7 +169,7 @@ const FOREST_WEATHER = 'world/forest-weather.json';
 /** The cooked weather files choose the storm owner after its native environment exists: the storm's shelters and world rows
  *  from the forest weather file (HOST-AUDIT HA3 deleted the older `server/shelters.json` path; no kept pin ships it). */
 function withSectionWeather(product: ShardFolder, features: readonly NativeAssemblyFeature[], declared = false): readonly NativeAssemblyFeature[] {
-  // HOST-AUDIT HA17 (lane ha17-5): a declared environment (the field's brain) stands right after the roster, so the weather
+  // HOST-AUDIT HA17 (lane ha17-5): a declared environment (the plan's brain) stands right after the roster, so the weather
   // follows the roster's row there
   const named = features.findIndex(row => row.host === 'riding.environment');
   const environment = named !== -1 || !declared ? named : features.findIndex(row => row.host === 'riding.roster');
@@ -435,7 +435,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
-  const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.field?.environment !== undefined)));
+  const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)), plan.environment !== undefined)));
   refuseDeletedHosts(features);
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
   // HOST-AUDIT HA19: shard-bound body scripts stand where `quest.body-scripts` stood, before the quest composition
@@ -449,7 +449,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
     steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
   }
-  // HOST-AUDIT HA17 (lane ha17-5): a plan with no `riding.environment` row stands its field's environment brain where the
+  // HOST-AUDIT HA17 (lane ha17-5): a plan with no `riding.environment` row stands its environment brain where the
   // host stood: after the roster (the trail, spliced next, goes before it), before the weather and the groups
   if (!features.some(row => row.host === 'riding.environment')) {
     const environment = await prepareDeclaredEnvironment(prepared);

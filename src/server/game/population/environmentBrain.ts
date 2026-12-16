@@ -1,6 +1,6 @@
 // HOST-AUDIT HA17 (lane ha17-5): a native world's environment as a brain. The `riding.environment` host held four
 // numbers (the wind the world starts in, and `flatten`) and one law: the grass height the senses see is the standing
-// grass less its trampled share. With the plan's `field.environment` (format 0.118) the zone's own module answers both:
+// grass less its trampled share. With the plan's `environment` (format 0.118) the zone's own module answers both:
 // `grassWind` once, when the environment stands, and `grassHeight` on every read. It has no memory, so a save holds
 // nothing of it, and the world's other owners (the weather's wind, the trail, the senses) stay where they were.
 

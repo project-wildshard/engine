@@ -250,9 +250,9 @@ function standEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<
   return run => { const { grass } = fieldOf(at); run.wild = new NativeWildEnvironment(grass.field, grass.trample, standingEnvironmentLaw(() => law(run)), ReturnProgram.native(run.host, bootOf(at).admission)); };
 }
 /** HOST-AUDIT HA17 (lane ha17-5): a native world whose plan names no `riding.environment` row stands its environment from
- *  the field's brain (format 0.118 `field.environment`, a program row the zone's module answers), where the host stood. */
+ *  the plan's brain (format 0.118 `environment`, a program row the zone's module answers), where the host stood. */
 export async function prepareDeclaredEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Promise<Step<C> | null> {
-  const declared = at.plan.field?.environment;
+  const declared = at.plan.environment;
   if (declared === undefined) return null;
   const program: unknown = await readAssemblyInput(at.product, declared);
   return standEnvironment(at, run => brainEnvironmentLaw(ReturnProgram.native(run.host, program)));
