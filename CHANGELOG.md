@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.151 (2026-12-16)
+
+- Release v0.1.151: 101 green commits since v0.1.150.
+- Saves cross a quest fold
+- Entry figures name their catalogue
+- The 0.119 lanes on the 0.119 patch
+- A row with no file reads its home
+
 ## v0.1.150 (2026-12-16)
 
 - Release v0.1.150: 8 green commits since v0.1.149.
