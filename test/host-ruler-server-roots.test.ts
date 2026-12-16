@@ -56,6 +56,26 @@ describe('nativeAssemblyHosts.ts read statically', () => {
     expect(roots.unmeasured[0]?.reason).toContain('hidden');
     expect(roots.roots.filter(row => row.from !== NATIVE_ASSEMBLY_ROOT)).toEqual([{ from: 'host:x.one', module: 'src/server/game/shardfile/nativeAssemblyInput.ts', bindings: ['a'] }]);
   });
+  // HOST-AUDIT (lane stack-polish): a deleted host's case is gone, so what only the plan's own step reaches (ha17-5's
+  // environment law, ha17-8's hunt law, ha17-9's elites) was unattributed: nativeAssembly.ts calls the step, so it roots.
+  test('a hosts-file step nativeAssembly.ts calls roots what it reaches: shared, or under its gating id', () => {
+    const hosts = { path: 'src/server/game/shardfile/nativeAssemblyHosts.ts', source: `import { a } from './nativeAssemblyInput';\n`
+      + `import { b } from './nativeRuntimeLoans';\nimport { c } from './declaredMountStep';\nconst law = run => b(run);\n`
+      + `export async function prepareDeclaredThing(at) { return run => law(run); }\n`
+      + `export async function prepareDeclaredMount(at) { return run => c(run); }\n`
+      + `export async function prepareAssemblyFeature(row, at) { switch (row.host) {\n  case 'riding.roster': return run => a(run);\n`
+      + `  default: throw new Error('Unknown'); } }\n` };
+    const assembly = { path: 'src/server/game/shardfile/nativeAssembly.ts', source: `import { prepareAssemblyFeature, prepareDeclaredThing, `
+      + `prepareDeclaredMount } from './nativeAssemblyHosts';\nimport { readPatrolIntake, readSlotIntake, readWindIntake, withEncounters, `
+      + `declaredTrail, prepareDeclaredTrail } from './nativeAssemblyInput';\n` };
+    const fake = nativeAssemblyRoots({ hosts, assembly });
+    expect(fake.unattributed).toEqual([]);
+    expect(fake.shared).toContainEqual({ module: 'src/server/game/shardfile/nativeRuntimeLoans.ts', bindings: ['b'] });
+    expect(fake.hosts.get('riding.roster')?.roots).toContainEqual({ module: 'src/server/game/shardfile/declaredMountStep.ts', bindings: ['c'] });
+    expect(fake.shared.flatMap(row => row.bindings)).not.toContain('c');
+    // the dispatcher is never followed: its cases are the per-host roots
+    expect(fake.shared.flatMap(row => row.bindings)).not.toContain('a');
+  });
   test('code the reader cannot attribute refuses: import(), recursion, a fall-through to default', () => {
     const hosts = (body: string) => ({ path: 'src/server/game/shardfile/nativeAssemblyHosts.ts', source: `export async function prepareAssemblyFeature(row, at) { switch (row.host) {\n${body}\n} }\n` });
     expect(() => nativeAssemblyRoots({ hosts: hosts(`case 'x': return import('./nativeRuntimeLoans');`) })).toThrow('import()');

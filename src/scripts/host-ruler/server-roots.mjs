@@ -10,6 +10,9 @@
 // other import() refuses.
 // nativeAssembly.ts's own value imports are one shared root, `@native-assembly`, reached by every product with a native
 // assembly, except the bindings it calls only for one declared host id (NATIVE_GATED), which root under that id.
+// What nativeAssembly.ts imports from nativeAssemblyHosts.ts besides the dispatcher (the plan's own steps,
+// `prepareDeclared*`, which stand a world's elites, environment, groups and hunt where a deleted host's case stood) is
+// read like a case: the bindings it reaches root with it, shared or under its gating id (HOST-AUDIT lane stack-polish).
 // Usage: node src/scripts/host-ruler/server-roots.mjs <product-dir>...   (a dir holding shard.json, e.g. shard-x/out/<slug>)
 import { readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -241,12 +244,28 @@ export function nativeAssemblyRoots(input = {}) {
     for (const name of names) { const { module, binding } = /** @type {{ module: string, binding: string }} */ (from.get(name)); byModule.set(module, (byModule.get(module) ?? new Set()).add(binding)); }
     return [...byModule].map(([module, bindings]) => ({ module, bindings: [...bindings].sort() })).sort((a, b) => a.module.localeCompare(b.module));
   };
-  const attributed = new Set([...cases.values()].flatMap(reach => Array.from(reach.bindings)).concat(Array.from(sharedHosts.bindings)));
+  // The plan's own steps: a hosts-file value nativeAssembly.ts imports (never the dispatcher) roots what it reaches.
+  /** @type {Map<string, Set<string>>} */
+  const gatedReach = new Map();
+  for (const [name, { module, binding }] of assemblyImports) {
+    if (module !== hostsPath || binding === dispatcher.id.name) continue;
+    if (!helpers.has(binding)) {
+      // a fake hosts file read beside the real nativeAssembly.ts lacks its steps; the real pair must agree
+      if (input.hosts === undefined && !topLevel.decls.has(binding)) throw new Error(`${assemblyPath}: ${name} is no top-level value of ${hostsPath}`);
+      continue;
+    }
+    const reach = reader.helper(binding, new Set());
+    if (reach.unplaced.size > 0) throw new Error(`${hostsPath}: unplaced names in ${binding}, which ${assemblyPath} calls: ${[...reach.unplaced].join(', ')}`);
+    const ids = gated.get(name);
+    if (ids === undefined) for (const b of reach.bindings) sharedHosts.bindings.add(b);
+    else for (const id of ids) { const into = gatedReach.get(id) ?? new Set(); for (const b of reach.bindings) into.add(b); gatedReach.set(id, into); }
+  }
+  const attributed = new Set([...cases.values()].flatMap(reach => Array.from(reach.bindings)).concat(Array.from(sharedHosts.bindings), [...gatedReach.values()].flatMap(set => [...set])));
   return {
     // The dispatcher itself is the table, not a user (HA0 a): its cases are the per-host roots, so it is not shared.
     shared: [...group(assemblyImports, [...assemblyImports.keys()].filter(name => !gated.has(name) && assemblyImports.get(name)?.module !== hostsPath)), ...group(imports, sharedHosts.bindings)],
     hosts: new Map([...cases].sort(([a], [b]) => a.localeCompare(b)).map(([id, reach]) => [id, {
-      roots: [...group(imports, reach.bindings), ...group(assemblyImports, [...gated].filter(([, ids]) => ids.has(id)).map(([name]) => name))],
+      roots: [...group(imports, new Set([...reach.bindings, ...(gatedReach.get(id) ?? [])])), ...group(assemblyImports, [...gated].filter(([, ids]) => ids.has(id)).map(([name]) => name))],
       unplaced: [...reach.unplaced].sort(),
     }])),
     /** Imported value bindings no case, helper or shared code reaches: dead imports, or a use the reader missed. */
