@@ -14,3 +14,8 @@ patch's sha256. 0.119 (pine-elites-5, ha15-3) stacks on a new
 Second move (after ha20 and ha21): the patch is all of format
 `plan/int-0118` b1dc40ce, before the ha13, ha17-8, ha11-pine and
 ha7-5 readers.
+
+Fix for ha21 (reported as ha20): `adventureRecords` held the saved
+record loader's import() outside CLIENT_FEATURES, so the host ruler
+refused clientPlan.ts. The loader is now an argument written in the
+table; same loader, same rows.

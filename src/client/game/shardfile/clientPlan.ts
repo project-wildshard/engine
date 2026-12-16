@@ -73,8 +73,9 @@ function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident
   };
 }
 /** The saved-record owner's entry, for `state.adventure` (its policy in a file) and `state.records` (in the row). */
-function adventureRecords(kind: 'state.adventure' | 'state.records'): ClientFeature {
-  return { phase: 'world', rank: 5, lifetime: 'entered', needsWorldLooks: false, sections: [], install: loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence),
+// Its loader stays a CLIENT_FEATURES argument: the host ruler roots only the import() calls inside the table.
+function adventureRecords(kind: 'state.adventure' | 'state.records', install: ClientFeature['install']): ClientFeature {
+  return { phase: 'world', rank: 5, lifetime: 'entered', needsWorldLooks: false, sections: [], install,
     preparePlay: { rank: -100, when: row => row.kind === kind && row.progress === true, install: (ctx, row) => {
       if (row.kind !== kind || row.progress !== true) throw new Error('Invalid adventure progress feature');
       const play = ctx.game.runtime?.play;
@@ -88,9 +89,9 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   'content.catalogue': { phase: 'kit', rank: 15, lifetime: 'entered',
     // Item/quest/journal envelopes are root data; finishes are streamed separately.
     sections: ['held/finishes'], install: loadFeature(async () => (await import('./clientCatalogue')).installClientCatalogue) },
-  'state.adventure': adventureRecords('state.adventure'),
+  'state.adventure': adventureRecords('state.adventure', loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence)),
   // HOST-AUDIT HA21: the generic successor; the same owner, slot and progress binding, its policy in the row
-  'state.records': adventureRecords('state.records'),
+  'state.records': adventureRecords('state.records', loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence)),
   'world.assembly': { phase: 'world', rank: 70, lifetime: 'entered', needsWorldLooks: false, sections: ['world/scenes'], install: async (ctx, row) => {
     if (row.kind !== 'world.assembly') throw new Error('Invalid world assembly feature');
     const { installClientWorldAssembly } = await import('./clientWorldAssembly');
