@@ -3,7 +3,6 @@ import { flatPopulationEnvironment } from './fixtures/population-environment';
 // oxlint-disable-next-line import/no-nodejs-modules -- Exercise the real guests and native body authority.
 import { leadCommands,leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { parseEliteFeature } from '@wildshard/format/eliteFeature';
-import { readSpeciesPrograms } from '@wildshard/format/speciesPrograms';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
@@ -15,9 +14,10 @@ import { DayCycle } from '../src/shared/engine/world/dayCycle';
 import { keyedSkyDaySpec } from '../src/shared/game/looks/keyedSkyClock';
 import { eliteStream } from '../src/shared/game/quest/eliteStreams';
 import PINE_SKY from './fixtures/engine-lift/forest-sky.json' with { type: 'json' };
-import { pineElites as data,pineSpecies as PINE_SPECIES_PROGRAMS,pinePin } from './fixtures/engine-lift/pins';
+import { pineElites as data,pinePin } from './fixtures/engine-lift/pins';
+import { pineDeclaredSpecies } from './fixtures/engine-lift/pineDeclaredSpecies';
+import { productEliteBrains } from '../src/server/game/elites/eliteBrain';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
-const PINE_ELITE_MODULES = pinePin.assets;
 
 async function fixture() {
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
@@ -27,7 +27,7 @@ async function fixture() {
   const parked = [...species.values()].map((row, i) => ({ seed: sample.seed, scale: sample.scale, id: `recipe.${i}`, kind: row.kind, variant: row.variant,
     spec: { ...sample.spec, kind: row.kind, variant: row.variant }}));
   flatPopulationEnvironment(host);
-  const population = readSpeciesPrograms(PINE_SPECIES_PROGRAMS);
+  const population = pineDeclaredSpecies();
   // This fixture lends only encounter recipes, not an ordinary forest.
   // Admit exactly the variants its real guest programs can request.
   const encounterPopulation = { ...population, native: population.native.map(family => ({ ...family,
@@ -36,19 +36,13 @@ async function fixture() {
     bake: { actors: [], parked, herds: [] } }, { version: 1, environment: 'fixture.habitat', step: 'pine.roster', seed: 1368, bodyCount: 0, limit: 512,
     scripted: 'sidestep', encounter: 'test', poseKinds: [], spawn: { x: 0, z: 0 }, fauna: [], identities: [], ordinary: {}, reserves: [], homes: [] });
   const day = new DayCycle(keyedSkyDaySpec(PINE_SKY)); await day.set(PINE_SKY.phases.night);
-  // Reconstruct the original inline native oracle from the same named raw guests.
-  const admitted = structuredClone(data);
-  for (const fight of admitted.fights) {
-    const hash = fight.program.script.module.slice('blobs/wasm/'.length, -'.wasm'.length);
-    const bytes = PINE_ELITE_MODULES.get(hash);
-    if (bytes === undefined) throw new Error(`Missing compiled elite ${hash}`);
-    fight.program.bytes = Buffer.from(bytes).toString('base64');
-  }
-  const feature = installNativeEliteFeature(host, day, admitted); feature.initialize();
+  // HOST-AUDIT HA18 (Pine r39, `elites` on): no per-elite guest ships; the product's own brains (the `pine.elites` fold) fight
+  pinePin.lend(host.scope);
+  const feature = installNativeEliteFeature(host, day, data, [], { brains: productEliteBrains(pinePin.product) }); feature.initialize();
   return { host, feature };
 }
 
-test('Pine elite identities and streams are rows; all four guests run without refusals', async () => {
+test('Pine elite identities and streams are rows; all four fights (the `pine.elites` fold) run without refusals', async () => {
   const { host, feature } = await fixture();
   try {
     expect(feature.scripts.map(script => [script.def.id, script.animal?.kind, script.animal?.variant])).toEqual([
@@ -116,7 +110,7 @@ test('an unseen native variant refuses missing health before using a legacy defa
   const host = createSimHost({ ...SIM_LEVEL, entities: [] }, { rapier });
   try {
     flatPopulationEnvironment(host);
-    const population = readSpeciesPrograms(PINE_SPECIES_PROGRAMS), family = structuredClone(population.native.find(row => row.kind === 'bear'));
+    const population = pineDeclaredSpecies(), family = structuredClone(population.native.find(row => row.kind === 'bear'));
     const sample = SIM_LEVEL.entities[0], variant = family?.variants[0];
     if (sample === undefined || family === undefined || variant === undefined) throw new Error('Missing native bear fixture');
     const missing = { ...variant, id: 'unbaked-without-health' };

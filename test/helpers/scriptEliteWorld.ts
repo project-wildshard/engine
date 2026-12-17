@@ -5,6 +5,7 @@ import { loadRapier, type Rapier } from '../../src/shared/engine/physics/rapier'
 import { snapshotSimHostBytes, serializeSimSnapshot } from '../../src/shared/engine/sim/snapshot';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
 import { nativeEliteFeatureOf } from '../../src/server/game/quest/eliteFeature';
+import { eliteFeatureOf, parseEliteFeature } from '@wildshard/format/eliteFeature';
 import { lendScriptEliteBrain } from '../../src/server/game/elites/scriptEliteBrain';
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import type { HeadlessCommand } from '../../src/shared/host/tickProtocol';
@@ -15,14 +16,15 @@ import { lawBrain, type LawRows } from './scriptEliteLaws';
 
 /**
  * HOST-AUDIT HA18 (lane pine-elites): one of Pine Hollow's elite fights played in two rooms of the pinned product, its
- * guest's and its brain's, tick for tick: the fight's calls (the guest's state slots and staged commands), every body
- * of the fight, the lead's place and health, the blows. Saves are stood mid-fight under the brain: the guest's own (an
- * old save, its slots become the brain's memory) and the brain's.
+ * own and a lent law's, tick for tick: the fight's calls (its state slots and staged commands), every body of the
+ * fight, the lead's place and health, the blows. Saves are stood mid-fight under the law: the product room's and the
+ * law's. Pine r39 (`elites` on) ships no per-elite guest: its own room runs the `pine.elites` fold, its elites home's
+ * brains. The fold-product test still plays an old build's guest room against an on build's (`products`).
  */
 type Product = Awaited<ReturnType<typeof zoneProduct>>;
 let pinned: Product | undefined;
 const pine = async (): Promise<Product> => { pinned ??= await zoneProduct('pine-hollow'); return pinned; };
-/** Every Pine elite's guest's numbers, from the pinned product. */
+/** Every Pine elite's numbers, from the pinned product. */
 export async function pineEliteParams(): Promise<(id: string) => Readonly<Record<string, number>>> { const product = await pine(); return id => paramsOf(product, id); }
 
 /** A room of the pin, its elite `id` fighting by `law` when one is given, stood from `snapshot` when one is given. */
@@ -42,9 +44,12 @@ let rapier: Rapier | undefined;
  *  AS fold's, which shares one module). */
 export interface EliteLaw { readonly rows: LawRows; readonly program: (params: Readonly<Record<string, number>>, host: SimHost) => BrainProgram;
   readonly brain?: (id: string) => Brain }
-/** The elite's guest's numbers, as its spawn-script row carries them. */
+/** The elite's numbers: its fight's program params in the shard's elites home (Pine r39, `elites` on, HA18), else (an
+ *  older build) its guest's spawn-script row. */
 export function paramsOf(product: Product, id: string): Readonly<Record<string, number>> {
-  const rows = product.product.section('actors/spawn-scripts') as readonly { readonly step: string; readonly script: { readonly params: Readonly<Record<string, number>> } }[];
+  const home = eliteFeatureOf(product.product.shardfile), fight = home === undefined ? undefined : parseEliteFeature(home).fights.find(row => row.def.id === id);
+  if (fight !== undefined) return fight.program.script.params;
+  const rows = (product.product.has('actors/spawn-scripts') ? product.product.section('actors/spawn-scripts') : []) as readonly { readonly step: string; readonly script: { readonly params: Readonly<Record<string, number>> } }[];
   const row = rows.find(entry => entry.step === `pine.elite.${id}`);
   if (row === undefined) throw new Error(`No Pine elite ${id}`);
   return row.script.params;
@@ -86,9 +91,9 @@ export interface ElitePlay { readonly id: string; readonly offset: number; reado
 
 /** A built Pine folder as a room's product (the pin's own read, `zoneProduct`, over any folder). */
 export async function folderProduct(directory: string): Promise<Product> { return productAt(directory); }
-/** The play in the guest's room and the brain's, tick for tick (with `products`, the guest's room on the old build and
- *  the brain's on the new, `law` undefined: the product's own brain); each save (the guest's, then the brain's) stood under the
- *  brain and played `stood` ticks beside its source. */
+/** The play in the product's own room and the law's, tick for tick (with `products`, the old build's room and the new
+ *  build's, `law` undefined: the product's own brain); each save (the product room's, then the law's) stood under the
+ *  law and played `stood` ticks beside its source. */
 export async function playBoth(play: ElitePlay, law: EliteLaw | undefined, products?: { readonly old: Product; readonly brain: Product }): Promise<void> {
   const product = products?.brain ?? await pine();
   const bodies = uncampedCreatures(product.product.shardfile).spawns.filter(row => row.group === `pine.elite.${play.id}`).map(row => row.id), [body] = bodies;
@@ -116,7 +121,7 @@ export async function playBoth(play: ElitePlay, law: EliteLaw | undefined, produ
       }
       const save = play.saves.indexOf(tick);
       if (save >= 0 && restored === undefined) {
-        // the even saves are the guest's own (an old save stood under the brain), the odd ones the brain's
+        // the even saves are the product room's (with `products`, an old build's guest save), the odd ones the law's
         const source = save % 2 === 0 ? old : brain, live = await room(play.id, law, serializeSimSnapshot(snapshotSimHostBytes(source.host)), products?.brain);
         play.setup?.(live, body);
         restored = { live, source, heard: listen(live), until: tick + play.stood };

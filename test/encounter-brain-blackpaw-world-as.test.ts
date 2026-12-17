@@ -4,10 +4,11 @@ import { pineElitesLaw } from './helpers/scriptElitesFold';
 import { PINE_ELITE_PLAYS } from './helpers/scriptElitePlays';
 import { playBoth } from './helpers/scriptEliteWorld';
 
-// HOST-AUDIT HA18 (lane pine-elites-3): the AS twin. The law as Pine writes it (behaviour/pineElites.as, all four laws in
-// one module, test/helpers/scriptElitesFold.ts), compiled over the pinned Pine's own params and lent in the guest's
-// place, plays the guest tick for tick in a room of the pinned Pine Hollow: burst, roar, charge and swipe. A save of the guest's room (an old
-// save) and one of the brain's both stand under it. Its TS reference holds the same play (-world.test.ts).
-test('Blackpaw\'s AS law (the pine.elites fold) plays his guest, and both saves stand under it', async () => {
+// HOST-AUDIT HA18 (lane pine-elites-3): the AS twin. The law as Pine writes it (behaviour/pineElites.as, all four laws
+// in one module, test/helpers/scriptElitesFold.ts), compiled over the pinned Pine's own params and lent in its brain's
+// place, plays Pine's own fight tick for tick in a room of the pinned Pine Hollow: burst, roar, charge and swipe. A
+// save of Pine's room and one of the law's both stand under it. Pine r39 (`elites` on) ships no guest: its own room
+// runs its `pine.elites` brain. Its TS reference holds the same play (-world.test.ts).
+test('Blackpaw\'s AS law (the pine.elites fold) plays the shipped fight, and both saves stand under it', async () => {
   await playBoth(PINE_ELITE_PLAYS.blackpaw, await pineElitesLaw('blackpaw'));
 }, loadScaledMs(120_000));

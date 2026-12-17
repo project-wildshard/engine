@@ -2,8 +2,8 @@ import { Vector3 } from 'three';
 import type { ElitePlay } from './scriptEliteWorld';
 
 /**
- * HOST-AUDIT HA18 (lanes pine-elites to pine-elites-3): the plays each Pine elite's brain is held to against its guest,
- * shared by the TS references' world tests and the AS fold's.
+ * HOST-AUDIT HA18 (lanes pine-elites to pine-elites-3): the plays each Pine elite's brain is held to against Pine's own
+ * fight (its guest; Pine r39, `elites` on, its `pine.elites` brain), shared by the TS references' world tests and the AS fold's.
  */
 export const PINE_ELITE_PLAYS = {
   /** the lead 3 m off: burst, roar, charge, swipe */

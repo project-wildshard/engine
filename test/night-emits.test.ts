@@ -12,7 +12,8 @@ import { installNativeSpawnScript,SpawnScript } from '../src/server/game/populat
 import { Rng } from '@wildshard/format/seededRng';
 import type { AnimalSim } from '../src/shared/engine/entities/AnimalSim';
 import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
-import { pineNightBytes as PINE_NIGHT_MODULE,pineSpecies as PINE_SPECIES_PROGRAMS,pineNight as rawNight } from './fixtures/engine-lift/pins';
+import { pineNightBytes as PINE_NIGHT_MODULE,pineNight as rawNight } from './fixtures/engine-lift/pins';
+import { pineDeclaredSpecies } from './fixtures/engine-lift/pineDeclaredSpecies';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 const moduleBytes=Uint8Array.from(PINE_NIGHT_MODULE);
@@ -21,6 +22,8 @@ const encode=(bytes:Uint8Array):string=>btoa(String.fromCodePoint(...bytes));
 const night={...rawNight,bytes:encode(moduleBytes)};
 const active = { draws: 0, created: [] as AnimalSim[] };
 let rapier: Rapier;
+// HOST-AUDIT HA15 (Pine r39, `creatures` on): no roster file; the fixture roster's species are Pine's declared rows
+const PINE_SPECIES_PROGRAMS = pineDeclaredSpecies();
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
 function scenario(rosterStep = 'pine.roster', program: unknown = night, raw = false) {
   const host = createSimHost({ ...SIM_LEVEL, entities: [] }, { rapier });

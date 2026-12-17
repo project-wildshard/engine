@@ -20,7 +20,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { serializeSimSnapshot, snapshotSimHost, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
-import { asRows } from './fixtures/campPort';
+import { uncampedCreatures } from './fixtures/campPort';
 
 // Pine r9 declares Old Ironhide itself (OF23c) at r6's id; its variant row's 75 health, scaled by the elite rank, is r6's 300
 const IRONHIDE = 'creature:164', LAIR = [-44, -76] as const, BASE_HP = 75;
@@ -32,8 +32,9 @@ async function shipped() {
   if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
   const assets = new Map(descriptor.index.files
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them (`asRows`)
-  const product = await asRows(loaded), shard = product.shardfile;
+  // HOST-AUDIT HA15: Pine r39 (`creatures`, `elites` on) ships camps and no roster file, so its rows read back
+  // (`asRows`) stand no elites or night: the camps' own world is the declared path (its elites' mains, its night's rows)
+  const product = loaded, shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   return { product, shard, assets, rapier };
 }
@@ -52,17 +53,17 @@ function stand(host: SimHost, distance: number): void {
 
 test("an elite program's main is a declared body: adopted, ranked, felled, stood again, saved", async () => {
   const fixture = await shipped(), shard = fixture.shard;
-  expect(shard.creatures.spawns.find(row => row.id === IRONHIDE)).toMatchObject({ variant: 'ironhide', group: 'pine.elite.ironhide', rank: 'elite' });
+  expect(uncampedCreatures(shard).spawns.find(row => row.id === IRONHIDE)).toMatchObject({ variant: 'ironhide', group: 'pine.elite.ironhide', rank: 'elite' });
   const live = await resident(fixture, shard);
   let restored: NativeHeadlessResident | undefined;
   try {
     const host = live.host, boar = body(host, IRONHIDE), rank = creatureRank('elite');
-    const roster = [...host.entities.values()].find(actor => actor.entityId !== IRONHIDE && actor.kind === 'boar' && actor.variant === 'ironhide');
+    // a shard of camps stands no roster lair body beside it (HA15)
+    expect([...host.entities.values()].filter(actor => actor.entityId !== IRONHIDE && actor.kind === 'boar' && actor.variant === 'ironhide')).toEqual([]);
     stand(host, 120); live.step([]);
-    // the fight program took the declared body as its main, before the roster's lair body; its rank is the format's
+    // the fight program took the declared body as its main; its rank is the format's
     expect(boar.scripted).toBe(true);
     expect(boar.maxHp).toBeCloseTo(BASE_HP * rank.hp);
-    const rosterAt = roster?.position.clone();
     // a player inside the engage radius: the program drives the declared body (its hunt layer stands aside)
     const start = boar.position.clone(); let hurt = false;
     for (let tick = 0; tick < 600; tick++) {
@@ -71,7 +72,6 @@ test("an elite program's main is a declared body: adopted, ranked, felled, stood
     }
     expect(Math.hypot(boar.position.x - start.x, boar.position.z - start.z)).toBeGreaterThan(3);
     expect(hurt).toBe(true);
-    if (roster !== undefined && rosterAt !== undefined) expect(roster.position.distanceTo(rosterAt)).toBeLessThan(0.5);
     // a save mid-fight restores the declared main and its program exactly
     restored = await resident(fixture, shard, serializeSimSnapshot(snapshotSimHostBytes(host)));
     expect(canonicalSimDigest(snapshotSimHost(restored.host))).toBe(canonicalSimDigest(snapshotSimHost(host)));

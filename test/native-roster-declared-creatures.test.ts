@@ -4,6 +4,8 @@
 // `fixtures/forest-of23b-rows.json`): a deer that hunts with only the motion numbers it authors (walk and trample; the
 // charge, windup and ring stay the hunt's own) and a boar with all five stand from the level beside the roster's bodies,
 // tick, and save and restore exactly; a declared `creature:N` moves the roster's own ids past it (OF23c).
+// Pine r39 (`creatures` on, HA15) ships no roster file: its camps stand the bodies the declared spawns stand beside, and the
+// roster's id allocation (a declared id the bake still rolls refuses) stands in no pin, so that case is retired.
 // oxlint-disable-next-line import/no-nodejs-modules -- The native proof reads the shipped product bytes and physics module.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -22,7 +24,6 @@ import { populationCensus } from '../src/shared/game/population/census';
 import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
-import { asRows } from './fixtures/campPort';
 
 const rows = JSON.parse(readFileSync('test/fixtures/forest-of23b-rows.json', 'utf8')) as {
   rows: { species: ShardRows['species']; brains: ShardCreatures['brains']; strikes: ShardRows['strikes'] };
@@ -39,8 +40,9 @@ async function shipped() {
   // every file the product holds: Pine r8's declared herds read their skin rigs
   const assets = new Map(descriptor.index.files
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them (`asRows`)
-  const product = await asRows(loaded), shard = product.shardfile;
+  // HOST-AUDIT HA15: Pine r39 (`creatures` on) ships camps and no roster file: its camps stand the population the
+  // declared spawns stand beside
+  const product = loaded, shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   return { product, shard, assets, rapier };
 }
@@ -84,7 +86,7 @@ function run(live: NativeHeadlessResident, ticks: number): Frame[][] {
   return frames;
 }
 
-test("Pine's native roster stands declared spawns beside its bodies, ticks them, and saves and restores them exactly", async () => {
+test("Pine's population stands declared spawns beside its bodies, ticks them, and saves and restores them exactly", async () => {
   const fixture = await shipped(), bare = await resident(fixture, fixture.shard);
   const roster = populationCensus(bare.host).alive; bare.dispose();
   const shard = declaring(fixture.shard, spawnRows([DEER, BOAR]));
@@ -109,19 +111,9 @@ test("Pine's native roster stands declared spawns beside its bodies, ticks them,
   } finally { restored?.dispose(); live.dispose(); }
 }, 240_000);
 
-// OF23c: a declared `creature:N` keeps its id and the roster's own ids start past it (a roster whose herds are declared rows
-// gives its reserves and homes the ids they had before). Against r6's bake, whose herds the roster still rolls, that refuses
-// as a roster diverging from its page, never as two owners of one body.
-test("a declared creature id moves the roster's own ids past it; one the bake still rolls refuses", async () => {
-  const fixture = await shipped();
-  // Pine r8 declares its herds (creature:0 to 159): its roster's bake starts at its reserves, creature:161
-  await expect(resident(fixture, declaring(fixture.shard, spawnRows(['creature:161', BOAR])))).rejects.toThrow(/diverges from the page at creature:162/u);
-}, 120_000);
-
-// OF23c (elites): a declared id past the roster's own leaves the roster's ids where its page put them. Pine's elites stand
-// as declared creature:164 to 167 above the roster's reserves (161 to 163); the roster starts at its bake's first id and
-// skips every declared one, never past the highest.
-test("a declared creature id past the roster's own leaves the roster's ids where its page put them", async () => {
+// OF23c (elites): a declared id past the population's own leaves its ids where its page put them (on r39 the camps' own
+// `creature:N` points, Pine's elites among them at creature:164 to 167).
+test("a declared creature id past the population's own leaves its ids where its page put them", async () => {
   const fixture = await shipped(), bare = await resident(fixture, fixture.shard);
   const roster = populationCensus(bare.host).alive; bare.dispose();
   const live = await resident(fixture, declaring(fixture.shard, spawnRows(['creature:900', BOAR])));
