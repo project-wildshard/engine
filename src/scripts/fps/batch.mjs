@@ -30,7 +30,7 @@ export function retryColdBoot(report) {
 
 /** DF15 (mini-df15, 2026-11-23): a worker's exit when its player died mid-route. That cell measured the dev world's state
  * (a night's world runs for hours; Driftwood's black bear came to stand at the quest fire), not the build, so
- * `table.mjs --stop-on-death` stops there and nightly-mini.mjs restarts the world and resumes. */
+ * `table.mjs --stop-on-death` stops there. */
 export const PLAYER_DIED = 4;
 
 /** Whether a cell's player died during its approach or its leg (route.mjs ROUTE_DIED).

@@ -23,7 +23,6 @@ export interface Io {
   nativeRuns?:()=>Run[];
   budgetRuns?:()=>Run[];
   failmodeRuns?:()=>Run[];
-  fpsRuns?:()=>Run[];
   /** Meta QA 11-25 row 142: nightly.yml's main runs, for the 26 h freshness alarm. */
   nightlyRuns?:()=>Run[];
   /** Meta FER15: a finished nightly's jobs, so its red receipt names what failed. */
@@ -47,7 +46,6 @@ export function advisory(job:Job):boolean;
 export function failedNames(jobs:readonly Job[]):string[];
 export function blockingRun(run:Run,jobs:readonly Job[]):Run;
 export function cancelledJobs(jobs:readonly Job[]):{started:boolean,blockingFailed:boolean};
-export function fpsNight(run:{display_title?:string}):{build:string;since:string|null}|null;
 export const RERUN_STALE_MS: number;
 export function pendingReruns(state:State|null,runs:readonly Run[],now?:number):Set<number>;
 export function memoryQaCall(agent:string|undefined,rows:readonly MemoryQa[]):{args:string[]}|{skipped:string};

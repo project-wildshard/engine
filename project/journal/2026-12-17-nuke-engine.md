@@ -55,3 +55,7 @@ can go." Old browser saves keep migrating until 2027-01-16.
   The no-junk build check keeps refusing videos and drops its rig arm.
   The crossroads proof page (`test/crossroads`) is a separate tool and
   stays.
+- Nightly FPS job: `fps-nightly.yml` never ran since 12-09; it waited on
+  the Mac mini's launchd job. Gone with `fps/nightly.mjs`,
+  `fps/nightly-mini.mjs`, their tests and main-watch's fps reader. The
+  hand-run fps tools (`fps/table.mjs`, `batch.mjs`, ...) stay.
