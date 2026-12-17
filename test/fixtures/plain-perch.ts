@@ -2,13 +2,15 @@ import { parse, object, unknown, looseObject, tupleWithRest } from 'valibot';
 import { CreaturesSchema } from '@wildshard/format/creatures';
 import { groundFixture } from './plain-ground';
 import { liveReturnInline } from './returnPrograms';
-import { liveJson, liveSection } from './livePin';
+import { liveSection } from './livePin';
 
 // ZONE-SNAPSHOTS ZS9 (J507): Driftwood's live monkey perch policy and enemy volley pool.
-const perch = parse(object({ perch: unknown() }), liveJson('driftwood-isle', 'poses/monkey.json')).perch;
 // Driftwood r22 (`unplace`) dropped `sim/enemy-placement.json`; its volley is the perch body's projectile pool.
-const volley = parse(object({ creatures: object({ perchBodies: tupleWithRest([object({ projectile: object({ pool: unknown() }) })], unknown()) }) }),
-  liveSection('driftwood-isle', 'actors/creatures')).creatures.perchBodies[0].projectile.pool;
+// Driftwood r28 (`creatures` on) dropped `poses/monkey.json`; its perch policy is the perch body's (the fixture names
+// its own kind and strike over it, as it did over the file's).
+const body = parse(object({ creatures: object({ perchBodies: tupleWithRest([object({ policy: unknown(), projectile: object({ pool: unknown() }) })], unknown()) }) }),
+  liveSection('driftwood-isle', 'actors/creatures')).creatures.perchBodies[0];
+const perch = body.policy, volley = body.projectile.pool;
 /** Original native root/action and real admitted VM bytes in an unrelated plain body. */
 export function perchFixture() {
   const base = groundFixture();

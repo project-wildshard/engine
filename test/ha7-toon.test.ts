@@ -16,6 +16,7 @@ import { drawnToonLook } from '../src/client/game/looks/toonLook';
 import { toonSkyDay } from '../src/shared/game/looks/daySkyInput';
 import { hasToonLook, toonLookRow, type ToonLookProduct } from '../src/shared/game/looks/toonLookSource';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { FROZEN_TOON, frozenToon } from './fixtures/frozenToon';
 
 interface PinRow { readonly slug: string }
 type Json = Record<string, unknown>;
@@ -33,18 +34,22 @@ function pinned(): readonly { readonly slug: string; readonly folder: string; re
   const pins = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards;
   const step = FORMAT_MIGRATIONS.find(row => row.id === 'ha7-toon');
   if (step === undefined) throw new Error('the pinned format has no ha7-toon step');
-  return pins.flatMap(pin => {
+  // Driftwood r28 ships its toon look as rows: the section they join back into, beside a look without them, is the toon
+  // subject (test/fixtures/frozenToon.ts)
+  const frozen = frozenToon();
+  const subjects = [...pins.flatMap(pin => {
     const folder = builtFolder(pin.slug), file = join(folder, 'sections/look/toon.json');
-    if (!existsSync(file)) return [];
-    const sections = new Map<string, unknown>([['look/look', read(join(folder, 'sections/look/look.json'))], ['look/toon', read(file)],
-      ['world/days', read(join(folder, 'sections/world/days.json'))]]);
+    return existsSync(file) ? [{ slug: pin.slug, folder, look: read(join(folder, 'sections/look/look.json')), toon: read(file), days: read(join(folder, 'sections/world/days.json')) }] : [];
+  }), { slug: FROZEN_TOON, folder: frozen.folder, look: frozen.look, toon: frozen.bare, days: frozen.days }];
+  return subjects.map(({ slug, folder, look, toon, days }) => {
+    const sections = new Map<string, unknown>([['look/look', structuredClone(look)], ['look/toon', structuredClone(toon)], ['world/days', structuredClone(days)]]);
     const shard = { index: read(join(folder, 'shard.json')) as Json, sections, mounts: new Map<string, unknown>() };
     for (const id of REPAIRS) { const repair = FORMAT_MIGRATIONS.find(row => row.id === id); if (repair?.repairs?.(shard) === true) repair.apply(shard); }
-    const before = productOf(pin.slug, new Map(structuredClone([...sections])));
-    if (step.repairs?.(shard) !== true) throw new Error(`${pin.slug}: ha7-toon repairs nothing`);
+    const before = productOf(slug, new Map(structuredClone([...sections])));
+    if (step.repairs?.(shard) !== true) throw new Error(`${slug}: ha7-toon repairs nothing`);
     step.apply(shard);
     sections.delete('look/toon');
-    return [{ slug: pin.slug, folder, before, after: productOf(pin.slug, sections) }];
+    return { slug, folder, before, after: productOf(slug, sections) };
   });
 }
 
@@ -72,7 +77,8 @@ test('the look rows draw the toon look the section drew: same shader text and dr
   for (const { slug, folder, before, after } of pins) {
     expect(hasToonLook(after), slug).toBe(true);
     const was = toonLookRow(before), now = toonLookRow(after);
-    expect(now.id, slug).not.toBe(was.id);
+    // the rows' look takes the rows' id, not the section's (the joined section already has the rows' id)
+    if (slug !== FROZEN_TOON) expect(now.id, slug).not.toBe(was.id);
     expect(drawnToonLook(after, now), slug).toEqual(drawnToonLook(before, was));
     expect(JSON.stringify(drawnToonLook(after, now)), slug).toBe(JSON.stringify(drawnToonLook(before, was)));
     const text = shaders(folder, before);

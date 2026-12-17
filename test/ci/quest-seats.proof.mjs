@@ -74,7 +74,8 @@ timed(
   async () => {
     await fixture('driftwood-isle', async (live, product, preparation) => {
       const { host } = live,
-        spots = await product.json('server/quest-spots.json'),
+        // Driftwood r28 (`quests` on): the spot table is the quest table's servers row
+        spots = product.section('quests/quests').quests.servers[0].spots,
         lead = leadPlayer(host),
         spawn = lead.position.clone(),
         bot = host.addPlayer(botId, spots.zipline.prompt),

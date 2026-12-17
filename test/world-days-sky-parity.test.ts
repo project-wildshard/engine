@@ -16,6 +16,7 @@ import { parseToonLook } from '@wildshard/format/toonLook';
 import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, photosUnpacked, toonSkyDay, toonSkyOf } from '../src/shared/game/looks/daySkyInput';
 import { builtFolder } from '../src/test/game/builtFolder';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
+import { FROZEN_TOON, frozenToon } from './fixtures/frozenToon';
 
 interface PinRow { readonly slug: string }
 interface Framed { readonly frames: readonly (readonly [number, string])[]; readonly presets: Readonly<Record<string, unknown>> }
@@ -34,6 +35,9 @@ function frozenLook(): Map<string, unknown> {
   return new Map<string, unknown>([['look/keyed-sky', photoSkyInput(row)], ['world/days', { rows: { days: [] } }]]);
 }
 const FROZEN = 'pine-hollow (the look its row draws)';
+/** Driftwood's toon look the same way: since r28 (`looks` on, lane f114-pins) no pin carries `look/toon`, so the toon half
+ *  repairs the look Driftwood's rows draw, with its own day (test/fixtures/frozenToon.ts). */
+const frozenToonLook = (): Map<string, unknown> => new Map<string, unknown>([['look/toon', frozenToon().own], ['world/days', { rows: { days: [] } }]]);
 
 /** A clock with its frames as (point, preset) pairs, so preset names drop out. */
 function framed<T extends Framed>(clock: T): Omit<T, 'frames' | 'presets'> & { shown: unknown[] } {
@@ -64,9 +68,12 @@ function repairedPins(): { slug: string; all: Map<string, unknown> }[] {
     for (const repair of repairs) if (repair?.repairs?.(shard) === true) repair.apply(shard);
     return [{ slug: pin.slug, all }];
   });
-  const all = frozenLook(), shard = { index: {}, sections: all, mounts: new Map<string, unknown>() };
-  for (const repair of repairs) if (repair?.repairs?.(shard) === true) repair.apply(shard);
-  return [...pinned, { slug: FROZEN, all }];
+  const frozen = [{ slug: FROZEN, all: frozenLook() }, { slug: FROZEN_TOON, all: frozenToonLook() }];
+  for (const { all } of frozen) {
+    const shard = { index: {}, sections: all, mounts: new Map<string, unknown>() };
+    for (const repair of repairs) if (repair?.repairs?.(shard) === true) repair.apply(shard);
+  }
+  return [...pinned, ...frozen];
 }
 
 test('a repaired world/days sky draws the look it came from (HA6)', () => {
@@ -211,7 +218,7 @@ test('a pin cooked before the leftovers repair gets it in memory, while its look
       for (const name of READS) { const path = join(folder, 'sections', `${name}.json`); if (existsSync(path)) all.set(name, read(path)); }
     return { slug: pin.slug, all };
   });
-  for (const pin of [...products, { slug: FROZEN, all: frozenLook() }]) {
+  for (const pin of [...products, { slug: FROZEN, all: frozenLook() }, { slug: FROZEN_TOON, all: frozenToonLook() }]) {
     const all = pin.all;
     if (!all.has('look/keyed-sky') && !all.has('look/toon')) continue;
     const shard = { index: {}, sections: all, mounts: new Map<string, unknown>() };

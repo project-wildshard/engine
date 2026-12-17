@@ -171,9 +171,10 @@ timed(
   'actual native greeting unlocks a placed row and both stock tables retain quest law and order',
   async () => {
     await island(async f => {
-      const authored = (await f.product.json('quests/interaction-source.json'))
-        .constants.interact
-      const spots = await f.product.json('server/quest-spots.json'),
+      // Driftwood r28 (`quests` on): the interaction source and the spot table are the quest table's rows
+      const table = f.product.section('quests/quests').quests
+      const authored = table.interactionSources[0].source.constants.interact
+      const spots = table.servers[0].spots,
         bound = bindInteractPlacements(authored, spots.rows)
       assert.deepEqual(
         bound.rows.map(row => row.id),

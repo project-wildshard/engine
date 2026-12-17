@@ -1,19 +1,21 @@
-// ZONE-SNAPSHOTS ZS9 (J507): Driftwood's live return program (sim/returns.json) with its guest inline, and two return
+// ZONE-SNAPSHOTS ZS9 (J507): Driftwood's live return program (its perch body's, actors/creatures) with its guest inline, and two return
 // programs the SDK compiled from made-up marsh sources on Driftwood's return contract (test/fixtures/sdk-built).
 // WASM-HOST H13: the made-up two are witness-free ABI v2 projections, as sdk 0.9.19 writes them: the script names the v2
 // module, no ABI 1 witness ships, and the v2 bytes ride inline. The sources are export-more-guests.mjs's.
 import { ReturnProgramSchema } from '@wildshard/format/namedJsonContracts';
 import { DecisionScriptsSchema } from '@wildshard/format/decisionScripts';
 import { ReturnModulesSchema, type ReturnModuleRow } from '@wildshard/format/scriptContract';
-import { parse, object, looseObject, optional, unknown } from 'valibot';
+import { parse, object, looseObject, optional, tupleWithRest, unknown } from 'valibot';
 import { parseReturnProjectionV2 } from '@wildshard/format/returnProjectionV2';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
-import { liveJson, livePath, liveSection } from './livePin';
+import { livePath, liveSection } from './livePin';
 import { sdkBuiltJson } from './sdk-built/snapshots';
 import { pinnedReturnProjection } from './sdk-built/scriptGuests';
 const schema = object({...ReturnProgramSchema.entries, script: DecisionScriptsSchema.pipe[2].item});
-const driftwoodJson = liveJson('driftwood-isle', 'sim/returns.json');
+// Driftwood r28 (`creatures` on): the return program is its perch body's (actors/creatures), as sim/returns.json held it
+const driftwoodJson = parse(object({ creatures: object({ perchBodies: tupleWithRest([object({ program: unknown() })], unknown()) }) }),
+  liveSection('driftwood-isle', 'actors/creatures')).creatures.perchBodies[0];
 // `schema` keeps the script's own fields and drops the rest, so a witness-free pin's v2 candidate is read on its own
 const driftwoodV2 = parse(object({program: looseObject({v2: optional(unknown())})}), driftwoodJson).program.v2;
 const driftwood = {...parse(object({program: schema}), driftwoodJson).program, ...(driftwoodV2 === undefined ? {} : {v2: parseReturnProjectionV2(driftwoodV2)})};

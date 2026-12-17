@@ -14,6 +14,7 @@ import { dayClock } from '../src/shared/game/looks/dayClock';
 import { daySkyRow, toonSkyDay, type ToonSkyDay } from '../src/shared/game/looks/daySkyInput';
 import { declaredDay } from '../src/shared/game/shard/declaredRows';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { FROZEN_TOON, frozenToon } from './fixtures/frozenToon';
 
 interface PinRow { readonly slug: string }
 type ToonSky = ReturnType<typeof parseToonLook>['sky'];
@@ -31,13 +32,16 @@ const near = (value: number): number => Math.round(value * 1e9) / 1e9;
 /** The pinned toon looks, each with the row the format's repairs write and its sky with the day taken out. */
 function switched(): readonly { readonly slug: string; readonly own: ToonSky; readonly bare: ToonSky; readonly row: NonNullable<ReturnType<typeof daySkyRow>> }[] {
   const pins = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards;
-  return pins.flatMap(pin => {
+  // Driftwood r28 ships its toon look as rows: the look they draw, with its own day, is the toon subject (frozenToon.ts)
+  const subjects = [...pins.flatMap(pin => {
     const folder = builtFolder(pin.slug), file = join(folder, 'sections/look/toon.json');
-    if (!existsSync(file)) return [];
-    const look = read(file) as { sky: Record<string, unknown> };
+    return existsSync(file) ? [{ slug: pin.slug, look: read(file), days: read(join(folder, 'sections/world/days.json')), index: read(join(folder, 'shard.json')) }] : [];
+  }), { slug: FROZEN_TOON, look: frozenToon().own, days: { rows: { days: [] } }, index: {} }];
+  return subjects.flatMap(pin => {
+    const look = pin.look as { sky: Record<string, unknown> };
     if (look.sky['day'] === undefined) return [];
-    const sections = new Map<string, unknown>([['look/toon', structuredClone(look)], ['world/days', read(join(folder, 'sections/world/days.json'))]]);
-    const shard = { index: read(join(folder, 'shard.json')) as Record<string, unknown>, sections, mounts: new Map<string, unknown>() };
+    const sections = new Map<string, unknown>([['look/toon', structuredClone(look)], ['world/days', pin.days]]);
+    const shard = { index: pin.index as Record<string, unknown>, sections, mounts: new Map<string, unknown>() };
     for (const step of FORMAT_MIGRATIONS) if (REPAIRS.has(step.id) && step.repairs?.(shard) === true) step.apply(shard);
     const row = daySkyRow(sections.get('world/days'), 'toon');
     if (row === undefined) throw new Error(`${pin.slug}: the repairs wrote no toon world/days row`);

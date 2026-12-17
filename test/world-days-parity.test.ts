@@ -16,6 +16,7 @@ import { keyedSkyDaySpec } from '../src/shared/game/looks/keyedSkyClock';
 import { toonSkyDay } from '../src/shared/game/looks/daySkyInput';
 import { declaredDay } from '../src/shared/game/shard/declaredRows';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { FROZEN_TOON, frozenToon } from './fixtures/frozenToon';
 import type { ShardRows } from '@wildshard/format/rows';
 
 interface PinRow { readonly slug: string }
@@ -56,12 +57,15 @@ test('a repaired world/days row runs the clock its look ran (HA6)', () => {
   expect(repair).toBeDefined();
   const pins = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards;
   const checked: string[] = [];
-  for (const pin of pins) {
+  // Driftwood r28 ships its toon look as rows: the look they draw, with its own day, is the toon subject (frozenToon.ts)
+  const subjects = [...pins.flatMap(pin => {
     const folder = builtFolder(pin.slug);
-    if (!existsSync(join(folder, 'sections'))) continue;
-    const all = sections(folder), before = lookClock(all);
+    return existsSync(join(folder, 'sections')) ? [{ slug: pin.slug, all: sections(folder), index: read(join(folder, 'shard.json')) as Record<string, unknown> }] : [];
+  }), { slug: FROZEN_TOON, all: new Map<string, unknown>([['look/toon', frozenToon().own], ['world/days', { rows: { days: [] } }]]), index: {} }];
+  for (const pin of subjects) {
+    const { all } = pin, before = lookClock(all);
     if (before === undefined) continue;
-    const shard = { index: read(join(folder, 'shard.json')) as Record<string, unknown>, sections: all, mounts: new Map<string, unknown>() };
+    const shard = { index: pin.index, sections: all, mounts: new Map<string, unknown>() };
     if (repair?.repairs?.(shard) === true) repair.apply(shard);
     const after = rowClock(all);
     expect(after, `${pin.slug}: the repair wrote no world/days row`).toBeDefined();
