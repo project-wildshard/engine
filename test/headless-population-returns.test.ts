@@ -15,6 +15,7 @@ import { populationCensus } from '../src/shared/game/population/census';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { loadScaledMs } from './fixtures/loadBudget';
+import { liveSection } from './fixtures/livePin';
 
 // P1-E3.1b: Driftwood's population on the shipped headless host, from its built product and nothing else: the plan and
 // rows under server/, no fixture and no overlay.
@@ -118,8 +119,10 @@ test("Driftwood's server files stay off every client path", async () => {
   // Driftwood rev 7 (OF22e2): the keeper, the mixed population and the swords left with their hosts
   // FP16b: from the SDK 0.4.30 pin on, no plan file; its settings and hosts are sections
   const plan = server.some(row => row.name === 'server/native-assembly.json') ? ['server/native-assembly.json'] : [];
-  expect(names).toEqual(['server/kill-steps.json', ...plan, 'server/physics.json', 'server/quest-policy.json', 'server/quest-props.json',
-    'server/quest-spots.json']);
+  // HOST-AUDIT HA19 (Driftwood r28, `quests` on): the kill steps, policy, props and spots are the quest table's `servers` row
+  expect(names).toEqual([...plan, 'server/physics.json']);
+  const table = liveSection('driftwood-isle', 'quests/quests') as { quests: { servers: Record<string, unknown>[] } };
+  expect(Object.keys(table.quests.servers[0] ?? {})).toEqual(expect.arrayContaining(['frame', 'kills', 'props', 'spots']));
   const shard: unknown = JSON.parse(readFileSync(`${directory}/shard.json`, 'utf8'));
   const hashes = new Set(server.map(row => row.hash)), listed = JSON.stringify([shard, packs], (key, value: unknown) => key === 'server' ? undefined : value);
   expect(files.filter(file => hashes.has(file.hash) || file.path.startsWith('server/') || file.name?.startsWith('server/') === true)).toEqual([]);

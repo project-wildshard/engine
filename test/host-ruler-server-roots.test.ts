@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'vitest';
 import { unresolvedRoots } from '../src/scripts/host-ruler/roots.mjs';
 import { builtFolder } from '../src/test/game/builtFolder';
-import { NATIVE_ASSEMBLY_ROOT, nativeAssemblyRoots, folderServerRoots, serverRootsFrom } from '../src/scripts/host-ruler/server-roots.mjs';
+import { NATIVE_ASSEMBLY_ROOT, QUEST_TABLE, nativeAssemblyRoots, folderServerRoots, serverRootsFrom, tableQuestHostIds } from '../src/scripts/host-ruler/server-roots.mjs';
+import { tableQuestHosts } from '../src/shared/game/quest/tableServer';
+import { liveSection } from './fixtures/livePin';
 
 const table = nativeAssemblyRoots();
 const hostRoots = (dir: string) => folderServerRoots(`test/fixtures/host-ruler/${dir}`, table);
@@ -90,5 +92,14 @@ describe('product server roots', () => {
     expect(roots.unmeasured).toEqual([]);
     for (const id of roots.hosts) expect(table.hosts.has(id)).toBe(true);
     expect(unresolvedRoots(roots.modules)).toEqual([]);
+  });
+  // HOST-AUDIT HA19 (format 0.118): Driftwood r28's quest table stands its quest family; the ruler reads the ids the engine does
+  test('a quest table with a server frame stands the quest family as nativeAssembly.ts does', () => {
+    const section = liveSection('driftwood-isle', QUEST_TABLE), ids = tableQuestHostIds(section);
+    expect(ids).toEqual((tableQuestHosts(section) ?? []).map(row => row['host']));
+    expect(ids).toEqual(['quest.chapter', 'quest.kill-steps', 'quest.composition']);
+    expect(folderServerRoots(builtFolder('driftwood-isle'), table).hosts).toEqual([...ids, 'decisions', 'commands']);
+    expect(tableQuestHostIds({ quests: { servers: [{ id: 'server' }] } })).toEqual([]);
+    expect(tableQuestHostIds(undefined)).toEqual([]);
   });
 });

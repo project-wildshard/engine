@@ -6,10 +6,11 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The native proof reads the shipped product bytes and physics module.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { NATIVE_ASSEMBLY_FILE, type NativeAssemblyFeature } from '@wildshard/format/nativeAssembly';
+import { NATIVE_ASSEMBLY_FILE, parseNativeAssembly, type NativeAssemblyFeature } from '@wildshard/format/nativeAssembly';
 import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
 import { outputDescriptor } from '../../src/shared/game/shardfile/outputDescriptor';
+import { tableQuestHosts } from '../../src/shared/game/quest/tableServer';
 import { serverInputFiles } from '../../src/shared/game/shardfile/serverSkinRigs';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 import { loadRapier } from '../../src/shared/engine/physics/rapier';
@@ -46,11 +47,16 @@ export function rewritten(fixture: Shipped, features: readonly NativeAssemblyFea
     section: (name: string): unknown => { const hosts = sections.get(name); return hosts === undefined ? planned.section(name as never) : { version: 1, hosts }; },
   });
 }
-/** Every host row the product writes: its plan's, or (FP16b, FP16c, FP16f) its family sections' when it ships no plan. */
+/** Every host row the product writes: its plan's, or (FP16b, FP16c, FP16f) its family sections' when it ships no plan,
+ *  and (HOST-AUDIT HA19, format 0.118) the quest rows its quest table's server frame stands in `server/quest`'s place. */
 export function hostRows(fixture: Shipped): readonly NativeAssemblyFeature[] {
   if (shipsPlanFile(fixture.product)) return fixture.plan.features;
   const product = fixture.product as unknown as { has(name: string): boolean; section(name: string): { hosts: NativeAssemblyFeature[] } };
-  return FAMILY.flatMap(([name]) => product.has(name) ? product.section(name).hosts : []);
+  const table = product.has('quests/quests') ? tableQuestHosts(product.section('quests/quests')) ?? [] : [];
+  // the rows as nativeAssembly.ts's sectionHostRows parses them
+  const quest = table.length === 0 ? [] : parseNativeAssembly({ kind: 'native-assembly', level: { speed: 1, ground: { size: 1, height: 0 } },
+    terrain: { kind: 'flat' }, navigation: 'shard', entries: {}, features: table }).features;
+  return [...FAMILY.flatMap(([name]) => product.has(name) ? product.section(name).hosts : []), ...quest];
 }
 /** A product that ships no plan file is already the hostless world: it runs, saves and restores tick for tick. */
 export async function runsAsShipped(fixture: Shipped): Promise<void> {

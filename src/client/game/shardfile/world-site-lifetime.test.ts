@@ -31,9 +31,13 @@ const keys = ['hut', 'lookout', 'shrine'];
 const full = 'out/driftwood-isle', slice = 'out/.slices/driftwood-isle';
 const product = (process.env['WILDSHARD_RING'] === '1' ? [slice, full] : [full, slice]).find(directory => existsSync(resolvePath(directory, 'shard.json')));
 if (product === undefined) throw new Error('Missing pinned driftwood-isle product; run: node src/scripts/pins.ts install driftwood-isle');
-const index = v.parse(v.looseObject({ files: v.array(v.looseObject({ name: v.optional(v.string()), path: v.string(), hash: v.string() })) }),
-  JSON.parse(readFileSync(resolvePath(product, 'shard.json'), 'utf8')));
-const entry = index.files.find(file => file.name === 'models/world-scenes.json');
+const index = v.parse(v.looseObject({ files: v.array(v.looseObject({ name: v.optional(v.string()), path: v.string(), hash: v.string() })),
+  sections: v.array(v.looseObject({ name: v.string(), path: v.string() })) }), JSON.parse(readFileSync(resolvePath(product, 'shard.json'), 'utf8')));
+// HOST-AUDIT HA11 (Driftwood r28, `scenes` on): the catalogue is the file `world/scenes` names, as the assembly preflight reads it
+const scenes = index.sections.find(section => section.name === 'world/scenes');
+if (scenes === undefined) throw new Error('The pinned product has no world/scenes section');
+const sceneCatalogue = v.parse(v.looseObject({ catalogue: v.string() }), JSON.parse(readFileSync(resolvePath(product, scenes.path), 'utf8'))).catalogue;
+const entry = index.files.find(file => file.name === sceneCatalogue);
 if (entry === undefined) throw new Error('The pinned product has no scene catalogue');
 const bytes = readFileSync(resolvePath(product, entry.path));
 if (createHash('sha256').update(bytes).digest('hex') !== entry.hash) throw new Error('The pinned scene catalogue differs from its index hash');

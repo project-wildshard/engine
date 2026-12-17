@@ -2,16 +2,17 @@ import { QuestPageSchema } from '@wildshard/format/questPageComposition';
 import * as v from 'valibot';
 import { expect,test } from 'vitest';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
-import { validateNamedJsonSchema } from '../src/shared/game/shardfile/customSchema';
-import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
+import { productPagePart } from '../src/shared/game/quest/tablePageParts';
 import { builtFolder } from './fixtures/engine-lift/folder';
 
+// HOST-AUDIT HA19 (Driftwood r28, `quests` on): the page composition is the quest table's `pages` row, admitted under the
+// format's page schema (QuestTablePageSchema's `rows` is QuestPageCompositionSchema, which is QuestPageSchema), not a
+// named file with its own defining JSON schema.
 test('the published page continuation admits its document and refuses executable owners and corrupt loot', async () => {
   const product = await loadHeadlessFolder(builtFolder('driftwood-isle'));
-  const file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === 'quests/page-composition.json');
-  if (file?.jsonSchema === undefined) throw new Error('Missing defining continuation schema');
-  const bytes = await product.file('quests/page-composition.json');
-  const page = v.parse(QuestPageSchema, validateNamedJsonSchema(file.jsonSchema, bytes));
+  expect(product.hasFile('quests/page-composition.json')).toBe(false);
+  const table = v.parse(v.object({ quests: v.object({ pages: v.tuple([v.object({ id: v.string() })]) }) }), product.section('quests/quests'));
+  const page = v.parse(QuestPageSchema, productPagePart(product, 'pages', table.quests.pages[0].id));
   const rows = page.entryResources?.continuation;
   if (rows === undefined) throw new Error('Missing admitted page continuation');
   for (const bad of [
@@ -20,7 +21,6 @@ test('the published page continuation admits its document and refuses executable
     { ...rows, loot: { ...rows.loot, minimap: 'yes' } },
     { ...rows, collections: '../not-a-section?' },
   ]) {
-    const wire = new TextEncoder().encode(JSON.stringify({ ...page, entryResources: { ...page.entryResources, continuation: bad } }));
-    expect(() => validateNamedJsonSchema(file.jsonSchema, wire)).toThrow('refuses its schema');
+    expect(v.safeParse(QuestPageSchema, { ...page, entryResources: { ...page.entryResources, continuation: bad } }).success).toBe(false);
   }
 });

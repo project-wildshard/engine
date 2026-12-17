@@ -20,4 +20,6 @@ export interface ServerRoots {
 }
 export function nativeAssemblyRoots(input?: { readonly root?: string; readonly hosts?: { readonly path: string; readonly source: string }; readonly assembly?: { readonly path: string; readonly source: string } }): NativeAssemblyRoots;
 export function serverRootsFrom(product: { readonly slug: string; readonly hosts: readonly string[] | null }, table?: NativeAssemblyRoots): ServerRoots;
+export declare const QUEST_TABLE: 'quests/quests';
+export function tableQuestHostIds(section: unknown): string[];
 export function folderServerRoots(dir: string, table?: NativeAssemblyRoots): ServerRoots;

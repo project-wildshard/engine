@@ -281,11 +281,26 @@ export function serverRootsFrom(product, table = nativeAssemblyRoots()) {
 /** FORMAT-PRUNE FP16, FP21: the sections that hold native host rows, and the world section that replaces the plan file. */
 export const HOST_SECTIONS = Object.freeze(['server/quest', 'server/riding', 'server/boss', 'server/patrol']);
 export const WORLD_SECTION = 'server/world';
+/** HOST-AUDIT HA19 (format 0.118): the quest table, whose `servers` row stands the quest family when it carries a frame. */
+export const QUEST_TABLE = 'quests/quests';
+
+/** The quest family's host ids the quest table stands, as tableServer.ts's `tableQuestHosts` does (nativeAssembly.ts
+ * reads it for a product with no `server/quest` section): the reward chapter when the frame names a reward and the table
+ * has a director row, the kill steps when the `servers` row carries them, and the composition. None without a frame.
+ * test/host-ruler-server-roots.test.ts checks these ids against tableQuestHosts on the live pins.
+ * @param {any} section the product's `quests/quests` section, or undefined @returns {string[]} */
+export function tableQuestHostIds(section) {
+  const quests = section?.quests ?? {}, [server] = quests.servers ?? [];
+  if (server?.frame === undefined) return [];
+  const has = (/** @type {string} */ key) => (quests[key]?.length ?? 0) > 0;
+  return [...server.frame.reward !== undefined && has('directors') ? ['quest.chapter'] : [],
+    ...server.kills !== undefined ? ['quest.kill-steps'] : [], 'quest.composition'];
+}
 
 /** Read a built product dir's native host ids, as the engine's `prepareNativeAssembly` stands them: the rows its
  * `server/native-assembly.json` names (shard.json's `admission.server`, as `folderData.ts` reads it), the rows its host
- * sections hold (shard.json's `sections`), the plumbing a quest section brings and the collision a bake read whole
- * brings. A product with neither a plan file nor `server/world` reaches no server roots.
+ * sections hold (shard.json's `sections`), the quest rows its quest table's server frame stands (HA19), the plumbing
+ * a quest family brings and the collision a bake read whole brings. A product with neither a plan file nor `server/world` reaches no server roots.
  * @param {string} dir @param {ReturnType<typeof nativeAssemblyRoots>} [table] */
 export function folderServerRoots(dir, table = nativeAssemblyRoots()) {
   const shard = JSON.parse(readFileSync(join(dir, 'shard.json'), 'utf8'));
@@ -297,10 +312,13 @@ export function folderServerRoots(dir, table = nativeAssemblyRoots()) {
   if (row === undefined && world === undefined) return serverRootsFrom({ slug, hosts: null }, table);
   const plan = row === undefined ? { ...world, features: [] } : JSON.parse(readFileSync(join(dir, row.path), 'utf8'));
   if (!Array.isArray(plan.features)) throw new Error(`${dir}: ${NATIVE_ASSEMBLY_FILE} has no features list`);
-  const rows = [...plan.features, ...HOST_SECTIONS.flatMap(name => section(name)?.hosts ?? [])];
+  // HOST-AUDIT HA19: a quest table with a server frame stands the quest family in a `server/quest` section's place
+  const questRows = tableQuestHostIds(section(QUEST_TABLE)), quest = section('server/quest') !== undefined || questRows.length > 0;
+  if (questRows.length > 0 && section('server/quest') !== undefined) throw new Error(`${dir}: server/quest and the quest table's server frame both stand the quest family`);
+  const rows = [...plan.features, ...HOST_SECTIONS.flatMap(name => section(name)?.hosts ?? []), ...questRows.map(host => ({ host }))];
   rows.forEach((/** @type {any} */ feature, /** @type {number} */ i) => { if (typeof feature?.host !== 'string') throw new Error(`${dir}: feature ${i} has no host`); });
   const hosts = rows.map((/** @type {any} */ feature) => feature.host);
-  if (section('server/quest') !== undefined) for (const host of ['decisions', 'commands']) if (!hosts.includes(host)) hosts.push(host);
+  if (quest) for (const host of ['decisions', 'commands']) if (!hosts.includes(host)) hosts.push(host);
   if (plan.bake?.read === 'bake' && !hosts.some(host => host === 'collision' || host === 'collision.pieces')) hosts.push('collision');
   return serverRootsFrom({ slug, hosts }, table);
 }

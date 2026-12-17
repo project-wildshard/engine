@@ -7,16 +7,18 @@ import { zlibSync, unzlibSync } from 'fflate';
 import { authoredPickups } from '@wildshard/engine/game/generators/pickups';
 import { readFileSync } from 'node:fs';
 import { jsonBytes } from '../../src/scripts/bake-output.mjs';
-import { liveJson } from './livePin.ts';
-import { parse, object, record, string } from 'valibot';
+import { liveJson, liveSection } from './livePin.ts';
+import { parse, object, record, string, tuple, unknown } from 'valibot';
 import { QuestInteractionTableSchema } from '@wildshard/format/questInteractionSource';
 import { installKitProps } from '@wildshard/engine/game/models/interact';
 import { Interactables, Live } from '@wildshard/engine/world/interact/Interactables';
 import { pickupLook, registerPickupLook } from '@wildshard/engine/world/interact/types';
 import { readBakedGeometry } from '@wildshard/engine/game/models/geometry';
 // ZONE-SNAPSHOTS ZS9 (J507): the two live interaction tables (Driftwood r12's interact constants, Pine r16's runtime table).
+// HOST-AUDIT HA19 (Driftwood r28, `quests` on): Driftwood's interaction source is the quest table's interactionSources row.
+const source = parse(object({quests: object({interactionSources: tuple([object({source: unknown()})])})}), liveSection('driftwood-isle', 'quests/quests')).quests.interactionSources[0].source;
 const tables = parse(record(string(),QuestInteractionTableSchema),{
-  'driftwood-isle': parse(object({constants: object({interact: QuestInteractionTableSchema})}), liveJson('driftwood-isle', 'quests/interaction-source.json')).constants.interact,
+  'driftwood-isle': parse(object({constants: object({interact: QuestInteractionTableSchema})}), source).constants.interact,
   'pine-hollow': parse(object({table: QuestInteractionTableSchema}), liveJson('pine-hollow', 'quests/runtime.json')).table,
 });
 
