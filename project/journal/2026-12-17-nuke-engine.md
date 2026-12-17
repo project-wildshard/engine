@@ -12,3 +12,14 @@ listed dead weight; this lane re-checked each row on main and deleted it.
   name them as sources, which is fine: they are records, not inputs.
 - `test/engine-lift-disposition.json` (16k lines): only an exclusion in
   `retired-zones.test.ts` named it. Git history keeps it.
+- One-off scripts: 82 files under `src/scripts/` (6.5k lines) that no
+  tracked file outside `project/` names, by file name or by stem:
+  the `*-proof.mjs` receipts, probes, shot scripts, the two
+  `vitest-push*.config.ts` no gate loads, `lint-fast.mjs`, the node:test
+  files under `src/scripts/test/` that no runner includes, and the
+  `.d.mts` beside each. The three shell tools were checked first:
+  `boot-temp-warn.sh` is no longer wired into any hook, `timelapse.sh`
+  has no tracked screenshots to assemble, and `iphone-mem-reading.sh`
+  is superseded by `src/scripts/memory/iphone/`. Kept: `ha24-zone-walks.mjs`
+  (live), `cook-worker.service` (a pointer), `agent_marker.py` and
+  `colour_shift.py` (Python imports name them).
