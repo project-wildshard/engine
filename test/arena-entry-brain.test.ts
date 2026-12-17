@@ -13,6 +13,7 @@ import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor'
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { fightHostRows } from './fixtures/fightRows';
 
 // HOST-AUDIT HA18 (ship-146): the King's room on Nalati's pinned product, a room's world as a server stands it. Nalati
 // builds with `king` on, so the room entry finds the `golden-king` encounter row's brain, floor and driven hazards and
@@ -29,7 +30,8 @@ beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/ph
 const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
 if (descriptor === undefined) throw new Error('Missing output');
 const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
+// HOST-AUDIT HA18 (lane f114-pins2): the fight rows as the product stands them (`server/boss`, or its encounters' stands)
+const hosts = v.parse(v.array(v.looseObject({ host: v.string() })), fightHostRows(product));
 const row = hosts.find(entry => entry.host === 'boss.arena') as unknown as ArenaEntryRow & { readonly file: string };
 const input = await product.json(row.file);
 

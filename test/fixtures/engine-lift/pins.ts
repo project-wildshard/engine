@@ -11,6 +11,7 @@ import type { Scope } from '../../../src/shared/engine/app/scope';
 import type { SimHost } from '../../../src/server/engine/sim';
 import { builtFolder } from './folder';
 import { productRidingSession } from '../ridingSession';
+import { fightFile } from '../fightRows';
 
 async function pin(slug: string) {
   const slice = `out/.slices/${slug}`;
@@ -43,7 +44,7 @@ const weatherRows = v.parse(v.object({ reactions: WeatherReactionsSchema }), wea
 const weatherV2 = v.parse(v.object({ reactions: v.looseObject({ v2: v.optional(ReturnProjectionV2Schema) }) }), weatherJson).reactions.v2;
 export const weatherWitness = weatherV2 === undefined ? weatherRows
   : { ...weatherRows, v2: { ...weatherV2, bytes: Buffer.from(nalatiPin.assets.get(weatherV2.artifact.hash) ?? []).toString('base64') } };
-const titan = v.parse(v.object({ programs: v.object({ attack: v.optional(ReturnProgramSchema), wind: ReturnProgramSchema }) }), await nalatiPin.product.json('combat/titan-fight.json'));
+const titan = v.parse(v.object({ programs: v.object({ attack: v.optional(ReturnProgramSchema), wind: ReturnProgramSchema }) }), await nalatiPin.product.json(fightFile(nalatiPin.product, 'nalati.titan', 'fight')));
 // lane f114: from Nalati r25 (`titan` on) the pin names no attack program; the Titan's brain runs his fight. The old fight's
 // program, frozen from r24 (test/fixtures/titan-attack-r24), stands in where a test still reads it as a sample program.
 // Its module joins the pin's asset map and loan (r24's own return-scripts row), so tests that lend the pin can run it.

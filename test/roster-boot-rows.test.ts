@@ -12,6 +12,7 @@ import { createNativeHeadlessResident, type NativeHeadlessResident } from '../sr
 import { standingHosts } from '../src/server/game/shardfile/nativeAssembly';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { expectSame } from './helpers/sameWorld';
+import { fightFile } from './fixtures/fightRows';
 
 // HOST-AUDIT HA15/HA17 (lane ha15-6): Nalati's roster is its boot rows' `roster`; the `riding.roster` row read nothing
 // else. Its habitat is at `world/habitats/<id>` (format 0.119, the bake's `owners` naming it). A boot with no roster stands
@@ -82,7 +83,7 @@ test('HA15/HA17: the rows\' world, saved and stood again, plays tick for tick', 
 
 test('HA15: a patrol row naming no species book needs its kinds on their rows', async () => {
   const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
-  const rider = (await product.json<{ patrol: { actors?: { kind: string } } }>('combat/timed-encounters.json')).patrol.actors?.kind;
+  const rider = (await product.json<{ patrol: { actors?: { kind: string } } }>(fightFile(product, 'nalati.patrol', 'rows'))).patrol.actors?.kind;
   if (rider === undefined) throw new Error('Nalati\'s patrol declares no riders');
   await expect(nalati({ rider })).rejects.toThrow('names no species book');
 });

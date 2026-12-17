@@ -1,6 +1,7 @@
 import { ArenaKingRowsSchema } from '@wildshard/format/arenaRoomDocument';
 import type { Floor } from '@wildshard/format/encounterBrain';
 import * as v from 'valibot';
+import { fightFile } from './fightRows';
 import type { SimHost } from '../../src/server/engine/sim';
 import type { PlayerSim } from '../../src/server/engine/sim/playerSim';
 import { arenaEntryBrain, installArenaBrain, type ArenaEntryBody } from '../../src/server/game/boss/arenaRoomEntry';
@@ -26,7 +27,7 @@ import { SIM_LEVEL } from './sim-level/level';
  *   const fight = kingRoom(host);   until(host, () => fight.boss.state === 'fight');   fight.fight.body();
  */
 installPortableMath();
-const king = v.parse(ArenaKingRowsSchema, (await nalatiPin.product.json<{ king: unknown }>('combat/titan-fight.json')).king);
+const king = v.parse(ArenaKingRowsSchema, (await nalatiPin.product.json<{ king: unknown }>(fightFile(nalatiPin.product, 'nalati.titan', 'fight'))).king);
 const DX = 40, DY = -140, DZ = 95;
 export const ORIGIN = { x: 0, y: 0, z: 0 }, CENTRE = { x: 0, y: 0, z: -3 };
 const page = v.parse(ArenaFightPageSchema, king.page), admitted = v.parse(ArenaRoomSchema, { ...room, view });
@@ -41,8 +42,8 @@ export const ADDS = 8, KING = 'king';
 export const LEVEL = { ...SIM_LEVEL, entities: [KING, ...Array.from({ length: ADDS }, (_, i) => `add.${String(i)}`)].map((id, i) => Object.assign(structuredClone(SIM_CREATURE_RECIPE), { id, at: { x: 30 + i, y: 0, z: 30 } })) };
 
 // the encounter row the product's room entry names, as `arenaEntryBrain` reads it
-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), nalatiPin.product.section('server/boss'));
-const { file } = v.parse(v.object({ file: v.string() }), hosts.find(row => row.host === 'boss.arena'));
+// HOST-AUDIT HA18 (lane f114-pins2): the room row as the product stands it (its `server/boss` row, or its encounter's stand)
+const file = fightFile(nalatiPin.product, 'nalati.king', 'file');
 export const pinned = arenaEntryBrain(nalatiPin.product, await nalatiPin.product.json(file));
 export const kingModule = await goldenKingModule(pinned.brain, ORIGIN);
 const floor: Floor = { ...pinned.floor, at: [ORIGIN.x, ORIGIN.y, ORIGIN.z] };

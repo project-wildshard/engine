@@ -14,6 +14,10 @@ import { shardRows } from '../src/shared/engine/sim/shardRows';
 import type { CellField } from '../src/shared/game/systems/cellField';
 import type { ChapterRecords } from '../src/server/game/quest/chapterRecords';
 import { admittedResidents, press, step } from './fixtures/engine-lift/residents';
+import { fightFile, liveFights } from './fixtures/fightRows';
+// HOST-AUDIT HA18 (lane f114-pins2): the Titan's files as his fight row names them (Nalati r29 renames them and stands the
+// row from his encounter)
+const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 'nalati.titan', 'fight'), TITAN_GEOMETRY = fightFile(FIGHTS, 'nalati.titan', 'geometry');
 
 // HOST-AUDIT HA18 (lanes titan-5 to titan-11): the Storm Titan's room. Since step 4 the arena's only fight is its brain
 // encounter, the product's own `storm-titan` row (Nalati's `king,titan` build, the pinned product). The compares against
@@ -21,7 +25,7 @@ import { admittedResidents, press, step } from './fixtures/engine-lift/residents
 // stays is the fight itself: one pilot to the win and the reward, alone and with a second player in the ring, and a save
 // taken mid-fight and opened again playing on as the unbroken run.
 const { input, open } = admittedResidents(['nalati-grasslands']);
-const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json', BOT = 'bot:2';
+const ROW = 'nalati.titan', GEOMETRY = TITAN_GEOMETRY, BOT = 'bot:2';
 
 /** One room resident and what a tick's line reads of its arena. */
 interface Side { readonly live: NativeHeadlessResident; readonly state: () => string; readonly phase: () => number; readonly focus: () => Vector3; readonly hp: () => number; readonly tied: () => boolean; readonly storm: () => boolean;
@@ -136,7 +140,7 @@ function compare(a: readonly string[], b: readonly string[]): void {
 async function titanData(): Promise<ArenaScriptData> {
   const product = input('nalati-grasslands').product;
   if (product === undefined) throw new Error('No product');
-  return readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
+  return readArenaScriptData(product, { fight: TITAN_FIGHT, geometry: GEOMETRY });
 }
 
 test('HA18 titan room: the brain encounter to the win and the reward, the page hearing its words', async () => {

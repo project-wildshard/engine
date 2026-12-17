@@ -13,13 +13,17 @@ import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { OpenArenaFight,type ArenaDraw } from '../src/shared/game/boss/openArenaFight';
 import { lendNalatiPasture,nalatiPin,titanPrograms as programs } from './fixtures/engine-lift/pins';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
+import { fightFile, liveFights } from './fixtures/fightRows';
+// HOST-AUDIT HA18 (lane f114-pins2): the Titan's files as his fight row names them (Nalati r29 renames them and stands the
+// row from his encounter)
+const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 'nalati.titan', 'fight'), TITAN_GEOMETRY = fightFile(FIGHTS, 'nalati.titan', 'geometry');
 
 // Row 2 of the boss lane: the Storm Titan's real fight with a room's players behind "the player". The lead stands off while
 // a bot does the fighting, on a real host and the real pipeline.
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
 
-const data = parseArenaScriptData({ ...await nalatiPin.product.json('combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json('combat/titan-geometry.json'));
+const data = parseArenaScriptData({ ...await nalatiPin.product.json(TITAN_FIGHT as 'combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json(TITAN_GEOMETRY as 'combat/titan-geometry.json'));
 const centre = data.arena.center, radius = data.place.arenaRadius, still: SimCommand = { moveX: 0, moveZ: 0, yaw: 0 };
 const tick = (host: SimHost, count = 1): void => { for (let i = 0; i < count; i++) host.step(new Map([...host.players.keys()].map(id => [id, still]))); };
 function until(host: SimHost, done: () => boolean, limit = 2400): void {

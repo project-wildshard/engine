@@ -4,12 +4,16 @@ import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
 import { admittedResidents } from './fixtures/engine-lift/residents';
 import { titanLawBrain } from './helpers/titanLawBrain';
 import { productWaypoints } from '../src/shared/game/shardfile/waypoints';
+import { fightFile, liveFights } from './fixtures/fightRows';
+// HOST-AUDIT HA18 (lane f114-pins2): the Titan's files as his fight row names them (Nalati r29 renames them and stands the
+// row from his encounter)
+const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 'nalati.titan', 'fight'), TITAN_GEOMETRY = fightFile(FIGHTS, 'nalati.titan', 'geometry');
 
 // HOST-AUDIT HA18 step 2 (lane titan-11): the open arena stands the Storm Titan's brain from the product's own rows, as
 // the room entry does the King's: the `storm-titan` encounter row's brain, its module the `actors/return-scripts` row it
 // names, its reward and respawn points the row's. Since step 4 the pinned product is Nalati's `king,titan` build.
 const { input, open } = admittedResidents(['nalati-grasslands']);
-const FIGHT = 'combat/titan-fight.json', GEOMETRY = 'combat/titan-geometry.json';
+const FIGHT = TITAN_FIGHT, GEOMETRY = TITAN_GEOMETRY;
 
 test('HA18 titan product: the open arena stands the brain from the encounter row, its fight naming no attack program', async () => {
   const product = input('nalati-grasslands').product;

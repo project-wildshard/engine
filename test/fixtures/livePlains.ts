@@ -9,6 +9,7 @@ import { ReturnProjectionV2Schema } from '@wildshard/format/returnProjectionV2';
 import { ReturnProgramSchema } from '@wildshard/format/namedJsonContracts';
 import { WildlifePopulationSchema } from '@wildshard/format/wildlifePopulation';
 import { StealthRowsSchema } from '@wildshard/format/stealth';
+import { fightFile, liveFights } from './fightRows';
 import { EncounterPatrolSchema, EncounterSlotsSchema, EncounterScheduleSchema, SlotViewSchema, PatrolViewSchema } from '@wildshard/format/encounterRows';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
@@ -17,6 +18,8 @@ import { nalatiPin, NALATI_RIDING_PROGRAMS, admission } from './engine-lift/pins
 import { liveBytes, liveJson, liveNames, livePath, liveSection, liveSections, liveWildlifeName } from './livePin';
 
 const NALATI = 'nalati-grasslands';
+// HOST-AUDIT HA18 (lane f114-pins2): a fight's file by its host row (Nalati r29 stands them from its encounter rows)
+const liveFightFile = (key: string, field: string): string => fightFile(liveFights(NALATI), key, field);
 const program = v.object({...ReturnProgramSchema.entries, script: DecisionScriptsSchema.pipe[2].item, v2: ReturnProjectionV2Schema});
 /** Lends every Nalati return-script guest (admission, pasture, titan, riding, held) to a test's owning scope. */
 export function lendLiveNalati(owner: Scope): void { nalatiPin.lend(owner); }
@@ -26,7 +29,7 @@ export function liveAdmissionPage(owner: Scope): ReturnProgram { lendLiveNalati(
 export const liveRiding = v.parse(v.object({initial: v.record(v.string(), v.number()), approach: program, breaking: program, riding: program}), NALATI_RIDING_PROGRAMS);
 /** The riding guests' ABI 1 witness, or undefined once the pin ships none (sdk 0.9.19 is witness-free, WASM-HOST H13). */
 export const liveRidingWitness: Uint8Array | undefined = liveNames(NALATI).includes('behaviour/riding-witness.bin') ? liveBytes(NALATI, 'behaviour/riding-witness.bin') : undefined;
-const liveTitan = v.parse(v.object({programs: v.object({attack: v.optional(program), wind: program})}), liveJson(NALATI, 'combat/titan-fight.json')).programs;
+const liveTitan = v.parse(v.object({programs: v.object({attack: v.optional(program), wind: program})}), liveJson(NALATI, liveFightFile('nalati.titan', 'fight'))).programs;
 // lane f114: from Nalati r25 (`titan` on) the pin names no attack program (the Titan's brain runs his fight); the old
 // fight's program, frozen from r24 in test/fixtures/titan-attack-r24, stands in for the tests that read it as a sample.
 const FROZEN = 'test/fixtures/titan-attack-r24';
@@ -58,10 +61,10 @@ export function liveHeldMetadata() {
 /** The held weapons' decision guest as the spear lends it. */
 const {signal: _signal, ...heldGuest} = liveHeldMetadata().held.programs.polearm;
 export const liveHeld = {program: heldGuest};
-/** Nalati's live night encounter (combat/timed-encounters.json) with the audio cues its client plan declares. */
+/** Nalati's live night encounter (the patrol row's `rows` file) with the audio cues its client plan declares. */
 const cues = v.parse(v.object({features: v.array(v.looseObject({kind: v.string()}))}), liveSection(NALATI, 'client/plan')).features.find(row => row.kind === 'audio.cues');
 if (cues === undefined) throw new Error('Nalati declares no audio cues');
-const nightJson = v.parse(v.looseObject({}), liveJson(NALATI, 'combat/timed-encounters.json'));
+const nightJson = v.parse(v.looseObject({}), liveJson(NALATI, liveFightFile('nalati.patrol', 'rows')));
 /** WASM-HOST H13: the night program's v2 candidate, which the script-only parse below drops (a witness-free pin needs it). */
 const nightV2 = v.parse(v.object({program: v.looseObject({v2: v.optional(ReturnProjectionV2Schema)})}), nightJson).program.v2;
 const nightRows = v.parse(v.object({
@@ -73,7 +76,7 @@ const nightRows = v.parse(v.object({
 }), {...nightJson, cues: cues['rows']});
 export const liveNight = nightV2 === undefined ? nightRows : {...nightRows, program: {...nightRows.program, v2: nightV2}};
 const titanFight = v.parse(v.looseObject({king: v.looseObject({page: v.looseObject({cuts: v.unknown(), hazards: v.record(v.string(), v.unknown())})}),
-  arenaScript: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, 'combat/titan-fight.json'));
+  arenaScript: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, liveFightFile('nalati.titan', 'fight')));
 /** The Golden King as the titan fight declares him (client, portal, page, encounter, reward, tuning). */
 export const liveGoldenKing = titanFight.king;
 const wildlifeContacts = v.parse(v.looseObject({groups: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, liveWildlifeName(NALATI))).groups.contacts;
@@ -88,7 +91,7 @@ const balbalRow = v.parse(v.object({rows: v.looseObject({species: v.array(v.loos
   step: v.looseObject({operations: v.array(v.looseObject({kind: v.string(), strike: v.optional(v.unknown())}))})}))}))})}), liveSection(NALATI, 'actors/species')).rows.species.find(row => row.kind === 'balbal');
 const balbalStrike = balbalRow?.projection?.step.operations.find(row => row.kind === 'contact')?.strike;
 if (balbalRow?.projection === undefined || balbalStrike === undefined) throw new Error('Nalati declares no balbal projection');
-const night = v.parse(v.looseObject({contact: v.looseObject({strike: v.unknown()})}), liveJson(NALATI, 'combat/timed-encounters.json'));
+const night = v.parse(v.looseObject({contact: v.looseObject({strike: v.unknown()})}), liveJson(NALATI, liveFightFile('nalati.patrol', 'rows')));
 /** Every creature strike profile Nalati declares, by the names the CI21 extract gave them. */
 export const liveStrikeProfiles: Readonly<Record<string, unknown>> = {
   wolf: wildlifeContacts['pack'], stallion: wildlifeContacts['herd'], balbal: balbalStrike, arrow: night.contact.strike,

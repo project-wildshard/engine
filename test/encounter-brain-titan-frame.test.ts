@@ -7,12 +7,14 @@ import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { titanLawBrain } from './helpers/titanLawBrain';
+import { fightHostRows } from './fixtures/fightRows';
 
 // HOST-AUDIT HA18 (lane titan-2): the Storm Titan's brain row, laid out from Nalati's built rows, fits the brain frame
 // format 0.114 allows: its memory under 192 slots, and the module's fields and channels (memory, the call's inputs, the
 // tracked adds, the mount, the storm and its flash, the encounter's state; memory and 14 verbs of six) inside the frame's 256 each.
 const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
+// HOST-AUDIT HA18 (lane f114-pins2): the fight rows as the product stands them (`server/boss`, or its encounters' stands)
+const hosts = v.parse(v.array(v.looseObject({ host: v.string() })), fightHostRows(product));
 const row = v.parse(v.looseObject({ fight: v.string(), geometry: v.string() }), hosts.find(entry => entry.host === 'boss.open-arena'));
 const DATA = await readArenaScriptData(product, row);
 

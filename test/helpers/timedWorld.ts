@@ -13,6 +13,9 @@ import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
 import { builtFolder } from '../../src/test/game/builtFolder';
 import { timedBrain } from './timedLawReference';
+import { fightFile } from '../fixtures/fightRows';
+// HOST-AUDIT HA18 (lane f114-pins2): the night's rows file, as the patrol row names it
+const nightFile = (product: object): string => fightFile(product, 'nalati.patrol', 'rows');
 
 // HOST-AUDIT HA18 (lane nal-fights): Nalati's night patrol in a room, from its product, run by its old law and by the
 // same law as a lent brain, tick for tick from the night's first rider to the dawn (test/encounter-brain-timed-world.test.ts
@@ -21,7 +24,7 @@ let rapier: Rapier | undefined;
 /** The night's rows as the product carries them. */
 export async function productRows(): Promise<v.InferOutput<typeof TimedEncountersSchema>> {
   const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
-  return v.parse(TimedEncountersSchema, await product.json('combat/timed-encounters.json'));
+  return v.parse(TimedEncountersSchema, await product.json(nightFile(product)));
 }
 /** The brain's program a world lends: its rows in, the loan's program out. */
 export type LentProgram = (rows: v.InferOutput<typeof TimedEncountersSchema>) => TimedBrainLoan['program'];
@@ -30,8 +33,8 @@ async function nalati(lent: LentProgram | undefined, snapshot?: string, folder?:
   const directory = folder ?? builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  const rows = v.parse(TimedEncountersSchema, await product.json('combat/timed-encounters.json'));
-  const unlend = lent !== undefined ? lendTimedBrain('nalati.patrol', () => ({ brain: timedBrain(rows.patrol, rows.motion, 'combat/timed-encounters.json'),
+  const night = nightFile(product), rows = v.parse(TimedEncountersSchema, await product.json(night));
+  const unlend = lent !== undefined ? lendTimedBrain('nalati.patrol', () => ({ brain: timedBrain(rows.patrol, rows.motion, night),
     program: lent(rows) })) : () => undefined;
   try {
     return await createNativeHeadlessResident({ shard: product.shardfile, assets, rapier, product }, snapshot, { room: true });

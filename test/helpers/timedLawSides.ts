@@ -8,6 +8,7 @@ import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import { brainFight, type BrainFight, type BrainProgram, type EncounterBody, type EncounterPorts } from '../../src/server/engine/ai/encounterBrain';
 import { liveNight as nightInput } from '../fixtures/livePlains';
 import { withWeatherWitness } from '../fixtures/weatherInlineWitness';
+import { fightFile, liveFights } from '../fixtures/fightRows';
 import { RIDER_LAW, TIMED_RIDERS, riderValue, timedBrain, timedReference } from './timedLawReference';
 
 // HOST-AUDIT HA18 (lane nal-fights): the two sides the night patrol's compares play (test/encounter-brain-timed-law.test.ts,
@@ -59,7 +60,7 @@ function oldSide(seed: number) {
 
 /** The brain side: the same law as a bodiless brain, its riders adds, its arrows and tear the host's ports. */
 /** The brain's row, as `timedBrain` builds it over the night's rows. */
-export const BRAIN = timedBrain(patrol, night.motion, 'combat/timed-encounters.json');
+export const BRAIN = timedBrain(patrol, night.motion, fightFile(liveFights('nalati-grasslands'), 'nalati.patrol', 'rows'));
 
 /** The brain side; `law` stands its program (the TS reference by default), `wrap` breaks it. */
 function brainSide(seed: number, wrap: (program: BrainProgram) => BrainProgram = program => program, law?: () => BrainProgram) {

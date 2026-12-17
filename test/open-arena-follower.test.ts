@@ -10,13 +10,17 @@ import { OpenArenaFight, type ArenaDraw } from '../src/shared/game/boss/openAren
 import { OPEN_ARENA_VIEW } from '../src/shared/game/shardfile/wirePrompts';
 import { lendNalatiPasture, nalatiPin, titanPrograms as programs } from './fixtures/engine-lift/pins';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
+import { fightFile, liveFights } from './fixtures/fightRows';
+// HOST-AUDIT HA18 (lane f114-pins2): the Titan's files as his fight row names them (Nalati r29 renames them and stands the
+// row from his encounter)
+const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 'nalati.titan', 'fight'), TITAN_GEOMETRY = fightFile(FIGHTS, 'nalati.titan', 'geometry');
 
 // HOST-AUDIT HA18 G8 (titan-7): the page follows a server's Titan fight and decides nothing, so it must stand when the
 // fight's law has left the program (a brain runs it: `titan` on drops the old projections from `nalati.titan`).
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
 
-const data = parseArenaScriptData({ ...await nalatiPin.product.json('combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json('combat/titan-geometry.json'));
+const data = parseArenaScriptData({ ...await nalatiPin.product.json(TITAN_FIGHT as 'combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json(TITAN_GEOMETRY as 'combat/titan-geometry.json'));
 /** The rows as a brain's module leaves them: the fight's and the clocks' events name nothing the program holds. */
 const gone = (rows: ArenaScriptData): ArenaScriptData => {
   const away = <S extends Readonly<Record<string, string>>>(signals: S): S => Object.fromEntries(Object.entries(signals).map(([event, signal]) => [event, `${signal}.gone`])) as S;

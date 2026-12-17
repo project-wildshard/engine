@@ -8,13 +8,17 @@ import { mountedPlayerOf } from '../src/server/game/riding/native';
 import { openArenaBrainOf } from '../src/server/game/boss/openArenaBrain';
 import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
 import { admittedResidents, press, step } from './fixtures/engine-lift/residents';
+import { fightFile, liveFights } from './fixtures/fightRows';
+// HOST-AUDIT HA18 (lane f114-pins2): the Titan's files as his fight row names them (Nalati r29 renames them and stands the
+// row from his encounter)
+const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 'nalati.titan', 'fight'), TITAN_GEOMETRY = fightFile(FIGHTS, 'nalati.titan', 'geometry');
 
 // HOST-AUDIT HA18 (lane f114): a rider who falls to the Storm Titan stands again as the old fight stood him, on his horse
 // at the post with his quiver full. The brain's party placed him with no more than his position: Nalati's titan-on
 // build left him on foot with the arrows he had spent, and its natural fight ran dry before the win (CI21 titan-verbs).
 // Until the old fight's delete this compared the two sides line for line; the old side's answer is now the law.
 const { input, open } = admittedResidents(['nalati-grasslands']);
-const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json';
+const ROW = 'nalati.titan', GEOMETRY = TITAN_GEOMETRY;
 
 interface Side { readonly live: NativeHeadlessResident; readonly state: () => string; readonly attempts: () => number; readonly cairn: { x: number; z: number } }
 
@@ -48,7 +52,7 @@ function fallAndReturn(s: Side): string {
 test('HA18 titan: a rider fallen to the brain stands again as the old fight stood him, mounted, his quiver full', async () => {
   const product = input('nalati-grasslands').product;
   if (product === undefined) throw new Error('No product');
-  const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
+  const data = await readArenaScriptData(product, { fight: TITAN_FIGHT, geometry: GEOMETRY });
   const live = await open('nalati-grasslands', undefined);
   try {
     const owner = openArenaBrainOf(live.host); if (owner === undefined) throw new Error('No brain arena');
