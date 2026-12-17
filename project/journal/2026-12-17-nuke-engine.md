@@ -105,3 +105,4 @@ can go." Old browser saves keep migrating until 2027-01-16.
   plugin still loads every one), and the two staging-smoke browser
   tests (deliberate hand-run proofs with their run line; the runner
   file also holds ungated tests).
+- Fix: the three browser admission proofs came back. `src/test/browser-adapter.test.mjs` runs them as `${name}-proof.mjs`, another templated name the scan missed. After both reds, every deleted file's stem was searched again in src, test, workflows and hooks.
