@@ -12,7 +12,8 @@ const PLAN_FILE = 'server/native-assembly.json';
 
 function product(sections: Readonly<Record<string, unknown>>, files: Readonly<Record<string, unknown>> = {}): ShardFolder {
   const bytes = (name: string): Uint8Array => new TextEncoder().encode(JSON.stringify(files[name]));
-  return { has: (name: string) => Object.hasOwn(sections, name), section: (name: string) => sections[name],
+  // a built product always carries its shardfile; the encounters' stands (HA18) read it, and these worlds stand none
+  return { shardfile: { encounters: [] }, has: (name: string) => Object.hasOwn(sections, name), section: (name: string) => sections[name],
     hasFile: (name: string) => Object.hasOwn(files, name), file: (name: string) => Promise.resolve(bytes(name)) } as unknown as ShardFolder;
 }
 const riding = (hosts: readonly unknown[]): ShardFolder => product({ 'server/world': WORLD, 'server/riding': { version: 1, hosts } });
