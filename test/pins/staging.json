@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "9e3d034377e18a442e3af51947bb663a78b466549e3321c293ab3bdaece3429a",
+  "catalogueHash": "f544a706d2c680ce82cecaf2538fe95015170aaf9e3403b0ca1f708b1baf6698",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -658,9 +658,9 @@
       {
         "slug": "nalati-grasslands",
         "name": "Nalati Grasslands",
-        "uploadNumber": 26,
-        "shardVersion": "0.0.25",
-        "hash": "f573b854a68e1f4f67cb4ea96039d2dfd2a73e6716f130060bbaa06bc689aa26"
+        "uploadNumber": 31,
+        "shardVersion": "0.0.30",
+        "hash": "b06bc13d996020d261c056c918e5d11009f0dbc5052942851229549580150e51"
       },
       {
         "slug": "nine-dragon-stack",
@@ -850,10 +850,10 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 26,
-      "shardVersion": "0.0.25",
-      "hash": "f573b854a68e1f4f67cb4ea96039d2dfd2a73e6716f130060bbaa06bc689aa26",
-      "bytes": 210519552
+      "uploadNumber": 31,
+      "shardVersion": "0.0.30",
+      "hash": "b06bc13d996020d261c056c918e5d11009f0dbc5052942851229549580150e51",
+      "bytes": 210448384
     },
     {
       "slug": "nine-dragon-stack",
