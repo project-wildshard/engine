@@ -93,3 +93,4 @@ can go." Old browser saves keep migrating until 2027-01-16.
   every `shard-*` checkout), after also keeping the keys sdk maps
   under `./internal/engine/` and `./headless/`. Only map lines go; the
   files live on through relative imports.
+- Fix: `memory/webkit-ledger-ratchet.json` came back. `memory/ci.mjs` and memory-armed.test read it by a templated name (`${mode}-ratchet.json`), which the name scan missed.

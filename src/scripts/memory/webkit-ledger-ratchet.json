@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "mode": "webkit-ledger",
+  "instrument": "minimal",
+  "boot": "online",
+  "zones": {
+    "nine-dragon-stack": {
+      "control": {
+        "browser": 2810784,
+        "engine": 0,
+        "workers": 2359296,
+        "geometry": 115621098,
+        "textures": 46879100,
+        "scene": 0,
+        "audio": 854400,
+        "loading": 232231549,
+        "margin": 0
+      },
+      "peak": {
+        "browser": 2810784,
+        "engine": 0,
+        "workers": 2359296,
+        "geometry": 115621098,
+        "textures": 46879100,
+        "scene": 0,
+        "audio": 854400,
+        "loading": 232231549,
+        "margin": 0
+      }
+    }
+  }
+}
