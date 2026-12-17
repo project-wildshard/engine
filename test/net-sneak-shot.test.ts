@@ -16,6 +16,7 @@ import { hostWorldSenses } from '../src/server/game/shardfile/worldSenses';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { armsFile } from './fixtures/armsFiles';
 
 // The long grass the native stealth proof walks into (test/fixtures/headless/plains-stealth-run.ts).
 const GRASS = { x: 34, z: 198 }, RANGE = 3;
@@ -55,7 +56,7 @@ test('a room bow shot from Hidden deals double damage on the server', { timeout:
       expect(arrows.length, 'the arrow struck the prey').toBe(before + 1);
       return arrows[before] ?? 0;
     };
-    const scale = v.parse(HeldBowFileSchema, await product.json('weapons/bow-page.json')).base.damageScale;
+    const scale = v.parse(HeldBowFileSchema, await product.json(armsFile(product.shardfile.items, 'bow', 'weapons/bow-page.json'))).base.damageScale;
     const body = (multiplier: number): [number, number] => [Math.floor(DAMAGE.bodyMin * scale * multiplier) - 1, Math.ceil(DAMAGE.bodyMax * scale * multiplier) + 1];
     const plain = shoot(false);
     expect(plain, 'a standing shot lands plain').toBeGreaterThanOrEqual(body(1)[0]);

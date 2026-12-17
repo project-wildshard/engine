@@ -100,12 +100,27 @@ async function shipped() {
   return { product, assets, rapier };
 }
 
+/** HOST-AUDIT HA14 (lane f114-pins2): the way back, for a pin that ships its arms (Nalati r30, `arms` on): its arms as the
+ *  slots file they project to (`armsSlots`), and its items declaring none, so the world reads the file. */
+function offArms(product: ShardFolder): ShardFolder {
+  const shard = product.shardfile, slots = armsSlots(shard.items);
+  if (slots === undefined) throw new Error('The product declares no arms');
+  const text = JSON.stringify(slots), { arms: _arms, ...items } = shard.items;
+  return { ...product, shardfile: { ...shard, items } as typeof shard,
+    hasFile: (name: string): boolean => name === SLOTS_FILE || product.hasFile(name),
+    file: (name: string) => name === SLOTS_FILE ? Promise.resolve(new TextEncoder().encode(text)) : product.file(name),
+    json: (<T>(name: string): Promise<T> => name === SLOTS_FILE ? Promise.resolve(JSON.parse(text) as T) : product.json<T>(name)) as ShardFolder['json'] };
+}
+
 test('a world on items.arms plays tick for tick as the slots file’s, and each restores the other’s save', async () => {
-  const fixture = await shipped(), slots = parseHeldSlots(await fixture.product.json(SLOTS_FILE)), armed = onArms(fixture.product, slots);
+  const fixture = await shipped(), onFile = fixture.product.hasFile(SLOTS_FILE);
+  const slots = onFile ? parseHeldSlots(await fixture.product.json(SLOTS_FILE)) : await readHeldSlots(fixture.product, SLOTS_FILE);
+  // before Nalati r30 the pin reads its slots file and the arms are written from it; from r30 the pin is on arms
+  const filed = onFile ? fixture.product : offArms(fixture.product), armed = onFile ? onArms(fixture.product, slots) : fixture.product;
   const ns = slots.id.split('.')[0] ?? slots.id, id = `${ns}.weapons`;
   const open = (product: ShardFolder, snapshot?: string): Promise<NativeHeadlessResident> =>
     createNativeHeadlessResident({ shard: product.shardfile, assets: fixture.assets, rapier: fixture.rapier, product }, snapshot, { room: true, near: new NearColliders() });
-  const before = await open(fixture.product), after = await open(armed);
+  const before = await open(filed), after = await open(armed);
   let restored: NativeHeadlessResident | undefined;
   try {
     expect(after.host.adapters.get(id), 'the arms stand their step under the arms id').toBeDefined();
@@ -130,7 +145,7 @@ test('a world on items.arms plays tick for tick as the slots file’s, and each 
     restored = await open(armed, serializeSimSnapshot(snapshotSimHostBytes(before.host)));
     expect(canonicalSimDigest(snapshotSimHost(restored.host))).toBe(canonicalSimDigest(snapshotSimHost(before.host)));
     restored.dispose();
-    restored = await open(fixture.product, serializeSimSnapshot(snapshotSimHostBytes(after.host)));
+    restored = await open(filed, serializeSimSnapshot(snapshotSimHostBytes(after.host)));
     expect(canonicalSimDigest(snapshotSimHost(restored.host))).toBe(canonicalSimDigest(snapshotSimHost(after.host)));
   } finally { restored?.dispose(); after.dispose(); before.dispose(); }
 }, 600_000);

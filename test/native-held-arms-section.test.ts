@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import * as v from 'valibot';
 import type { NativeAssemblyFeature } from '@wildshard/format/nativeAssembly';
-import { parseHeldSlots } from '@wildshard/format/heldArms';
+import { readHeldSlots } from '../src/shared/game/shardfile/armsSlots';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
@@ -40,7 +40,8 @@ const State = v.object({ slot: v.string(), shots: v.number(), thrusts: v.number(
 
 test('Nalati with no held host stands its arsenal from held/slots.json, tick for tick, and restores either save', async () => {
   const fixture = await shipped(), { product: folded, plan } = await foldedPlan(fixture.product); // FP16f: sections folded into one plan
-  const ns = parseHeldSlots(await fixture.product.json('held/slots.json')).id.split('.')[0], id = `${ns}.weapons`;
+  // HOST-AUDIT HA14 (lane f114-pins2): the arsenal's namespace as the engine reads it (the arms first, Nalati r30)
+  const ns = (await readHeldSlots(fixture.product, 'held/slots.json')).id.split('.')[0], id = `${ns}.weapons`;
   // r6 names the host; r7 (OF38d4b) drops it, and the r6 row is put back to compare against
   const r6: NativeAssemblyFeature = { host: 'held.arms', step: id, slots: 'held/slots.json', speed: 7.2, weather: { file: 'world/forest-weather.json', path: ['storm', 'world'] },
     input: { attack: `${ns}.weapon.attack`, swap: `${ns}.weapon.swap`, aim: `${ns}.weapon.aim`, pitch: `${ns}.weapon.pitch` } };

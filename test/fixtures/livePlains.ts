@@ -16,6 +16,7 @@ import type { Scope } from '../../src/shared/engine/app/scope';
 import type { SimHost } from '../../src/server/engine/sim';
 import { nalatiPin, NALATI_RIDING_PROGRAMS, admission } from './engine-lift/pins';
 import { liveBytes, liveJson, liveNames, livePath, liveSection, liveSections, liveWildlifeName } from './livePin';
+import { liveArmsFile } from './armsFiles';
 
 const NALATI = 'nalati-grasslands';
 // HOST-AUDIT HA18 (lane f114-pins2): a fight's file by its host row (Nalati r29 stands them from its encounter rows)
@@ -56,7 +57,7 @@ const heldProgram = v.object({...program.entries, signal: v.string()});
  *  Nalati r27 declares `actors/senses` and ships no `player/stealth`, so its stealth rows are undefined. */
 export function liveHeldMetadata() {
   const stealth = liveSections(NALATI).includes('player/stealth') ? v.parse(StealthRowsSchema, liveSection(NALATI, 'player/stealth')) : undefined;
-  return {held: {programs: {polearm: v.parse(v.object({program: heldProgram}), liveJson(NALATI, 'weapons/spear.json')).program}}, stealth};
+  return {held: {programs: {polearm: v.parse(v.object({program: heldProgram}), liveJson(NALATI, liveArmsFile(NALATI, 'polearm', 'weapons/spear.json'))).program}}, stealth};
 }
 /** The held weapons' decision guest as the spear lends it. */
 const {signal: _signal, ...heldGuest} = liveHeldMetadata().held.programs.polearm;

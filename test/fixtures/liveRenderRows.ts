@@ -29,6 +29,10 @@ export const SHAPES = fixedDraws({slug: 'nalati-shapes', file: name => {
   return Promise.resolve(bytes);
 }}, [{...named, slot: 'fixture.shape'}]);
 await SHAPES.load();
-const post = parse(object({painted: object({grass: object({rows: GrassPresentationSchema})})}), liveJson(NALATI, 'look/post.json'));
+// HOST-AUDIT HA7 (lane f114-pins2): the painted grass as the page reads it (declaredTrailStep.ts): look/post.json's
+// `painted`, or, with `looks` on (Nalati r30), `look/look`'s `look.painted`
+const painted = liveNames(NALATI).includes('look/post.json') ? liveJson(NALATI, 'look/post.json')
+  : {painted: (liveSection(NALATI, 'look/look') as {readonly look: {readonly painted: unknown}}).look.painted};
+const post = parse(object({painted: object({grass: object({rows: GrassPresentationSchema})})}), painted);
 export const GRASS_ROWS: GrassPresentationRows = post.painted.grass.rows;
 export const GRASS_FILES = new Map(liveNames(NALATI).filter(name => name.startsWith('look/grass/')).map(name => [name, liveBytes(NALATI, name)] as const));
