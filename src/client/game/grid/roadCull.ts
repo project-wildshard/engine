@@ -17,7 +17,6 @@ import { gpuOnlyAttributes, gpuOnlyTexture } from '@wildshard/engine/core/gpuOnl
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 import { BufferAttribute, type BufferGeometry, type Camera, DoubleSide, DynamicDrawUsage, Frustum, InstancedMesh, type InterleavedBufferAttribute, type Material, Matrix4, Mesh, type Object3D, Sphere, type Texture, Vector3 } from 'three';
 import type { PlatformRenderBytePlan } from './renderResidency';
-import { takeClipRoom } from './clipRoom';
 
 /** Drain ordered road construction without yielding (the synchronous/native callers). */
 export function finishRoadSteps<T>(steps: Generator<void, T>): T {
@@ -114,9 +113,8 @@ export function* clipToBinsSteps(geometry: BufferGeometry, pitch: number, tileSi
   let o = 0;
   for (const [k, name] of names.entries()) {
     const a = attrs[k], size = sizes[k] ?? 0; if (a === undefined) continue;
-    // DW12b: a channel the merge made with room for the cut vertices grows in place; any other is copied, as before
-    const room = takeClipRoom(a.array, total * size), array = room ?? new Float32Array(total * size);
-    if (room === null) for (let i = 0; i < count * size; i++) { if (i % 4096 === 0) yield; array[i] = a.array[i] ?? 0; }
+    const array = new Float32Array(total * size);
+    for (let i = 0; i < count * size; i++) { if (i % 4096 === 0) yield; array[i] = a.array[i] ?? 0; }
     for (let n = 0; n < extra.length / stride; n++) { if (n % 256 === 0) yield; for (let c = 0; c < size; c++) array[(count + n) * size + c] = extra[n * stride + o + c] ?? 0; }
     geometry.setAttribute(name, new BufferAttribute(array, size)); o += size;
     attrs[k] = undefined; // the old channel goes now, not after the last is copied
@@ -518,17 +516,16 @@ export function* cullCountsSteps(sources: readonly CullSource[], pitch: number, 
 export interface RenderBytes { readonly jsBytes: number; readonly gpuBytes: number }
 
 /** Yielded byte planning remains exact and completes before an allocation can be admitted. */
-export function* meshBytesSteps(sources: readonly CullSource[], floats: number, cull?: { readonly pitch: number; readonly tileSize?: number; readonly lod?: readonly CullLod[] }, gpuOnly = false): Generator<void, RenderBytes & { readonly clipped: number }> {
+export function* meshBytesSteps(sources: readonly CullSource[], floats: number, cull?: { readonly pitch: number; readonly tileSize?: number; readonly lod?: readonly CullLod[] }, gpuOnly = false): Generator<void, RenderBytes> {
   if (cull === undefined) {
     let vertices = 0, indices = 0;
     for (const run of sources) { vertices += run.vertices; indices += run.indices.length; }
     const vertexBytes = vertices * floats * 4, indexBytes = indices * 4;
-    return { jsBytes: (gpuOnly ? 0 : vertexBytes) + indexBytes, gpuBytes: vertexBytes + indexBytes, clipped: vertices };
+    return { jsBytes: (gpuOnly ? 0 : vertexBytes) + indexBytes, gpuBytes: vertexBytes + indexBytes };
   }
   const counts = yield* cullCountsSteps(sources, cull.pitch, cull.lod, cull.tileSize);
   const vertexBytes = counts.clipped * floats * 4, indexBytes = counts.source * 4;
-  // `clipped`: the vertices the clip will hold (DW12b: the lean merge makes each channel that size once)
-  return { jsBytes: (gpuOnly ? 0 : vertexBytes) + 2 * indexBytes, gpuBytes: vertexBytes + indexBytes, clipped: counts.clipped };
+  return { jsBytes: (gpuOnly ? 0 : vertexBytes) + 2 * indexBytes, gpuBytes: vertexBytes + indexBytes };
 }
 
 /**

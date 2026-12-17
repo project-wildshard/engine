@@ -759,11 +759,6 @@
       "shape": "e3b0c44298fc1c14",
       "migrations": []
     },
-    "json:device/ROAD_BUILD_LEAN_SLOT": {
-      "version": 1,
-      "shape": "e3b0c44298fc1c14",
-      "migrations": []
-    },
     "json:device/ROAD_DECK_PACED_SLOT": {
       "version": 1,
       "shape": "e3b0c44298fc1c14",
@@ -870,6 +865,7 @@
     }
   },
   "retired": {
+    "json:device/ROAD_BUILD_LEAN_SLOT": 1,
     "json:device/ROAD_CAPTURE_LEAN_SLOT": 1,
     "json:device/ROAD_POOL_ARENA_SLOT": 1,
     "json:device/ROAD_POOL_SLICED_SLOT": 1
