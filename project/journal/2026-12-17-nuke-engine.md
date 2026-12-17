@@ -88,3 +88,8 @@ can go." Old browser saves keep migrating until 2027-01-16.
   `readinessEdges.ts`, `approachFolderInputs.ts` and
   `entryReadPrefetch.ts` (their tests are shared with live modules, so
   removing them means reworking those tests).
+- Export keys: 243 of 1,234 `exports` keys that no repo imports by
+  specifier (engine itself, sharddev, api-server, shard-format and
+  every `shard-*` checkout), after also keeping the keys sdk maps
+  under `./internal/engine/` and `./headless/`. Only map lines go; the
+  files live on through relative imports.
