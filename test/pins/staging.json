@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "31ac129f876774013d723b53a95c970f0cd0b8918daad98cbd28ef7b22d790ab",
+  "catalogueHash": "9e3d034377e18a442e3af51947bb663a78b466549e3321c293ab3bdaece3429a",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -623,9 +623,9 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 28,
-        "shardVersion": "0.0.27",
-        "hash": "c60c41802940032fbacaa341dec4199c9f590b6a3394599d5db3cecf1b078453"
+        "uploadNumber": 30,
+        "shardVersion": "0.0.29",
+        "hash": "0f711e005c2be6fcc9d01cedaa95630327443f09d4e29bb8094e1a693c555ef7"
       },
       {
         "slug": "far-reach",
@@ -791,9 +791,9 @@
       {
         "slug": "pine-hollow",
         "name": "Pine Hollow",
-        "uploadNumber": 39,
-        "shardVersion": "0.0.38",
-        "hash": "c773023d94dfd9b5766ebfaa985b2a8fdd5365cf4730cd3a716a26a1118b7168"
+        "uploadNumber": 41,
+        "shardVersion": "0.0.40",
+        "hash": "f3c6db6e817bb3a336a51a1bc835546f93e841a04e2b967c9dcaa5d7884cca6a"
       },
       {
         "slug": "sunscar-dunes",
@@ -815,9 +815,9 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 28,
-      "shardVersion": "0.0.27",
-      "hash": "c60c41802940032fbacaa341dec4199c9f590b6a3394599d5db3cecf1b078453",
+      "uploadNumber": 30,
+      "shardVersion": "0.0.29",
+      "hash": "0f711e005c2be6fcc9d01cedaa95630327443f09d4e29bb8094e1a693c555ef7",
       "bytes": 98401792
     },
     {
@@ -983,10 +983,10 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 39,
-      "shardVersion": "0.0.38",
-      "hash": "c773023d94dfd9b5766ebfaa985b2a8fdd5365cf4730cd3a716a26a1118b7168",
-      "bytes": 164600832
+      "uploadNumber": 41,
+      "shardVersion": "0.0.40",
+      "hash": "f3c6db6e817bb3a336a51a1bc835546f93e841a04e2b967c9dcaa5d7884cca6a",
+      "bytes": 164599296
     },
     {
       "slug": "sunscar-dunes",
