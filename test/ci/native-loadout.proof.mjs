@@ -33,6 +33,7 @@ import { netWorldInput } from "../../src/shared/host/standalone/netInput.ts";
 import { directLoopback } from "../../src/test/engine/netLoopback.ts";
 import { runtimeAssets } from "../fixtures/engine-lift/folder.ts";
 import { SIM_LEVEL } from "../fixtures/sim-level/level.ts";
+import { questSpotPlaces } from "../../src/server/game/quest/questSpots.ts"
 
 // TEST-SPEED TS11: an honest wall budget per case, measured on hosted runners (packed ci, tests (2), where this proof
 // runs inside the static unit beside e2e). The file's first case pays the cold start: the first native product load,
@@ -360,8 +361,7 @@ void test(
         assert.equal(f.host.flags.has("owned:lever-rifle"), false);
         assert.equal(f.host.flags.has("paid:king"), false);
         frames.run(80);
-        const pickup = (await f.product.json("quests/native-spots.json"))
-          .pickup;
+        const pickup = questSpotPlaces(f.product.section("quests/quests").quests.spots, f.product.section("world/tags")).pickup;
         assert.ok(pickup);
         f.lead.resetPose(
           {
@@ -550,7 +550,7 @@ void test(
       f.settle();
       f.settle();
       assert.equal(f.lead.held, 0);
-      const pickup = (await f.product.json("quests/native-spots.json")).pickup;
+      const pickup = questSpotPlaces(f.product.section("quests/quests").quests.spots, f.product.section("world/tags")).pickup;
       assert.ok(pickup);
       f.lead.resetPose(
         {

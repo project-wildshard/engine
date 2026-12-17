@@ -16,9 +16,10 @@ const oldPageSave = "{\"next\":17,\"slots\":[{\"serial\":16,\"kind\":\"rarity\",
 let admitted: ContractCatalogue | undefined;
 beforeAll(async () => {
   const loaded = await loadHeadlessFolder(builtFolder('pine-hollow'));
-  const bytes = await loaded.file('quests/contracts.json');
-  const parsed = parseContractCatalogue(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-  // GR8 (B5): the file carries the guest's row with no bytes; the board borrows the pin's own loan, its lent return rows
+  // Pine r39 (`quests` on, HOST-AUDIT HA19): the catalogue is the quest table's one `contracts` row
+  const table = v.parse(v.object({ quests: v.object({ contracts: v.tuple([v.unknown()]) }) }), loaded.section('quests/quests'));
+  const parsed = parseContractCatalogue(table.quests.contracts[0]);
+  // GR8 (B5): the row carries the guest's row with no bytes; the board borrows the pin's own loan, its lent return rows
   // (`actors/return-scripts`: the ABI 1 row, or since sdk 0.9.19 the witness-free v2 projection row, WASM-HOST H13).
   const row = parseDecisionScripts([parsed.program?.script])[0];
   if (row === undefined || parsed.program?.bytes !== '') throw new Error('The contract file names its guest without bytes');

@@ -7,7 +7,7 @@ import { zlibSync, unzlibSync } from 'fflate';
 import { authoredPickups } from '@wildshard/engine/game/generators/pickups';
 import { readFileSync } from 'node:fs';
 import { jsonBytes } from '../../src/scripts/bake-output.mjs';
-import { liveJson, liveSection } from './livePin.ts';
+import { liveSection } from './livePin.ts';
 import { parse, object, record, string, tuple, unknown } from 'valibot';
 import { QuestInteractionTableSchema } from '@wildshard/format/questInteractionSource';
 import { installKitProps } from '@wildshard/engine/game/models/interact';
@@ -19,7 +19,8 @@ import { readBakedGeometry } from '@wildshard/engine/game/models/geometry';
 const source = parse(object({quests: object({interactionSources: tuple([object({source: unknown()})])})}), liveSection('driftwood-isle', 'quests/quests')).quests.interactionSources[0].source;
 const tables = parse(record(string(),QuestInteractionTableSchema),{
   'driftwood-isle': parse(object({constants: object({interact: QuestInteractionTableSchema})}), source).constants.interact,
-  'pine-hollow': parse(object({table: QuestInteractionTableSchema}), liveJson('pine-hollow', 'quests/runtime.json')).table,
+  // Pine r39 (`quests` on): its runtime table is the quest table's interactions row (the file's `table`, plus the row id)
+  'pine-hollow': parse(object({external: unknown(), rows: unknown()}), parse(object({quests: object({interactions: tuple([unknown()])})}), liveSection('pine-hollow', 'quests/quests')).quests.interactions[0]),
 });
 
 const seed = 0x1a7e, variants = new Map(), traces = {};

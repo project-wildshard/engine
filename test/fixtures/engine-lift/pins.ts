@@ -57,15 +57,12 @@ function inlineProgram(input: unknown, assets: ReadonlyMap<string, Uint8Array>) 
   const witness = witnessFree ? new Uint8Array(0) : assets.get(hash); if (witness === undefined) throw new Error('Missing pinned return witness');
   return { ...row, bytes: Buffer.from(witness).toString('base64'), ...(row.v2 === undefined ? {} : { v2: { ...row.v2, bytes: Buffer.from(assets.get(row.v2.artifact.hash) ?? []).toString('base64') } }) };
 }
-// OF23e4: Pine r10 ships no species programs (its roster is declared), so this is empty from r10 on.
-import { declaredRosterPopulation } from '../../../src/server/game/population/declaredNative';
-import { parseNativePopulationRows } from '@wildshard/format/populationRoster';
-// OF23e4: Pine r10 ships no species programme; its roster names its declared species and hunt, and the engine stands the
-// same programme from them (OF30), so the fixture does too (FORMAT-PRUNE FP20: the programme section is deleted)
-export const pineSpecies = JSON.parse(JSON.stringify(declaredRosterPopulation(pinePin.product.shardfile.rows, pinePin.product.shardfile.creatures,
-    parseNativePopulationRows(await pinePin.product.json('actors/roster.json')))));
+// HOST-AUDIT HA15 (Pine r39, `creatures` on): Pine ships no roster file (its camps stand its creatures), so no roster
+// population is read here any more. HA18 (`elites` on): its elite rows are the shard's elites home (the encounters'
+// `elite` pieces), read as the engine reads them (productEliteRows), not `actors/elites.json`.
 import { parseEliteFeature } from '@wildshard/format/eliteFeature';
-const eliteRows = parseEliteFeature(await pinePin.product.json('actors/elites.json'));
+import { productEliteRows } from '../../../src/server/game/quest/eliteFeature';
+const eliteRows = parseEliteFeature(await productEliteRows(pinePin.product, undefined));
 export const pineElites = { ...eliteRows, fights: eliteRows.fights.map(fight => ({ ...fight, program: parseSpawnScript(fight.program) })) };
 export const pineNight = parseSpawnScript(v.parse(v.array(v.looseObject({ step: v.string() })), pinePin.product.section('actors/spawn-scripts')).find(row => row.step === 'pine.night'));
 import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescriptor';

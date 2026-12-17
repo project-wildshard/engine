@@ -22,6 +22,7 @@ import { shardRows } from '../../src/shared/engine/sim/shardRows.ts'
 import { netBuys } from '../../src/shared/host/standalone/netInput.ts'
 import { directLoopback } from '../../src/test/engine/netLoopback.ts'
 import { runtimeAssets } from '../fixtures/engine-lift/folder.ts'
+import { questSpotPlaces } from '../../src/server/game/quest/questSpots.ts'
 
 const limit = 9500
 const idle = {
@@ -290,7 +291,8 @@ void test(
       f.settle()
       assert.equal(f.lines().get('item.boar-hide'), 1)
       assert.equal(f.lines().get('ammo.broadhead'), before)
-      const spots = (await f.product.json('quests/native-spots.json')).rows
+      // Pine r39 (`quests` on): the spots are the quest table's, placed at their world/tags points
+      const spots = questSpotPlaces(f.product.section('quests/quests').quests.spots, f.product.section('world/tags')).rows
         .filter(row => row.id.startsWith('resin-'))
         .slice(0, 2)
       assert.equal(spots.length, 2)

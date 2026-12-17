@@ -18,8 +18,8 @@ test('two real seats keep heart and weapon effects separate across book reuse', 
     own.owned.grant('heart-1');own.owned.grant('whetstone-1');
     expect(first.health.attributes.maxHealth).toBe(baseline+20);
     expect(second.health.attributes.maxHealth).toBe(baseline);
-    expect(ownedWeaponAttribute(room.host,first,'sword','damage',12)).toBe(15);
-    expect(ownedWeaponAttribute(room.host,second,'sword','damage',12)).toBe(12);
+    expect(ownedWeaponAttribute(room.host,first,'weapon.sword','damage',12)).toBe(15);
+    expect(ownedWeaponAttribute(room.host,second,'weapon.sword','damage',12)).toBe(12);
     other.owned.grant('heart-1');other.owned.grant('heart-2');
     expect(second.health.attributes.maxHealth).toBe(baseline+40);
     a.drop();
@@ -29,8 +29,8 @@ test('two real seats keep heart and weapon effects separate across book reuse', 
     const resumed=room.bodyOf('device:effect-a');
     if(resumed===undefined)throw new Error('Missing restored seat');
     expect(resumed.health.attributes.maxHealth).toBe(baseline+20);
-    expect(ownedWeaponAttribute(room.host,resumed,'sword','damage',12)).toBe(15);
+    expect(ownedWeaponAttribute(room.host,resumed,'weapon.sword','damage',12)).toBe(15);
     expect(second.health.attributes.maxHealth).toBe(baseline+40);
-    expect(ownedWeaponAttribute(room.host,second,'sword','damage',12)).toBe(12);
+    expect(ownedWeaponAttribute(room.host,second,'weapon.sword','damage',12)).toBe(12);
   }finally{returned?.drop();a.drop();b.drop();await bench.close();}
 });

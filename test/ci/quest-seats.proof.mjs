@@ -18,6 +18,7 @@ import {
   snapshotSimHost,
 } from '../../src/shared/engine/sim/snapshot.ts'
 import { runtimeAssets } from '../fixtures/engine-lift/folder.ts'
+import { questSpotPlaces } from '../../src/server/game/quest/questSpots.ts'
 
 const botId = 'sdk-seats:bot'
 function timed(name, work) {
@@ -145,8 +146,9 @@ timed(
     await fixture('pine-hollow', async (live, product) => {
       const { host } = live,
         lead = leadPlayer(host),
-        spots = await product.json('quests/native-spots.json'),
-        contracts = await product.json('quests/contracts.json'),
+        // Pine r39 (`quests` on): the spots and the contract board are the quest table's rows
+        spots = questSpotPlaces(product.section('quests/quests').quests.spots, product.section('world/tags')),
+        contracts = product.section('quests/quests').quests.contracts[0],
         bot = host.addPlayer(botId, spots.board)
       stand(bot, spots.board)
       live.step([])
@@ -186,7 +188,7 @@ timed(
     await fixture('pine-hollow', async (live, product) => {
       const { host } = live,
         lead = leadPlayer(host),
-        spots = await product.json('quests/native-spots.json'),
+        spots = questSpotPlaces(product.section('quests/quests').quests.spots, product.section('world/tags')),
         row = product.shardfile.modes.traverse[0]
       assert.equal(row.kind, 'zipline')
       const bot = host.addPlayer(botId, spots.cable.prompt),

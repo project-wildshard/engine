@@ -13,11 +13,13 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { SaveStore } from '../src/shared/engine/saves/store';
 import { loadoutLegacySlot } from '../src/shared/game/loadout/persistence';
 import { pinePin } from './fixtures/engine-lift/pins';
+import { rangedLoadout } from '../src/shared/game/shardfile/heldItems';
 
 // GR8: called, not read from a scheduler job's output
 const itemRows = pinePin.product.section('combat/items').items;
-// J507: Pine's loadout as its live pin ships it, never a stored copy (r17 names its weapons `declared.<item>`, FP22)
-const pineRows = v.parse(LoadoutSchema, pinePin.product.section('held/loadout'));
+// J507: Pine's loadout as its live pin ships it, never a stored copy (r17 names its weapons `declared.<item>`, FP22);
+// from Pine r39 (`items` on, HOST-AUDIT HA14) it rides the items' `loadout.ranged`, read as the engine reads it
+const pineRows = v.parse(LoadoutSchema, rangedLoadout(pinePin.product));
 
 test('existing v1 Pine loadout saves continue with the exact ABI and owned flags', () => {
   const rows = v.parse(LoadoutSchema, pineRows), documents = new Map<string, string>();

@@ -28,6 +28,7 @@ import {
 import { directLoopback } from '../../src/test/engine/netLoopback.ts'
 import { runtimeAssets } from '../fixtures/engine-lift/folder.ts'
 import { SIM_LEVEL } from '../fixtures/sim-level/level.ts'
+import { questSpotPlaces } from '../../src/server/game/quest/questSpots.ts'
 
 const limit = 9500
 const physics = () =>
@@ -284,8 +285,9 @@ timed(
       assert.equal(f.client.phased.has('talked:castaway'), true)
       assert.equal(f.client.quests.get('sealed-ring')?.started, true)
       const pine = await loadHeadlessFolder('out/pine-hollow'),
-        grove = (await pine.json('quests/runtime.json')).table
-      const rest = await pine.json('quests/native-spots.json'),
+        // Pine r39 (`quests` on): the runtime table and the spots are the quest table's rows
+        grove = pine.section('quests/quests').quests.interactions[0]
+      const rest = questSpotPlaces(pine.section('quests/quests').quests.spots, pine.section('world/tags')),
         placed = bindInteractPlacements(grove, rest.rows)
       assert.deepEqual(
         placed.rows.map(row => row.id),

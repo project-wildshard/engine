@@ -10,11 +10,18 @@ import {prepareFolderPlan} from '../../src/test/game/headlessNative';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
 const finite=v.pipe(v.number(),v.finite());
+// Pine r39 (`names` on): the page is the file its client plan row names (`world/biome-pages/<id>.json`), no longer
+// `world/forest-page.json`; the row is `world.scene-page` from then on, `world.forest-page` before.
+export function pageFile(product:{section(name:'client/plan'):{features:readonly{kind:string}[]}}):string{
+  const row=product.section('client/plan').features.find(feature=>feature.kind==='world.forest-page'||feature.kind==='world.scene-page') as {file?:unknown}|undefined;
+  if(typeof row?.file!=='string')throw new Error('Missing the forest page row');
+  return row.file;
+}
 const savedDoor=v.strictObject({id:v.string(),open:v.boolean(),t:v.pipe(finite,v.minValue(0),v.maxValue(1)),enabled:v.boolean(),handle:finite});
 /** The shipping door state and physics primitive over the admitted cabin
  * topology. Fixed test commands can use a real nearby door, never set a pose. */
 export const prepareHeadlessRuntime:PrepareHeadlessRuntime=async preparation=>{
-  const base=await prepareFolderPlan(preparation),page=v.parse(ForestPageSchema,await preparation.product.json('world/forest-page.json'));
+  const base=await prepareFolderPlan(preparation),page=v.parse(ForestPageSchema,await preparation.product.json(pageFile(preparation.product)));
   const variant=page.buildings.variants.find(row=>row.tier==='phone'&&!row.shadow&&!row.shared);
   if(variant===undefined)throw new Error('Missing admitted phone cabins');
   const living=sceneLivingBytes(await preparation.product.file(variant.file),variant);

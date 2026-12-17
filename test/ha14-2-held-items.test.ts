@@ -4,42 +4,34 @@
 // readers give the same rows from either, and the documents pass their class contracts.
 import { expect, test } from 'vitest';
 import { validateRegisteredJson } from '@wildshard/format/registeredJson';
-import type { HeldEquipmentRows } from '@wildshard/format/heldEquipment';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { hasHeldEquipment, heldEquipmentRows, rangedLoadout } from '../src/shared/game/shardfile/heldItems';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
 
 const LAUNCHER = 'items/held/launcher/crossbow.json', FIREARM = 'items/held/firearm/lever.json';
-const MOVED = new Set(['held/equipment', 'held/loadout']);
 
-/** The pinned product as Pine's `items` switch writes it: no held sections, the rows' documents in their place. */
-function moved(product: ShardFolder, equipment: HeldEquipmentRows): { product: ShardFolder; documents: Map<string, unknown> } {
-  const { launcher, launcherTuning, firearm, firearmTuning, ...rig } = equipment;
-  const documents = new Map<string, unknown>([[LAUNCHER, { launcher, tuning: launcherTuning, rig }], [FIREARM, { firearm, tuning: firearmTuning }]]);
-  const held: Readonly<Record<string, string>> = { 'weapon.crossbow': LAUNCHER, 'weapon.lever': FIREARM };
-  const items = product.shardfile.items, ranged = product.section('held/loadout');
-  const shardfile = { ...product.shardfile, items: { ...items, rows: items.rows.map(row => { const file = held[row.id]; return file === undefined ? row : { ...row, held: file }; }),
-    loadout: { ...items.loadout, ranged } } };
-  const json = (async (name: string) => documents.has(name) ? structuredClone(documents.get(name)) : await product.json(name)) as ShardFolder['json'];
-  return { documents, product: { ...product, shardfile, json, has: name => !MOVED.has(name) && product.has(name) } };
-}
-
-test('Pine’s held equipment and loadout read the same from its item rows', async () => {
+// Pine r39 (`items` on) ships the split itself: no held sections, the rows' documents in their place. The readers'
+// equivalence to the sections was proved on r37 here and on the zone (ha14-3's items-switch product test); with no pin
+// carrying the sections, the case asserts the on side: the documents pass their class contracts and the readers read them.
+test('Pine’s held equipment and loadout read from its item rows', async () => {
   const product = await loadHeadlessFolder(builtFolder('pine-hollow'));
-  expect(product.has('held/equipment') && product.has('held/loadout'), 'the pin ships the sections').toBe(true);
-  const before = await heldEquipmentRows(product), split = moved(product, before);
-  for (const [name, document] of split.documents) expect(() => { validateRegisteredJson(name, document); }, name).not.toThrow();
-  expect(hasHeldEquipment(split.product)).toBe(true);
-  expect(await heldEquipmentRows(split.product)).toEqual(before);
-  expect(rangedLoadout(split.product)).toEqual(rangedLoadout(product));
-  expect(rangedLoadout(split.product)?.launcher.slot).toBe('declared.weapon.crossbow');
+  expect(product.has('held/equipment') || product.has('held/loadout'), 'the pin ships no held sections').toBe(false);
+  const held = new Map(product.shardfile.items.rows.flatMap(row => row.held === undefined ? [] : [[row.id, row.held] as const]));
+  expect(held.get('weapon.crossbow')).toBe(LAUNCHER);
+  expect(held.get('weapon.lever')).toBe(FIREARM);
+  for (const name of [LAUNCHER, FIREARM]) { const document = await product.json(name); expect(() => { validateRegisteredJson(name, document); }, name).not.toThrow(); }
+  expect(hasHeldEquipment(product)).toBe(true);
+  const rows = await heldEquipmentRows(product);
+  expect(rows.launcher).toBeDefined();
+  expect(rows.firearm).toBeDefined();
+  expect(rangedLoadout(product)?.launcher.slot).toBe('declared.weapon.crossbow');
 });
 
 test('a shard with neither the section nor a launcher row has no held equipment', async () => {
-  const product = await loadHeadlessFolder(builtFolder('pine-hollow')), split = moved(product, await heldEquipmentRows(product));
-  const bare = { ...split.product, shardfile: { ...split.product.shardfile, items: { ...split.product.shardfile.items,
-    rows: split.product.shardfile.items.rows.map(({ held: _held, ...row }) => row) } } } as ShardFolder;
+  const product = await loadHeadlessFolder(builtFolder('pine-hollow'));
+  const bare = { ...product, shardfile: { ...product.shardfile, items: { ...product.shardfile.items,
+    rows: product.shardfile.items.rows.map(({ held: _held, ...row }) => row) } } } as ShardFolder;
   expect(hasHeldEquipment(bare)).toBe(false);
   await expect(heldEquipmentRows(bare)).rejects.toThrow('Held equipment requires one rigged launcher document');
 });
