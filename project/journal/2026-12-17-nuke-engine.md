@@ -94,3 +94,14 @@ can go." Old browser saves keep migrating until 2027-01-16.
   under `./internal/engine/` and `./headless/`. Only map lines go; the
   files live on through relative imports.
 - Fix: `memory/webkit-ledger-ratchet.json` came back. `memory/ci.mjs` and memory-armed.test read it by a templated name (`${mode}-ratchet.json`), which the name scan missed.
+- Docs: the done engine-test-publication and loading-review-repairs
+  plans, `docs/testing-engine-candidates.md` and `docs/reviews/` moved
+  to `project/archive/`. Kept: blender-practice and the image review
+  (the mockup-to-model skill names them), `docs/design.md` and
+  `docs/prd.md` (skills and dev.md name them), and the split-combat,
+  engine-import and preview-cd plans (their State lines still say in
+  progress or draft; the plan desk decides).
+- Kept on check: the lint files copied from sdk (engine's own oxlint
+  plugin still loads every one), and the two staging-smoke browser
+  tests (deliberate hand-run proofs with their run line; the runner
+  file also holds ungated tests).
