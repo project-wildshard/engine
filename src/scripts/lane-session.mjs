@@ -1,9 +1,13 @@
 // The live Claude session a lane runs in (meta RETIRE-ODD-JOBS OJ4, OJ7). Lanes are subagents inside a Claude session, so
 // no hc terminal is named for them: v0.1.107's merge-back nudge and engine main red run 46530522723 reached nobody. A
-// session's transcript names the lanes it ran: the one that briefed `lane \`<lane>\`` owns it, else the one whose
-// transcript wrote the most `UTC <lane> ` receipt lines. A lane a subagent briefed is named only in that subagent's
-// transcript, `<session>/subagents/*.jsonl`, so those count as the session's: main red run 46541792087 sent
-// opus-fer-nightly's note to t1dq, a session that only tailed its receipts. Meta's scripts/ship-nudge.mjs uses the same rule.
+// session's transcript names the lanes it ran: the one that briefed `lane \`<lane>\`` owns it, else the one whose own
+// turns most often ran under the lane's name (`WS_LANE_NAME=<lane> `, as land.mjs is started) or wrote its receipts
+// (`UTC <lane> `). A lane a subagent briefed is named only in that subagent's transcript, `<session>/subagents/*.jsonl`,
+// so those count as the session's: main red run 46541792087 sent opus-fer-nightly's note to t1dq, a session that only
+// tailed its receipts. Only lines the session wrote count, never a tool's output it read: main red run 50095746408 sent
+// CI's shard-pin note to the board session, which reads the whole receipts log every night. A session that runs no
+// lanes but quotes their names in its own turns (the board, a plan desk) opts out with the hc label `owns-lanes=no`.
+// Meta's scripts/ship-nudge.mjs uses the same rule.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,7 +17,9 @@ import { join } from 'node:path';
  * The live session terminal that owns a lane, or undefined.
  * @param {string} lane
  * @param {readonly {address?: string, state?: string, session?: string}[]} sessions live Claude terminals with their session ids
- * @param {(session: string, needle: string) => number} mentions lines of that session's transcript holding the needle
+ * @param {(session: string, needle: string, written?: boolean) => number} mentions lines of that session's transcript
+ *   holding the needle (newline-separated alternatives, as grep -F reads them); with `written`, only lines the session
+ *   itself wrote, never a tool's output
  * @returns {string | undefined}
  */
 export function laneSession(lane, sessions, mentions) {
@@ -24,7 +30,8 @@ export function laneSession(lane, sessions, mentions) {
   /** @type {string | undefined} */ let best;
   let most = 0;
   for (const row of live) {
-    const count = mentions(row.session ?? '', `UTC ${lane} `);
+    // grep -F reads a newline as "or": one pass for either needle.
+    const count = mentions(row.session ?? '', `WS_LANE_NAME=${lane} \nUTC ${lane} `, true);
     if (count > most) { most = count; best = row.address; }
   }
   return best;
@@ -57,20 +64,25 @@ export function sessionLookup(hc, terminals, home = homedir()) {
     if (row.agent !== 'claude-code' || row.state !== 'live' || typeof row.address !== 'string' || row.address.includes('/')) continue;
     try {
       const labels = JSON.parse(hc(['get', row.address])).labels ?? {};
-      if (!labels.claude_session || !labels.claude_cwd) continue;
+      if (!labels.claude_session || !labels.claude_cwd || labels['owns-lanes'] === 'no') continue;
       sessions.push({ address: row.address, state: 'live', session: labels.claude_session });
       files.set(labels.claude_session, join(home, '.claude/projects', String(labels.claude_cwd).replace(/[^A-Za-z0-9]/gu, '-'), `${labels.claude_session}.jsonl`));
     } catch { /* that terminal is skipped */ }
   }
-  /** @param {string} session @param {string} needle */
-  const mentions = (session, needle) => {
+  /** @param {string} session @param {string} needle @param {boolean} [written] */
+  const mentions = (session, needle, written = false) => {
     const file = files.get(session);
     const paths = file ? transcriptFiles(file) : [];
     if (paths.length === 0) return 0;
     let out = '';
-    // grep exits 1 when no file matches; its stdout still holds the counts.
+    // grep exits 1 when no file matches; its stdout still holds the counts. Written lines are the matches that are
+    // assistant turns: their top-level `"type":"assistant"` sits unescaped on the line, while every quote inside a tool
+    // result's text (such as a tail of the receipts) is escaped. Two fixed-string greps, since a regex is minutes slower.
     try {
-      out = execFileSync('grep', ['-c', '-h', '-F', '--', needle, ...paths], { encoding: 'utf8', timeout: 20_000 });
+      out = written
+        ? execFileSync('/bin/sh', ['-c', 'n=$1; shift; grep -h -F -- "$n" "$@" | grep -c -F \'"type":"assistant"\'', 'sh', needle, ...paths],
+          { encoding: 'utf8', timeout: 20_000 })
+        : execFileSync('grep', ['-c', '-h', '-F', '--', needle, ...paths], { encoding: 'utf8', timeout: 20_000 });
     } catch (error) {
       out = String(/** @type {{stdout?: unknown}} */ (error).stdout ?? '');
     }

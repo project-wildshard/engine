@@ -430,7 +430,7 @@ test('lane-session: the briefing session owns a lane, else the one that wrote mo
   const sessions = [{ address: 't21', state: 'live', session: 'sA' }, { address: 't1dq', state: 'live', session: 'sB' },
     { address: 't9', state: 'finished', session: 'sD' }];
   const transcript = { sA: 'You are lane `opus-packs-3`. 01:00 UTC opus-zsl NOTE', sB: '01:38 UTC opus-zsl land\n02:00 UTC opus-zsl DONE', sD: 'lane `opus-old`' };
-  const mentions = (session, needle) => (transcript[session] ?? '').split(needle).length - 1;
+  const mentions = (session, needle) => needle.split('\n').reduce((sum, one) => sum + (transcript[session] ?? '').split(one).length - 1, 0);
   expect(laneSession('opus-packs-3', sessions, mentions)).toBe('t21');
   expect(laneSession('opus-zsl', sessions, mentions)).toBe('t1dq');
   expect(laneSession('opus-old', sessions, mentions)).toBeUndefined();
@@ -450,5 +450,31 @@ test('lane-session: a lane a subagent briefed belongs to that subagent\'s sessio
     const terminals = [{ address: 't1dq', state: 'live', agent: 'claude-code' }, { address: 't1dv', state: 'live', agent: 'claude-code' }];
     expect(sessionLookup(hc, terminals, home)('opus-fer-nightly')).toBe('t1dv');
     expect(sessionLookup(hc, terminals, home)('opus-none')).toBeUndefined();
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test('lane-session: receipts a session only read are not its own (main red run 50095746408)', () => {
+  const home = mkdtempSync(join(resolve('tmp'), 'lane-session-'));
+  try {
+    const folder = join(home, '.claude/projects/-w');
+    mkdirSync(folder, { recursive: true });
+    const line = (type, text) => JSON.stringify({ type, message: { content: [{ type: 'text', text }] } });
+    const receipt = lane => `0${'1'}:10 UTC ${lane} land plan/x landed`;
+    const read = ['ci-bot', 'ci-bot', 'ci-bot', 'lane-b', 'lane-b'].map(lane => line('user', receipt(lane)));
+    writeFileSync(join(folder, 'sBoard.jsonl'), `${read.join('\n')}\n`);
+    writeFileSync(join(folder, 'sLanes.jsonl'), [line('assistant', 'echo "01:00 UTC lane-a DONE r31" >> receipts'),
+      line('assistant', `WS_LANE_NAME=${'lane-b'} nohup node land.mjs`), line('user', receipt('lane-b'))].join('\n'));
+    const labels = { t1dz: 'sBoard', t1dv: 'sLanes' };
+    const hc = args => JSON.stringify({ labels: { claude_session: labels[args[1]], claude_cwd: '/w' } });
+    const terminals = [{ address: 't1dz', state: 'live', agent: 'claude-code' }, { address: 't1dv', state: 'live', agent: 'claude-code' }];
+    const owner = sessionLookup(hc, terminals, home);
+    expect(owner('ci-bot')).toBeUndefined();
+    expect(owner('lane-a')).toBe('t1dv');
+    expect(owner('lane-b')).toBe('t1dv');
+    const quoted = line('assistant', 'You are lane `lane-c`. 01:00 UTC lane-c DONE');
+    writeFileSync(join(folder, 'sBoard.jsonl'), `${quoted}\n${quoted}\n`);
+    expect(sessionLookup(hc, terminals, home)('lane-c')).toBe('t1dz');
+    const optOut = args => JSON.stringify({ labels: { claude_session: labels[args[1]], claude_cwd: '/w', ...(args[1] === 't1dz' ? { 'owns-lanes': 'no' } : {}) } });
+    expect(sessionLookup(optOut, terminals, home)('lane-c')).toBeUndefined();
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
