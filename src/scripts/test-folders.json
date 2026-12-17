@@ -147,5 +147,8 @@
   "test/nine-memory-floor.test.ts": [
     "nine-dragon-stack"
   ],
-  "test/headless-byte-capture.test.ts": []
+  "test/headless-byte-capture.test.ts": [],
+  "test/scripts/nine-casts.test.ts": [],
+  "test/scripts/nine-sign-atlas.test.ts": [],
+  "test/shard-headless.test.ts": ["driftwood-isle", "pine-hollow", "nalati-grasslands", "nine-dragon-stack", "sunscar-dunes", "far-reach"]
 }

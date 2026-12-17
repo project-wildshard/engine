@@ -713,5 +713,20 @@
     "path": "public/assets/nalati/baked/bodies.bin",
     "file": "src/scripts/push_input_cache.py",
     "why": "a verified phase output published only when the pins hold it; absent on a clean checkout, which the bootstrap set skips (engine main red, plan-desk)."
+  },
+  {
+    "path": "test/shard-headless.test.ts",
+    "file": "src/scripts/test-folders.json",
+    "why": "Left with sharddev or a shard at P3"
+  },
+  {
+    "path": "test/scripts/nine-casts.test.ts",
+    "file": "src/scripts/test-folders.json",
+    "why": "Left with sharddev or a shard at P3"
+  },
+  {
+    "path": "test/scripts/nine-sign-atlas.test.ts",
+    "file": "src/scripts/test-folders.json",
+    "why": "Left with sharddev or a shard at P3"
   }
 ]
