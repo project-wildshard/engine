@@ -14,7 +14,7 @@ import { clientReadGuest } from './fixtures/clientReadGuests';
 let bytes: Uint8Array = new Uint8Array();
 const moduleId = 'a'.repeat(64);
 beforeAll(async () => {
-  // the same guest as client-script-bridge-values: two effects from the reads it is given
+  // the same guest: two effects from the reads it is given
   bytes = await clientReadGuest();
 });
 

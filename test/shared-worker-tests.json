@@ -351,7 +351,6 @@
  "test/browser-bake-bytes.test.ts",
  "test/budget-ratchet.test.ts",
  "test/capture-rpc.test.ts",
- "test/cascade-cull-values.test.ts",
  "test/chapter-decision.test.ts",
  "test/chapter-handoff.test.ts",
  "test/chapter-presentation.test.ts",

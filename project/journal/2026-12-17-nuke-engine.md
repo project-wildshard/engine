@@ -59,3 +59,10 @@ can go." Old browser saves keep migrating until 2027-01-16.
   the Mac mini's launchd job. Gone with `fps/nightly.mjs`,
   `fps/nightly-mini.mjs`, their tests and main-watch's fps reader. The
   hand-run fps tools (`fps/table.mjs`, `batch.mjs`, ...) stay.
+- Frozen "before" copies: the `*-before` fixtures of refactors that
+  shipped (motor, allocator, aim assist, cascade cull, half float,
+  client script bridge) and the `original*` oracles the host-audit ports
+  left behind, with the tests that only proved new equals old
+  (aim-assist, cascade-cull and client-script-bridge values,
+  grid-ledger-index and its recorded sequence). The motor file keeps
+  its one test that reads engine sources, not the old copy.

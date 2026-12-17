@@ -2,10 +2,6 @@
   "schema": "no-binary-json/1",
   "source": "39a06631e21ded8fe57bc347293060e444698ca5",
   "files": {
-    "test/fixtures/originalBalbalRows.json": {
-      "base64Chars": 52932,
-      "dataUris": 0
-    },
     "test/fixtures/shardfile/rows.json": {
       "base64Chars": 0,
       "dataUris": 1
