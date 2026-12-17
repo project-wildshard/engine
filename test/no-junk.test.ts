@@ -12,14 +12,14 @@ function outDir(body: (root: string, put: (file: string) => void) => void): void
   try { body(root, put); } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-test('QA 11-26 row 14: a page build holding a video or the crossroads rig fails the build', () => {
+test('QA 11-26 row 14: a page build holding a video fails the build', () => {
   outDir((root, put) => {
     for (const file of ['index.html', 'b/1/main.js', 'assets/music/theme.ogg', 'assets/title/card.webp']) put(file);
     expect(junkIn(root)).toEqual([]);
     expect(() => checkNoJunk(root)).not.toThrow();
-    put('trailer-15.mp4'); put('assets/video/intro.MP4'); put('crossroads-rig/index.html');
-    expect(junkIn(root)).toEqual(['assets/video/intro.MP4', 'crossroads-rig/', 'trailer-15.mp4']);
-    expect(() => checkNoJunk(root)).toThrow('The page build holds junk (QA 11-26 row 14): assets/video/intro.MP4, crossroads-rig/, trailer-15.mp4');
+    put('trailer-15.mp4'); put('assets/video/intro.MP4');
+    expect(junkIn(root)).toEqual(['assets/video/intro.MP4', 'trailer-15.mp4']);
+    expect(() => checkNoJunk(root)).toThrow('The page build holds junk (QA 11-26 row 14): assets/video/intro.MP4, trailer-15.mp4');
   });
 });
 
@@ -28,5 +28,4 @@ test('QA 11-26 row 14: public/, which the build copies into dist, holds no video
   expect(videos).toEqual([]);
   const pipeline = readFileSync('src/scripts/app-build-pipeline.mjs', 'utf8');
   expect(pipeline).toContain('checkNoJunk(outDir);');
-  expect(pipeline).not.toContain('writeCrossroadsRig');
 });

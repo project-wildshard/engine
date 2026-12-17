@@ -10,7 +10,7 @@
 //        [--warm=300] [--read=120] [--browser=simulator|webkit|chromium] [--group=20=script-demo.ring-a.decision,shard.script-demo.ring-a-view]
 //        [--dist=<the served folder, when the base is a preview-server the registry does not list>]
 // The Simulator run holds src/scripts/sim-lane.sh (one booted device machine-wide, muted, shut down after) and reads the
-// page through Web Inspector (ios_webkit_debug_proxy), as crossroads-rig/sim-probe.mjs does. Writes <out>/<label>.json
+// page through Web Inspector (ios_webkit_debug_proxy). Writes <out>/<label>.json
 // (every sample) and <out>/summary.json (per group: frames, p50, p95, p99, max ms, frames over 1 ms).
 // A Simulator reading runs on the Mac's CPU: it is the plan's bar (W21), not phone evidence.
 import { agentUrl } from './agent-marker.mjs';

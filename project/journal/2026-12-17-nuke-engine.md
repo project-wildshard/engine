@@ -44,3 +44,14 @@ listed dead weight; this lane re-checked each row on main and deleted it.
   ignored and generated at build time (`*.generated.*`) were kept.
   The chunk guard no longer skips the deleted calibration folder.
 - The host register moves the deleted population projection to dropped.
+
+## Jake's decisions, same day
+
+Jake answered the audit's open rows: "leave drafts." then "the rest sure
+can go." Old browser saves keep migrating until 2027-01-16.
+
+- Crossroads memory rig: `src/scripts/crossroads-rig/` and
+  `app-build/crossroadsRig.ts`, staged by hand and shipped by no build.
+  The no-junk build check keeps refusing videos and drops its rig arm.
+  The crossroads proof page (`test/crossroads`) is a separate tool and
+  stays.
