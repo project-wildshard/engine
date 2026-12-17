@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "fc0dfa13e6a9efce66878a65e7957a48baebf9ce222e03c44bd7fe8b0185b566",
+  "catalogueHash": "9e3d034377e18a442e3af51947bb663a78b466549e3321c293ab3bdaece3429a",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -791,9 +791,9 @@
       {
         "slug": "pine-hollow",
         "name": "Pine Hollow",
-        "uploadNumber": 40,
-        "shardVersion": "0.0.39",
-        "hash": "131878c2bfb1eb4a04cb8fd0606030c0f105bf47a6a34dd934513386427b4c65"
+        "uploadNumber": 41,
+        "shardVersion": "0.0.40",
+        "hash": "f3c6db6e817bb3a336a51a1bc835546f93e841a04e2b967c9dcaa5d7884cca6a"
       },
       {
         "slug": "sunscar-dunes",
@@ -983,9 +983,9 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 40,
-      "shardVersion": "0.0.39",
-      "hash": "131878c2bfb1eb4a04cb8fd0606030c0f105bf47a6a34dd934513386427b4c65",
+      "uploadNumber": 41,
+      "shardVersion": "0.0.40",
+      "hash": "f3c6db6e817bb3a336a51a1bc835546f93e841a04e2b967c9dcaa5d7884cca6a",
       "bytes": 164599296
     },
     {
