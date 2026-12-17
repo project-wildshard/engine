@@ -204,7 +204,7 @@ const POPULATION_FILES = { environment: 'server/habitat.json' } as const;
  *  (`actors/spawn-scripts`, the night director), then elites ready. Declared camps gate it (HA15: no roster file). OF29e3 (J486): no writer names a `population.*` host. SHARD-COMPAT CP16 (kept originals admit as stored): a
  *  plan that still names them runs its own rows as written, as before OF29e3; OF29e1 proved them tick for tick the family. */
 export function withSectionPopulation(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
-  return Promise.resolve(sectionPopulation(product, features));
+  return new Promise(resolve => { resolve(sectionPopulation(product, features)); }); // a refusal rejects, as before HA15
 }
 function sectionPopulation(product: ShardFolder, features: readonly NativeAssemblyFeature[]): readonly NativeAssemblyFeature[] {
   const named = features.filter(row => row.host.startsWith('population.')).map(row => row.host);
