@@ -607,9 +607,9 @@
     {
       "slug": "nalati-grasslands",
       "name": "Nalati Grasslands",
-      "uploadNumber": 25,
-      "hash": "05dba733e3553702484d101cd33ce4fc93ef120759ccc35d04b7eea50ebf85f5",
-      "shardVersion": "0.0.24"
+      "uploadNumber": 27,
+      "hash": "cd27078482dfe77dbdfad0cb70bec6bbe975e657b90eb0f1b53260cd83784544",
+      "shardVersion": "0.0.26"
     },
     {
       "slug": "nine-dragon-stack",
