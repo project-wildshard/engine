@@ -343,7 +343,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
       if (!presetCheck.ok) throw new Error(`material graph: the toon preset is refused:\n  ${presetCheck.errors.join('\n  ')}`);
       // the preset's gloss gate (`rough` < `gloss`) reads 0 on the node path, where `rough` inside the sun hook's layout
       // function is not the material's: every toon surface takes the sun's specular there, and the shipped look is that.
-      // The classic program follows it (with the material's roughness, Driftwood's rough decks and sea lost their glint)
+      // The classic program follows it (with the material's roughness, an island's rough decks and sea lost their glint)
       const types = presetCheck.types, seeds = new Map<string, V>([['rough', { t: 'float', e: '0.0' }]]);
       lateSeeds.set(toon.preset.nodes, new Set(seeds.keys()));
       return { path: 'toon:nodes', nodes: toon.preset.nodes, parent: null, home: null, acc: null, index: null, types, params: toon,
@@ -955,7 +955,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
           const bump = n.name === 'bump', sampler = host(bump ? 'bumpMap' : 'meshMap', 'sampler2D');
           const fallback = n.name === 'colourOrVertex' ? `vec4(${fromVertex('Colour', 'vec4', () => 'wsVertexColour()', 'start').e}.rgb, 1.0)` : 'vec4(1.0)';
           // a lit program samples at three's own uv for the lent slot (its transform and uv channel, as the node path's
-          // texture reads it: Sky Reach's mill bump is on uv1); WS_THREE_UV marks a program that carries those varyings
+          // texture reads it: one zone's mill bump is on uv1); WS_THREE_UV marks a program that carries those varyings
           const slotUv = bump ? 'vBumpMapUv' : 'vMapUv', slotDefine = bump ? 'USE_BUMPMAP' : 'USE_MAP';
           emit(b, `#ifdef ${bump ? 'WS_BUMP_MAP' : 'WS_MESH_MAP'}`);
           emit(b, `#if defined( WS_THREE_UV ) && defined( ${slotDefine} )`);

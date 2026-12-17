@@ -36,7 +36,7 @@ import type { VehicleRow } from '../vehicles/vehiclePrediction';
 import type { RoomSave } from '@wildshard/engine/net/socketFrames';
 
 type Live = (client: NetClient) => (() => void) | undefined;
-/** MIRROR-SALT-ZONE MSZ9b: the vehicles a page follows off the wire (`FollowedVehicles`). */
+/** meta zone plan MSZ9b: the vehicles a page follows off the wire (`FollowedVehicles`). */
 export interface VehicleFollower {
   /** The view a vehicle's row poses, when it is one of these. */
   readonly view: (id: string) => MoverView | undefined;

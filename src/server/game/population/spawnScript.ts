@@ -911,7 +911,7 @@ export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock,
   let restored: SimValue | undefined;
   const word = spawnCueWord(rows.step);
   // meta QA 12-01 row 13: in a room the script deals with one seat at a time: the one nearest its standing body, else the one
-  // nearest the places it stands bodies (Pine's mill race), else the focus. It reads that seat's flags, and a personal flag it
+  // nearest the places it stands bodies (a mill race), else the focus. It reads that seat's flags, and a personal flag it
   // raises is that seat's own: the host's book holds only the lead's, so a second seat's errand never stood its race.
   const fixed = rows.sites.flatMap(site => site.point === undefined ? [] : [site.point]);
   const anchor = fixed.length === 0 ? null : { x: fixed.reduce((sum, at) => sum + at[0], 0) / fixed.length, y: 0, z: fixed.reduce((sum, at) => sum + at[1], 0) / fixed.length };

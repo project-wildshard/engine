@@ -230,7 +230,7 @@ export class BagMenu {
     const grid = el('ws-gmenu-grid');
     for (let i = 0; i < slots; i++) {
       const it = items[i];
-      const line = it && trade ? trade.line(it.id) : null; // Pine Hollow: what Mott gives for it (E314 C)
+      const line = it && trade ? trade.line(it.id) : null; // a trader's row: what it gives for it (E314 C)
       const slot = it ? el('ws-gmenu-slot', engineString('s_96ae14555109', [icon(it.icon), it.count, '', line !== null ? engineString('s_b5f268a201a9', ['']) : ''])) : el('ws-gmenu-slot empty');
       if (it) text(slot, '.ws-gmenu-sname', it.label);
       if (line !== null) text(slot, '.ws-gmenu-sline', line);

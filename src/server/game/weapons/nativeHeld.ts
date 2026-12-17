@@ -174,7 +174,7 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
     // A player's doc enters a world that has been running without them (a restart, a release, new content): a body its weapon
     // remembers (a blade's or a lance's contact, an arrow stuck in it) that this world doesn't hold is gone with that world. It
     // is kept as retired, or the arrow dropped, never a refused join: v0.1.128 staging refused a returning player 19 times on a
-    // Nalati creature the cutover's content no longer spawns, and the page showed "Server updating" for good.
+    // retired creature the cutover's content no longer spawns, and the page showed "Server updating" for good.
     const here=(stopped:unknown):unknown=>{const held=v.safeParse(StuckBodies,stopped);if(!held.success)return stopped;
       return {...held.output,stuck:held.output.stuck.filter(row=>row.body===null||host.entities.has(row.body)||arrowTargets.resolve(host,row.body)!==null)};};
     const bodies=():AnimalSim[]=>[...host.entities.values()].filter(actor=>actor.alive&&actor!==mount.horse);

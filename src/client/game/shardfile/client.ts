@@ -140,7 +140,7 @@ export interface ShardfileClientBindings {
   /** Declared audio is the default. A native transition may let its runtime consume the same audio declaration exactly once. */
   audioOwner?: 'declared' | 'runtime';
   /** Declared water rows and collider-only props are installed by the data client by default. A native transition may
-   *  let its runtime consume them exactly once (G164: Driftwood's sea row with its dry sockets and its socket landings). */
+   *  let its runtime consume them exactly once (G164: an island page's sea row with its dry sockets and its socket landings). */
   worldOwner?: 'declared' | 'runtime';
   /** Platform installers receive the emitted audio declaration and its admitted recording reader.
    * An absent reader preserves existing native catalogue resolution; a declared reader refuses unknown paths. */
@@ -209,7 +209,7 @@ function withoutPresentation(source: Shardfile): Shardfile {
 type DataMode = 'full' | 'empty' | 'presentation';
 /** How far (m) the viewer moves before the tile residency re-centres, when the terrain declares no `follow`. */
 const FOLLOW = 5;
-/** K6b: a native runtime that binds `items` builds its own equipment (Driftwood's held claims): its data page holds no item. */
+/** K6b: a native runtime that binds `items` builds its own equipment (a runtime's held claims): its data page holds no item. */
 const RUNTIME_OWNED_ITEMS: DeclaredItems = { primary: null, secondary: null, extras: [], tools: [], order: [], runtimes: new Map(), install: () => undefined, step: () => undefined };
 
 /** The existing Game's world/kit/play stages install one authored level, one borrowed simulation and the normal equipment/HUD. */
@@ -222,7 +222,7 @@ function relayItem(source: Shardfile, item: string, action: number): boolean {
 /** the declared days shardfile runtimes own (G580 T1: never borrowed by another runtime) */
 const runtimeDays = new WeakSet();
 
-/** LS8 (J204): the world hook's atomic sub-steps, counted on its loading step (Driftwood's props step ran 2.7-3.6 s at 4x CPU
+/** LS8 (J204): the world hook's atomic sub-steps, counted on its loading step (one zone's props step ran 2.7-3.6 s at 4x CPU
  *  with no count). WORLD_STEPS is their number on a full standalone world; a shorter mode ends its step early. */
 const WORLD_STEPS = 10;
 const worldStepsDone = new WeakMap<object, number>();
@@ -231,7 +231,7 @@ export function worldStep(ctx: Pick<ShardContext, 'progress'>, label: string): v
   worldStepsDone.set(ctx, done);
   ctx.progress.set(Math.min(done, WORLD_STEPS), WORLD_STEPS, label);
   // DL21: a staged world's `progress` is no step of its own (the no-op of session.ts), so under the 'world data' span
-  // the card held 'Region world · world data' for 1.0 s on a warm Pine while the library, materials, looks, item
+  // the card held 'Region world · world data' for 1.0 s on a warm forest page while the library, materials, looks, item
   // models and skins finished one by one. Each part now moves the card's current step.
   loadingUnits('World data', WORLD_STEPS)(Math.min(done, WORLD_STEPS), label);
 }
@@ -314,7 +314,7 @@ export class ShardfileClient {
     exposeHarnessObjects(ctx, runtime);
     ctx.scope.onDispose(this.assets.pin());
     // D227 (G872, wildshard-new): once play starts the session's admitted file bytes go, as H6 does for the grid's runtime
-    // product (finish.ts): a Pine page still held 33.2 MB here at 30 s of play. The cache pins above stay; a later read
+    // product (finish.ts): a forest page still held 33.2 MB here at 30 s of play. The cache pins above stay; a later read
     // verifies from the content cache or the network (ClientAssets.readReleased).
     // MG9: the boot's finished shader texts go too (no program is built after control on any zone, mini-shadermem)
     whenControl(world.game.levelScope, ctx.scope, () => { this.assets.releaseAll(); forgetFinishedShaders(); });
@@ -479,7 +479,7 @@ export class ShardfileClient {
     const declaredNative = this.declaredNativePage();
     // OF19d2: a declared look drawn from a scene library's rig waits on that library's rigs
     if (this.mode === 'full' || declaredNative) this.rigLooks = await loadClientRigLooks(ctx.product, this.source.rows, ctx.scope);
-    // ONE-FORMAT OF23e4: a native page with no species programme or hull book (Pine r10) draws its runtime's bodies from its
+    // ONE-FORMAT OF23e4: a native page with no species programme or hull book (a forest page at r10) draws its runtime's bodies from its
     // declared species and their looks, and keeps the hull book kit's held equipment and socket cards
     if (declaredNative) {
       this.declaredNative = true;
@@ -530,7 +530,7 @@ export class ShardfileClient {
       const { dims, scale = 1 } = target.target; // a row's body knows its own measures
       return { ...target, aimPoint: target.position.clone().add(new Vector3(0, dims === undefined ? 0.9 : dims.bodyY * scale, 0)), reach: (dims?.bodyRadius ?? 0) * scale };
     };
-    // K6b: a full runtime page (Driftwood's declared roster, OF27d) whose runtime binds `items` leaves the equipment to it
+    // K6b: a full runtime page (a declared roster, OF27d) whose runtime binds `items` leaves the equipment to it
     if (this.runtimeItems) return;
     runtime.buildEquipment = () => {
       // a retained (grid) runtime's item input contexts are entered-only (installPageItemContexts), so copies never collide
@@ -837,7 +837,7 @@ export class ShardfileClient {
     installDeclaredTargets(source.targets, { panels: tiles.props?.panels ?? new Map(), colliders, read, scene, interactables: runtime.interactables, scope: ctx.scope, system: ctx.system,
       // TE-ENG6: a use that can no longer run drops its prompt: its `unless` condition holds, or its rack's lever is in hand.
       spent: spentUses(source, { read, taken: item => takenHere(item) }) });
-    // meta MOSSGATE-ZONE MZ34: a look lamp naming a panel lights while that panel shows (a brazier's fire with its flames)
+    // meta zone plan MZ34: a look lamp naming a panel lights while that panel shows (a brazier's fire with its flames)
     const shownPanels: ReadonlyMap<string, { readonly visible: boolean }> = tiles.props?.panels ?? new Map();
     ctx.scope.onDispose(setLampPanels(world.game.rootScene, panel => shownPanels.get(panel)?.visible ?? false));
     // SS-GP7: the one install list (races, talks, rides, a held tool's lines), on this page's wire; a grid stay walks the same list
@@ -854,7 +854,7 @@ export class ShardfileClient {
         if (ui === null) throw new Error('Missing quest presentation module');
         if (retainsRuntimeServices(ctx)) ui.installEnteredQuestPresentation(at, quest, options); else ui.installQuestPresentation(at, quest, options);
       }, ctx.product.slug);
-      // meta MOSSGATE-ZONE MZ31: each declared step and payoff lands where it happened
+      // meta zone plan MZ31: each declared step and payoff lands where it happened
       const ports = enteredLandingPorts(at, ctx.manifest.slug);
       if (ports !== null) installQuestLandings(states, ports, at.scope);
     };

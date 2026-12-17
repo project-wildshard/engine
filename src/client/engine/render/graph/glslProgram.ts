@@ -510,7 +510,7 @@ ${fogged ? fogEpilogue(program, fog) : ''}
 /** a post graph's pass: a fullscreen triangle writing the graph's colour, as the TSL compile does with no scene bound (a
  *  scaled post lends its inputs as textures; a graph that reads the scene samples `wsScene` itself). Its colour goes out
  *  through the target's encoding, as a node material's does: none into a linear target, sRGB to the screen (QD11: a
- *  grade drawn straight to the canvas, G924, wrote linear values there and Nalati went dark and saturated) */
+ *  grade drawn straight to the canvas, G924, wrote linear values there and a painterly zone went dark and saturated) */
 function postShaders(program: GraphGlslProgram, uniforms: string, fogFunction?: string, weighted = false): { vertexShader: string; fragmentShader: string } {
   const own = program.outputs.colour;
   // a weighted pass fades over the scene by its owner weight (the engine's blend: one more tap of the colour input)

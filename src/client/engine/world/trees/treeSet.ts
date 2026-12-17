@@ -13,9 +13,11 @@
  */
 import * as THREE from 'three';
 import { prepareRigLoader } from '../../anim/rig';
+import barkIds from './bark-layers.json' with { type: 'json' };
 
-/** the bark array's layers, in the order treegen.py's BARK_* constants index them */
-export const BARK_LAYERS = ['pine_bark', 'fir_bark', 'metasequoia_bark', 'birch_bark', 'bark_willow_02'] as const;
+/** the bark array's layers, in the order treegen.py's BARK_* constants index them: third-party texture set ids (a tree
+ *  species' bark, as the set's own trees.json `barkLayers` lists them), kept as data beside this file */
+export const BARK_LAYERS: readonly string[] = barkIds;
 
 /** SF5: the bark sets a tree set tiles. A zone's own set (`/assets/<slug>/models/<set>`) reads them from the zone's
  *  `/assets/<slug>/tex/<id>`, beside its other textures; an engine-wide set from `/assets/tex/<id>`. */

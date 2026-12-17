@@ -49,7 +49,7 @@ const PHASE_ATTRS = [...ATTRS, { name: COVER_PHASE_ATTRIBUTE, size: 1 }] as cons
 interface FarTier {
   set: InstanceTier;
   cap: number;
-  /** (farNear, farFar, grow) m: the far model keeps to its own edge in [farNear + grow, farFar] */
+  /** (farNear, farFar, grow): the far model keeps to its own edge in [farNear + grow, farFar], in metres */
   reach: THREE.Vector3;
   keep: number;
 }

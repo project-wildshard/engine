@@ -1,13 +1,1 @@
-{
- "src/client/engine/render/graph/glsl.ts": 2,
- "src/client/engine/render/graph/glslProgram.ts": 1,
- "src/client/engine/world/trees/treeSet.ts": 1,
- "src/client/game/bag/tabs.ts": 1,
- "src/client/game/looks/streamedCover.ts": 1,
- "src/client/game/shardfile/client.ts": 9,
- "src/client/game/shardfile/wirePage.ts": 1,
- "src/server/game/movers/mover.ts": 1,
- "src/server/game/population/spawnScript.ts": 1,
- "src/server/game/shardfile/runtimeCreatures.ts": 2,
- "src/server/game/weapons/nativeHeld.ts": 1
-}
+{}

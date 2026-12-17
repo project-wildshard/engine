@@ -1,5 +1,5 @@
-// ONE-FORMAT OF19b0: a native runtime plan runs declared creature rows. A shard moving off its species program (Dunes,
-// Sky Reach) keeps its runtime plan for its quest page and held melee (J367 (7)), so its creatures become declared spawns
+// ONE-FORMAT OF19b0: a native runtime plan runs declared creature rows. A shard moving off its species program (a
+// desert and a sky zone) keeps its runtime plan for its quest page and held melee (J367 (7)), so its creatures become declared spawns
 // beside it: the level stands them as an ordinary upload's level does, and the same declared creature host drives them.
 // The plan's keeper keeps only its boss, or nothing once its boss is a declared encounter (OF19c0), and every
 // `sim/scripts` decision row has one owner: the keeper's borrowed authority runs the rows its program's decision brains
@@ -112,8 +112,8 @@ export interface RuntimeCreaturePorts {
   readonly fact: (name: string, actorId: string) => void;
   /** OF19c0: the spawns the quest page summons (`{ spawn }`): their encounters wait, dormant, for `summon`. */
   readonly summoned: ReadonlySet<string>;
-  /** OF20b: the plan's world as its keeper's bodies meet it. `floor`: a plan that stands creatures on its solids (Sky
-   *  Reach's isles, `floor: 'solids'`) stands declared bodies there too, over `fallback` where none is below; `killY`:
+  /** OF20b: the plan's world as its keeper's bodies meet it. `floor`: a plan that stands creatures on its solids (a sky
+   *  zone's isles, `floor: 'solids'`) stands declared bodies there too, over `fallback` where none is below; `killY`:
    *  a declared body under the plan's death plane dies by the fall, as a keeper home does. */
   readonly world?: { readonly floor?: { readonly fallback: number }; readonly killY?: number };
   /** OF20c / OF19c1: the plan's owner row when it names a declared encounter's spawn (`declaredOwner`): that encounter

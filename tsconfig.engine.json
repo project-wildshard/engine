@@ -12,6 +12,7 @@
   "references": [],
   "include": [
     "src/client/engine",
+    "src/client/engine/world/trees/bark-layers.json",
     "src/shared/engine",
     "src/shared/engine/app/actorMarkers.json",
     "src/server/engine",

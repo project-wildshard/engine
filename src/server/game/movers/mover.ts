@@ -695,7 +695,7 @@ export class MoverScriptDriver {
     const lane = 'host' in input ? input : this.compose({ ...input.content, sim: { ...input.content.sim, scripts: [...input.assets.keys()] } }, input.assets,
       { rules: input.rules, entities: [], actors: new Map(), query: () => [] }, undefined, options.permissions,
       { roles: [], ...(input.declarations === undefined ? {} : { declarations: input.declarations }) });
-    // SS13: a carry's arrival (Pine's islet secret) is the rider's own find, in a room as alone; a player elsewhere hasn't found it
+    // SS13: a carry's arrival (an islet secret) is the rider's own find, in a room as alone; a player elsewhere hasn't found it
     const arrivals = this.data.flatMap(row => row.carry?.arrival === undefined ? [] : [row.carry.arrival.flag]);
     if (arrivals.length > 0 && sim.players.size > 0) questBooks(sim).claim(arrivals);
     const riderFlags = arrivals.length === 0 ? undefined : (rider: string | undefined): Flags | undefined => {
