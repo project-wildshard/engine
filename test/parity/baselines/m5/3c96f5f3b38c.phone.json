@@ -4716,7 +4716,7 @@
           536
         ]
       ],
-      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/nalati-grasslands.phone.camp.jpg",
+      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/3c96f5f3b38c.phone.camp.jpg",
       "ssim": 1
     },
     "bridge": {
@@ -4825,7 +4825,7 @@
           369
         ]
       ],
-      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/nalati-grasslands.phone.bridge.jpg",
+      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/3c96f5f3b38c.phone.bridge.jpg",
       "ssim": 1
     },
     "plains": {
@@ -4946,7 +4946,7 @@
           486
         ]
       ],
-      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/nalati-grasslands.phone.plains.jpg",
+      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/3c96f5f3b38c.phone.plains.jpg",
       "ssim": 1
     }
   },

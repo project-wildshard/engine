@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, writeFileSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { zoneKey } from '../zone-key.mjs';
 import { browserBakeBytes } from '../bake-output.mjs';
 import { array, number, object, percentile, string } from './value.mjs';
 import { matches, normalize } from './compare.mjs';
@@ -96,7 +97,7 @@ export function writeBaseline(root,lane,shard,tier,baseline,fields) {
   for(const [name,pose] of Object.entries(object(baseline.poses))) {
     if(fields && !fields.some((p)=>p.startsWith(`poses.${name}`)))continue;
     if(tier==='desktop')continue; // X22 (G416): desktop pose SSIM is information; only the phone's references are stored
-    const target=join(dir,`${shard}.${tier}.${name}.jpg`);copyFileSync(string(object(pose).shot),target);object(pose).shot=target;
+    const target=join(dir,`${zoneKey(shard)}.${tier}.${name}.jpg`);copyFileSync(string(object(pose).shot),target);object(pose).shot=target;
   }
-  writeFileSync(join(dir,`${shard}.${tier}.json`),`${JSON.stringify(baseline,null,2)}\n`);
+  writeFileSync(join(dir,`${zoneKey(shard)}.${tier}.json`),`${JSON.stringify(baseline,null,2)}\n`);
 }

@@ -17,6 +17,8 @@ FINDING (accepted by wildshard-9): Pine phone 587.132421 MiB versus previous 581
 
 FINDING (accepted by wildshard-9), retired: the Template's mounted-lantern GL re-record left with the Template (J434, TEMPLATE-E2E TR-8b).
 
+Each report is filed under its shard's neutral key, the first 12 hex of sha256(slug) (`src/scripts/zone-key.mjs`, HOST-AUDIT HA5); the report's own `boot.shard` names the shard. The parity baselines in `test/parity/baselines/<lane>/` and the save pins in `test/pins/saves/` use the same key.
+
 Reproduce derivation (byte-idempotent):
 
 `node src/scripts/budget-ceilings.mjs --lanes=m5 --reports=budgets/calibration-reports --accept=budgets/ceiling-re-records.json`

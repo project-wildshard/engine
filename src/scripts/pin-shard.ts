@@ -16,6 +16,7 @@ import {catalogueUpload, type WireUploadIdentity} from '../shared/game/grid/uplo
 import { agentFetch as fetch } from './agent-requests.mjs';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
+import {zoneKey} from './zone-key.mjs';
 import {refreshStaging} from './pins-staging.ts';
 import {documentSlugs} from './pins-catalogue.ts';
 import {assertTestsDropped} from './pin-test-names.ts';
@@ -170,7 +171,7 @@ async function main(argv: readonly string[]): Promise<void> {
   const moved = movePin(JSON.parse(readFileSync(PINS, 'utf8')) as PinFile, JSON.parse(readFileSync(CATALOGUE, 'utf8')) as PinnedDocument, {slug, uploadNumber, shardVersion: row.shardVersion, hash, bytes}, first ? {name: row.name ?? slug} : undefined);
   writeFileSync(PINS, json(moved.pins));
   writeFileSync(CATALOGUE, json(moved.document));
-  const save = `${SAVES}/${slug}.json`;
+  const save = `${SAVES}/${zoneKey(slug)}.json`;
   if (existsSync(save)) writeFileSync(save, json(moveSavePin(JSON.parse(readFileSync(save, 'utf8')) as Record<string, unknown>, hash)));
   const tarball = await fetch(`${API}/api/shardfiles/${hash}`);
   if (!tarball.ok) throw new Error(`GET /api/shardfiles/${hash.slice(0, 8)}: HTTP ${tarball.status}`);

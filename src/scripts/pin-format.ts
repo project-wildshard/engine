@@ -1,9 +1,9 @@
 /** J233: a template product is published in the frozen format dependency. This
  * reads that installed product without a producer checkout, cook or network.
  * J434 retired the handwritten Template 2 product; Brasscap Mesa is the one left.
- * SHARD-SOURCE SS4: its folder is `corpus/exports/brasscap-mesa`, shard-format's
- * export of a pinned shard-brasscap commit (built by `wildshard build`, pinned
- * by `corpus/exports/brasscap-mesa.pin.json`), not a hand-written source. */
+ * SHARD-SOURCE SS4: its folder is the one under `corpus/exports/` that the pin file
+ * beside it names (format-corpus.mjs), shard-format's export of a pinned
+ * shard-brasscap commit (built by `wildshard build`), not a hand-written source. */
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -13,6 +13,7 @@ import {parseOutputIndex} from '@wildshard/format/outputIndex';
 import {checkEngineFloor} from '../cook/game/engineFloor';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import { saveRevision } from '../shared/game/shardfile/saveRevision';
+import {formatCorpusExport} from './format-corpus.mjs';
 
 interface FormatTemplate {
   readonly pin: {readonly slug: string; readonly uploadNumber: number; readonly hash: string; readonly bytes: number};
@@ -26,8 +27,8 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.resolve('@wildshar
  * ships as `corpus/legacy/brasscap-mesa-ss3`. The product is the whole one, so a re-export can't strand a pin again.
  */
 function wholeBrasscap(): string | undefined {
-  const current = 'corpus/exports/brasscap-mesa', legacy = 'corpus/legacy/brasscap-mesa-ss3';
-  const pin = JSON.parse(readFileSync(join(packageRoot, `${current}.pin.json`), 'utf8')) as {readonly omitted?: {readonly files?: readonly unknown[]}};
+  const {pin: pinFile, folder: current} = formatCorpusExport(packageRoot), legacy = 'corpus/legacy/brasscap-mesa-ss3';
+  const pin = JSON.parse(readFileSync(join(packageRoot, pinFile), 'utf8')) as {readonly omitted?: {readonly files?: readonly unknown[]}};
   if ((pin.omitted?.files?.length ?? 0) === 0) return current;
   // QA 11-24 row 70: format 0.79 deleted the legacy copy (J507), so from 0.79 the format ships no whole Brasscap.
   return existsSync(join(packageRoot, legacy, 'shard.json')) ? legacy : undefined;

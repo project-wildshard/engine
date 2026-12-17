@@ -7,6 +7,7 @@ import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,unlin
 import {dirname,join,resolve} from 'node:path';
 import {clonePaths} from './.kit/apfs-clone.mjs';
 import {linkNodeModules} from './link-node-modules.mjs';
+import {formatCorpusExport} from './format-corpus.mjs';
 
 const root=resolve(import.meta.dirname,'..', '..'),out=resolve(process.argv[2]??join(root,'tmp/coverage-fire-drill'));
 assert.ok(out.startsWith(`${root}/tmp/`),'Drill output must stay in this repository tmp/');
@@ -66,8 +67,8 @@ try{
     const before=run(fault.id);
     writeFileSync(join(out,`${fault.id}-baseline.log`),before.text);
     assert.equal(before.code,0,`${fault.id}: positive control must pass; see baseline log`);
-    const section=fault.id==='dropped-section'?JSON.parse(readFileSync(join(format,'corpus/exports/brasscap-mesa/shard.json'),'utf8')).sections[0].path:undefined;
-    const path=section===undefined?join(tree,fault.file):join(format,'corpus/exports/brasscap-mesa',section),original=readFileSync(path,'utf8');
+    const section=fault.id==='dropped-section'?JSON.parse(readFileSync(join(format,formatCorpusExport(format).folder,'shard.json'),'utf8')).sections[0].path:undefined;
+    const path=section===undefined?join(tree,fault.file):join(format,formatCorpusExport(format).folder,section),original=readFileSync(path,'utf8');
     let planted;
     if(fault.id==='export'){
       const pkg=JSON.parse(original);assert.ok(Object.hasOwn(pkg.exports,'./host/author'));

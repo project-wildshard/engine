@@ -12,6 +12,7 @@ import {
   string,
 } from 'valibot'
 
+import { zoneKey } from '../../scripts/zone-key.mjs'
 import { enterBrasscap, expect, test } from './fixtures.ts'
 import { state } from './probe.ts'
 
@@ -51,10 +52,8 @@ const EPOCH = parse(
   JSON.parse(readFileSync('save-epoch.json', 'utf8')),
 ).saveEpoch
 function releasedFile(instance: string): string {
-  const pin = parse(
-    pinSchema,
-    JSON.parse(readFileSync('test/pins/saves/brasscap-mesa.json', 'utf8')),
-  )
+  const pinFile = `test/pins/saves/${zoneKey('brasscap-mesa')}.json`
+  const pin = parse(pinSchema, JSON.parse(readFileSync(pinFile, 'utf8')))
   const pins = parse(
     pinsSchema,
     JSON.parse(readFileSync('test/pins/shardfiles.json', 'utf8')),

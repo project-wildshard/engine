@@ -5,6 +5,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {test} from 'node:test';
+import {formatCorpusExport} from '../../src/scripts/format-corpus.mjs';
 
 function timed(name,work){
   test(`TC26 ${name}`,{timeout:9500},async()=>{
@@ -72,14 +73,14 @@ timed('door',async()=>{
 timed('format',async()=>{
   const {loadHeadlessFolder}=await import('../../src/server/host/headlessFolder.ts');
   // The format package's own Brasscap export (J434 retired its handwritten Template 2, TEMPLATE-E2E TR-10).
-  const product=await loadHeadlessFolder('node_modules/@wildshard/format/corpus/exports/brasscap-mesa');
+  const product=await loadHeadlessFolder(join('node_modules/@wildshard/format',formatCorpusExport('node_modules/@wildshard/format').folder));
   assert.equal(product.slug,'brasscap-mesa');
   assert.ok(product.shardfile.state.shared.some(row=>row.name==='brasscap.gate.open'));
 });
 
 timed('dropped-section',async()=>{
   const {loadHeadlessFolder}=await import('../../src/server/host/headlessFolder.ts');
-  const product=await loadHeadlessFolder('node_modules/@wildshard/format/corpus/exports/brasscap-mesa');
+  const product=await loadHeadlessFolder(join('node_modules/@wildshard/format',formatCorpusExport('node_modules/@wildshard/format').folder));
   assert.equal(product.slug,'brasscap-mesa');
 });
 

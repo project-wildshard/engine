@@ -3080,7 +3080,7 @@
           452
         ]
       ],
-      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/far-reach.phone.spawn.jpg",
+      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/e59d1b4ce5ec.phone.spawn.jpg",
       "ssim": 1
     },
     "hover": {
@@ -3117,7 +3117,7 @@
           290
         ]
       ],
-      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/far-reach.phone.hover.jpg",
+      "shot": "/Users/raynos/projects/games/wildshard-singleplayer/test/parity/baselines/m5/e59d1b4ce5ec.phone.hover.jpg",
       "ssim": 1
     }
   },

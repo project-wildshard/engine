@@ -7,7 +7,7 @@
       "shard": "nine-dragon-stack",
       "tier": "desktop",
       "metric": "gpuMB",
-      "source": "budgets/calibration-reports/nine-dragon-stack-g224.desktop.json",
+      "source": "budgets/calibration-reports/4f4a85151f02-g224.desktop.json",
       "commit": "bfb9dc325d08792ddbe88bd08c78fcf288da8851",
       "reason": "G224 deck portals and the G200 carved arrival cap (599924369, 5ec641579, 82bd665cf): +686,480 buffer bytes, textures/renderbuffers unchanged; all three runs identical, clean boot and zero stuck. The pre-acceptance record was refused solely by these four GL-byte ceilings."
     }

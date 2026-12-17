@@ -4440,7 +4440,7 @@
           430
         ]
       ],
-      "shot": "/Users/runner/work/project-wildshard-singleplayer/project-wildshard-singleplayer/test/parity/baselines/gh-macos15/pine-hollow.phone.gate.jpg",
+      "shot": "/Users/runner/work/project-wildshard-singleplayer/project-wildshard-singleplayer/test/parity/baselines/gh-macos15/ed748401fc96.phone.gate.jpg",
       "ssim": 1
     },
     "cabin": {
@@ -4621,7 +4621,7 @@
           436
         ]
       ],
-      "shot": "/Users/runner/work/project-wildshard-singleplayer/project-wildshard-singleplayer/test/parity/baselines/gh-macos15/pine-hollow.phone.cabin.jpg",
+      "shot": "/Users/runner/work/project-wildshard-singleplayer/project-wildshard-singleplayer/test/parity/baselines/gh-macos15/ed748401fc96.phone.cabin.jpg",
       "ssim": 1
     },
     "pond": {
@@ -4658,7 +4658,7 @@
           421
         ]
       ],
-      "shot": "/Users/runner/work/project-wildshard-singleplayer/project-wildshard-singleplayer/test/parity/baselines/gh-macos15/pine-hollow.phone.pond.jpg",
+      "shot": "/Users/runner/work/project-wildshard-singleplayer/project-wildshard-singleplayer/test/parity/baselines/gh-macos15/ed748401fc96.phone.pond.jpg",
       "ssim": 1
     }
   },

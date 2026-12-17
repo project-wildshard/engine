@@ -7,7 +7,7 @@
       "shard": "nalati-grasslands",
       "tier": "desktop",
       "metric": "gpuMB",
-      "source": "budgets/calibration-reports/nalati-grasslands-x22.desktop.json",
+      "source": "budgets/calibration-reports/3c96f5f3b38c-x22.desktop.json",
       "commit": "9ec299a8fd2254f4592e3622a4d97dedd206eb7e",
       "reason": "Desktop vertex buffers +3.6 MB since the 10-13 references (82,673,728 vs 79,056,466 buffer bytes; textures -0.5 MB, renderbuffers unchanged): one clean boot, no per-visit leak. The X22 one-pass record was refused solely by these three desktop gpuMB ratchets (590.9 vs 587.95 MB)."
     }

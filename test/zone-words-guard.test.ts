@@ -22,6 +22,7 @@ describe('zone-words guard', () => {
   });
   it('names every tracked path outside project/ that names a zone (HA5)', () => {
     expect(zonePathOffenders(['test/pins/saves/far-reach.json', 'project/journal/pine.md', 'test/spine-curve.test.ts',
-      'test/fixtures/corpus/mesa/shard.json', 'budgets/nalatiCeiling.json'])).toEqual(['budgets/nalatiCeiling.json', 'test/pins/saves/far-reach.json']);
+      'test/fixtures/corpus/mesa/shard.json', 'budgets/nalatiCeiling.json',
+      'test/fixtures/corpus/mesa/mounts/shardfiles/brasscap-mesa/discovery.json', 'test/fixtures/brasscap/mounts/shardfiles/x/a.json'])).toEqual(['budgets/nalatiCeiling.json', 'test/fixtures/brasscap/mounts/shardfiles/x/a.json', 'test/pins/saves/far-reach.json']);
   });
 });

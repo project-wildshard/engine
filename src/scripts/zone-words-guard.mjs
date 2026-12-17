@@ -9,7 +9,9 @@
 // smaller count passes and asks for `--prune`, which writes the lower counts. HA3's done-when is an empty baseline.
 // HA5 (paths): no tracked path outside project/ (the history) names a zone either. Its own shrink-only list,
 // src/scripts/zone-words-guard.paths.json, holds the paths still keyed by a zone's slug; a path not on it fails, and
-// `--prune` drops the ones gone. HA5's done-when is an empty list.
+// `--prune` drops the ones gone. HA5's done-when is an empty list. Per-zone records are filed under a neutral key
+// (src/scripts/zone-key.mjs). One segment is the product's, not ours: a built shard folder's `mounts/shardfiles/<slug>/`
+// is its own layout, inside its tree hash, so a corpus copy keeps it and the rule reads past it.
 import {execFileSync} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -52,9 +54,12 @@ export function zoneWordOffenders({paths,read}){
   return found;
 }
 
+/** A built shard folder's own mount segment, named by the product's slug. */
+const PRODUCT_MOUNT=/(^|\/)mounts\/shardfiles\/[^/]+\//u;
+
 /** Every tracked path outside project/ whose own name names a zone. @param {readonly string[]} paths */
 export function zonePathOffenders(paths){
-  return [...paths].filter(path=>!path.startsWith('project/')&&zoneWordCount(path)>0).sort();
+  return [...paths].filter(path=>!path.startsWith('project/')&&zoneWordCount(path.replace(PRODUCT_MOUNT,'$1mounts/shardfiles/'))>0).sort();
 }
 
 /** Compare with the shrink-only baseline. @param {Record<string, number>} found @param {Record<string, number>} baseline */

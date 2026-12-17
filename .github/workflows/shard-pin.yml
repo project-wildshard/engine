@@ -144,7 +144,7 @@ jobs:
           released save fixture and the piano stems follow the pin (SHARD-COMPAT
           NB10)." \
             -m 'Assisted-by: shard-pin:workflow' -- test/pins/shardfiles.json test/pins/catalogue.json test/pins/staging.json test/pins/slices.json test/pins/ring-digests.json public/assets/music/piano/music.json \
-            $(test -f "test/pins/saves/$SLUG.json" && echo "test/pins/saves/$SLUG.json")
+            test/pins/saves
           git push "https://x-access-token:${TOKEN}@github.com/project-wildshard/engine.git" "HEAD:refs/heads/$branch"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
       - name: Name the land steps
