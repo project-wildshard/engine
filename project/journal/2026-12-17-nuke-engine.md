@@ -43,3 +43,4 @@ listed dead weight; this lane re-checked each row on main and deleted it.
   platform ratchet refuses a removed file, so the file stays). Paths
   ignored and generated at build time (`*.generated.*`) were kept.
   The chunk guard no longer skips the deleted calibration folder.
+- The host register moves the deleted population projection to dropped.
