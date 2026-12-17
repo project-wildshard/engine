@@ -24,10 +24,10 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 25,
-      "shardVersion": "0.0.24",
-      "hash": "05dba733e3553702484d101cd33ce4fc93ef120759ccc35d04b7eea50ebf85f5",
-      "bytes": 210520064
+      "uploadNumber": 30,
+      "shardVersion": "0.0.29",
+      "hash": "1b269fe7edc510b20881c60affeb2d8a9a7b53b0f38ce4d377aafbe00b367732",
+      "bytes": 210448384
     },
     {
       "slug": "nine-dragon-stack",
