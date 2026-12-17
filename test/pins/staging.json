@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "d574e720f50b99714c6bbe1ad5209bea6f801601dc89b32a8a2eec28927b1e6b",
+  "catalogueHash": "94724bed266fed1984a66c0eac6ccb080929458259d0f4d635e290537a0b6e60",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -623,9 +623,9 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 26,
-        "shardVersion": "0.0.25",
-        "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d"
+        "uploadNumber": 28,
+        "shardVersion": "0.0.27",
+        "hash": "c60c41802940032fbacaa341dec4199c9f590b6a3394599d5db3cecf1b078453"
       },
       {
         "slug": "far-reach",
@@ -665,9 +665,9 @@
       {
         "slug": "nine-dragon-stack",
         "name": "Nine Dragon Stack",
-        "uploadNumber": 21,
-        "shardVersion": "0.0.20",
-        "hash": "f2660c16f02957648027a4b5b3afceaa701a1fd43f663b1967abb25f426e1535"
+        "uploadNumber": 22,
+        "shardVersion": "0.0.21",
+        "hash": "d6850ce5982a0f9d7e366e2020fe3f92a6193e1b241add2a31a08cece38a8a73"
       },
       {
         "slug": "open-plot-alien-plain",
@@ -791,9 +791,9 @@
       {
         "slug": "pine-hollow",
         "name": "Pine Hollow",
-        "uploadNumber": 37,
-        "shardVersion": "0.0.36",
-        "hash": "c2f9f74367202751ce84fb0f4ca5474e627cbfa15b3d22b57939539de2d18b80"
+        "uploadNumber": 38,
+        "shardVersion": "0.0.37",
+        "hash": "3aa3b3de65ded8261ea62c1a3db22b41ee26742e34c150707876ea0fb0a13c46"
       },
       {
         "slug": "sunscar-dunes",
@@ -815,10 +815,10 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 26,
-      "shardVersion": "0.0.25",
-      "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d",
-      "bytes": 98680320
+      "uploadNumber": 28,
+      "shardVersion": "0.0.27",
+      "hash": "c60c41802940032fbacaa341dec4199c9f590b6a3394599d5db3cecf1b078453",
+      "bytes": 98401792
     },
     {
       "slug": "far-reach",
@@ -857,10 +857,10 @@
     },
     {
       "slug": "nine-dragon-stack",
-      "uploadNumber": 21,
-      "shardVersion": "0.0.20",
-      "hash": "f2660c16f02957648027a4b5b3afceaa701a1fd43f663b1967abb25f426e1535",
-      "bytes": 147517952
+      "uploadNumber": 22,
+      "shardVersion": "0.0.21",
+      "hash": "d6850ce5982a0f9d7e366e2020fe3f92a6193e1b241add2a31a08cece38a8a73",
+      "bytes": 147428864
     },
     {
       "slug": "open-plot-alien-plain",
@@ -983,10 +983,10 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 37,
-      "shardVersion": "0.0.36",
-      "hash": "c2f9f74367202751ce84fb0f4ca5474e627cbfa15b3d22b57939539de2d18b80",
-      "bytes": 165595136
+      "uploadNumber": 38,
+      "shardVersion": "0.0.37",
+      "hash": "3aa3b3de65ded8261ea62c1a3db22b41ee26742e34c150707876ea0fb0a13c46",
+      "bytes": 164600832
     },
     {
       "slug": "sunscar-dunes",
