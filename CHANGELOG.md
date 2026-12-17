@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.154 (2026-12-17)
+
+- Release v0.1.154: 39 green commits since v0.1.153.
+- Restore the json-schema dep, gate keys
+- Restore the browser admission proofs
+- Restore the webkit ledger ratchet
+- Drop the deleted module's host row
+
 ## v0.1.153 (2026-12-17)
 
 - Release v0.1.153: 12 green commits since v0.1.152.
