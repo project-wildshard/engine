@@ -23,7 +23,7 @@ test('game defaults retain optional parameters and original argument kinds',()=>
   types:[],skipLibCheck:true,noEmit:true};
  const diagnostics=():readonly ts.Diagnostic[]=>consumerDiagnostics(consumer,source,options);
  expect(diagnostics()).toEqual([]);
- source+="titleCards('yes');\ngridEntryShown(undefined,'passed');\nroadSunDir(0,0,0);\nfollowRing('near');\nexport const wrongSun:number=roadSunDir(0,0);\nexport const missing=slot.undeclared;\n";
+ source+="titleCards('yes');\ngridEntryShown('passed');\nroadSunDir(0,0,0);\nfollowRing('near');\nexport const wrongSun:number=roadSunDir(0,0);\nexport const missing=slot.undeclared;\n";
  const refused=diagnostics().map(diagnostic=>diagnostic.code);
  expect(refused.filter(code=>code===2322)).toHaveLength(1);
  expect(refused.filter(code=>code===2339)).toHaveLength(1);

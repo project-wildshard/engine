@@ -94,7 +94,7 @@ test('EXPLORE WORLD, a page already entering the grid, and shards the grid doesn
 
 test('Infinite Wildshard stays Developer-only, even on a world that hosts the grid (J300, amends DG4)', () => {
   const player = { developer: false, devserver: false };
-  expect([gridEntryShown(player, false), gridEntryShown({ ...player, developer: true }, false), gridEntryShown(player, true)]).toEqual([false, true, true]);
+  expect([gridEntryShown(player), gridEntryShown({ ...player, developer: true })]).toEqual([false, true]);
   const withWord = gridEntryShown as (...args: readonly unknown[]) => boolean;
   expect(withWord(player, false, true), 'no hosted input: a world that hosts the grid never shows it to a player').toBe(false);
   const title = readFileSync('src/client/game/mainMenu.ts', 'utf8');

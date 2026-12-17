@@ -8,15 +8,12 @@ declare const __PREPARATION_ONLY__: boolean;
  * **Infinite Wildshard** (the 5 × 5 grid). What each mode lets the player enter is the §3.3 table:
  *
  *   | mode      | Select a shard enters                        | Infinite Wildshard           |
- *   | shipped   | every shard but the hidden ones (J313)       | hidden until SF22's gates pass   |
+ *   | shipped   | every shard but the hidden ones (J313)       | hidden                       |
  *   | developer | every shard, as today (Jake, G58: Select a shard is the existing flow) | shown: the same 25 cells as shipped |
  *   | DEVSERVER | every shard                                  | + the `devserver` cell           |
  *
  * The grid's shard lists come from the grid catalogue (`test/pins/catalogue.json`, the API's), never from a shard name here.
  */
-
-/** SF22's crossroads gates: when they pass, Infinite Wildshard shows to everyone, still labelled EXPERIMENTAL (G61 E1) */
-export const GRID_GATES_PASSED = false;
 
 /** The author's build-time switch (`vite build --mode devserver`, SF8c); a unit test's Node has no define, so false */
 export const DEVSERVER: boolean = typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__;
@@ -31,8 +28,8 @@ export function menuMode(): MenuMode { return { developer: isDev(), devserver: D
 /** MAIN-SCREEN MS1 (J399): the main screen no longer asks this; ENTER THE MMO shows to every player. Was: Infinite Wildshard on the title only with Developer on, until SF22's gates passed (G61 E1). J300 (amends GO7's DG4): a
  *  world that hosts the grid doesn't show it either; the non-Developer title keeps Shard select, which enters that grid at the
  *  shard's cell, until Jake's main-menu redesign. */
-export function gridEntryShown(mode: MenuMode = menuMode(), gatesPassed: boolean = GRID_GATES_PASSED): boolean {
-  return gatesPassed || mode.developer;
+export function gridEntryShown(mode: MenuMode = menuMode()): boolean {
+  return mode.developer;
 }
 
 /** Select a shard's ENTER WORLD, per §3.3's table: `restricted` is a card the shipped game shows locked, one badged Developer
