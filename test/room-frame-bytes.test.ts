@@ -111,5 +111,7 @@ const EXPECTED = '1924d915c93e014a5a3d7d38e74251801fae5e39b3729207415184cf002836
  *  the Nalati r24 pin (0.0.23, `panels` and `king` on): a room's `boss.arena` entry now carries the King's brain row, and
  *  the old `bag.finds` host is gone; the plain world's digest above holds (old: 2ee91a86). Re-taken for the Nalati r25 pin
  *  (0.0.24, `titan`, `timed` and `elites` on): the room stands the Titan's brain, the night patrol and the elites' brain
- *  rows; the plain world's digest above holds (old: a475b8c7). */
-const EXPECTED_ROOM = 'd591ed79a0c0d60fd9dab777509a4aa423333be8a683765cdc9a9199a9982422';
+ *  rows; the plain world's digest above holds (old: a475b8c7). Re-taken for the Nalati r27 pin (0.0.26, `names` on and
+ *  the quest, riding and herd files folded into their rows): the trail is the page's `grass.trail` and the riding
+ *  session the species mount's, so the saved owners are r27's; the plain world's digest above holds (old: d591ed79). */
+const EXPECTED_ROOM = '9fa04f61fd940c33b0a078557d086af11c90cf7d5de7df8b36c89143d3b5f0ea';

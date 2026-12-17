@@ -12,14 +12,18 @@ import type { NativeCreaturePoseRecipe } from '../../../shared/game/animation/cr
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { EncounterIntake } from './encounterIntake';
 
+/** HOST-AUDIT HA15 (lane f114-pins2): whether a product ships a species book; one that cannot say is taken to. A kind its
+ *  rows do not carry is then refused by name, not as a missing file. */
+function ships(product:Partial<Pick<ShardFolder,'hasFile'>>,file:string):boolean {return product.hasFile?.(file)!==false;}
 /** Additional encounter recipes come from the page's complete admitted book.
  * This only preflights metadata: no actor, entropy or outcome is created.
  * HOST-AUDIT HA15 (lane ha15-3): a kind whose declared species row carries its `sim` record (format 0.119) is read from
- * the row, its body the row's dims, and the shard's own book (`file`) is read only for a kind with no such row. */
-export async function readEncounterIntake(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,kinds:readonly string[],file='actors/sheep.json'):Promise<EncounterIntake> {
+ * the row, its body the row's dims, and the shard's own book (`file`) is read only for a kind with no such row.
+ * HOST-AUDIT HA15 (lane f114-pins2): a product that ships no such book (an on build) refuses that kind by name. */
+export async function readEncounterIntake(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'|'hasFile'>>,kinds:readonly string[],file='actors/sheep.json'):Promise<EncounterIntake> {
   if(kinds.length>16||new Set(kinds).size!==kinds.length)throw new Error('Duplicate native arena species');
   const declared=new Map((product.shardfile?.rows.species??[]).flatMap(row=>row.sim===undefined?[]:[[row.kind,{metadata:row.sim,dims:row.dims}] as const]));
-  const actors=kinds.every(kind=>declared.has(kind))?undefined:v.parse(SpeciesActorsFileSchema,await product.json(file));
+  const actors=kinds.every(kind=>declared.has(kind))||!ships(product,file)?undefined:v.parse(SpeciesActorsFileSchema,await product.json(file));
   const rows=kinds.map(kind=>{
     const own=declared.get(kind);
     if(own!==undefined){if(own.metadata.flight!==undefined)throw new Error('Arena has no admitted grounded species');return {metadata:own.metadata,dims:()=>own.dims};}
@@ -48,7 +52,7 @@ const finite=v.pipe(v.number(),v.finite());
 const Bones=v.pipe(v.array(v.object({name:v.string(),parent:v.nullable(v.string()),pos:v.tuple([finite,finite,finite])})),v.maxLength(32));
 type Looks=ReturnType<typeof parsePackedCreatureLooks>;
 type Metadata=EncounterIntake['species'][number];
-type Product=Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>;
+type Product=Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'|'hasFile'>>;
 interface PoseRow {kind:string;variant:string;pose:NativeCreaturePoseRecipe}
 /** A kind's species record, its look row and the look book holding it, and each of its variants' packed bones. */
 export interface KindLooks { readonly kind:string; readonly metadata:Metadata; readonly look:Looks['rows'][number]; readonly looks:Looks;
@@ -66,8 +70,9 @@ export function readKindLooks(product:Product,kinds:readonly string[],files:{rea
     const known=books.get(name);if(known!==undefined)return known;
     const read=product.json<unknown>(name).then(parsePackedCreatureLooks);books.set(name,read);return read;
   };
-  const own=kinds.every(kind=>declared.has(kind))?undefined:Promise.all([
-    product.json<unknown>(speciesBook(files)).then(input=>v.parse(SpeciesActorsFileSchema,input)),book(files.looks)]);
+  const named=kinds.every(kind=>declared.has(kind))?undefined:speciesBook(files);
+  const own=named===undefined||!ships(product,named)?undefined:Promise.all([
+    product.json<unknown>(named).then(input=>v.parse(SpeciesActorsFileSchema,input)),book(files.looks)]);
   return Promise.all(kinds.map(async(kind):Promise<KindLooks>=>{
     const row=declared.get(kind);
     if(row!==undefined){

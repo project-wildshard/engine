@@ -5,12 +5,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
-import * as v from 'valibot';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
-import { SpeciesActorsFileSchema } from '@wildshard/format/speciesBookRows';
 import { nativePopulationOf } from '../src/server/game/riding/nativePopulation';
 import { DirectedLaw } from '../src/server/game/population/directedLaw';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
@@ -22,6 +20,8 @@ import { builtFolder } from '../src/test/game/builtFolder';
 import { createNativeProofResident } from '../src/test/game/headlessNative';
 import { prepareNalatiWorld } from './fixtures/plains-world';
 import { readPatrolIntake } from '../src/server/game/boss/patrolNative';
+import { readDirectedKind } from '../src/server/game/population/encounterBook';
+import { patrolRowFiles } from './fixtures/patrolRowFiles';
 import { prepareArenaBody } from '../src/server/game/boss/arenaRoomEntry';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
@@ -30,16 +30,18 @@ test('a bound ghost rider decides and scales hits through its law natively, and 
   const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
   const descriptor = outputDescriptor(shard); if (descriptor === undefined) throw new Error('Missing admitted native inventory');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  const input = await readPatrolIntake(product, {rows:'combat/timed-encounters.json',actors:'actors/sheep.json'}), book = v.parse(SpeciesActorsFileSchema, await product.json<unknown>('actors/sheep.json')).species.lookBook;
-  const row = book.rows.find(candidate => candidate.metadata.kind === 'ghost-rider'), recipe = row?.directed;
-  if (recipe === undefined || book.program === undefined) throw new Error('Missing the ghost riders\' directed recipe');
+  // HOST-AUDIT HA15 (lane f114-pins2): the riders' directed row and species program as the patrol reads them (r27: the
+  // species row's `directed` and its look book's `program`, the patrol row naming no species book)
+  const files = patrolRowFiles(product), input = await readPatrolIntake(product, files);
+  const { directed: recipe, program } = await readDirectedKind(product, 'ghost-rider', files);
+  if (recipe === undefined || program === undefined) throw new Error('Missing the ghost riders\' directed recipe');
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')), preparation = { shard, assets, rapier, product };
   const make = () => createNativeProofResident(preparation, context => prepareNalatiWorld(context, input));
   const plain = await make(), bound = await make();
   try {
     const plainPopulation = nativePopulationOf(plain.host), population = nativePopulationOf(bound.host);
     if (plainPopulation === undefined || population === undefined) throw new Error('Missing native populations');
-    const law = new DirectedLaw(recipe, () => ReturnProgram.native(bound.host, book.program));
+    const law = new DirectedLaw(recipe, () => ReturnProgram.native(bound.host, program));
     population.bindSpecies('ghost-rider', law);
     // binding alone: the same population, roster and random streams, tick by tick
     for (let tick = 0; tick < 60; tick++) {
@@ -65,7 +67,7 @@ test('a bound ghost rider decides and scales hits through its law natively, and 
     }
     // it decided through the law at its cadence (no elite brain was asked for), and each decision is the page's
     expect(decisions.length).toBeGreaterThan(10);
-    const page = new DirectedLaw(recipe, () => ReturnProgram.native(bound.host, book.program)).binding;
+    const page = new DirectedLaw(recipe, () => ReturnProgram.native(bound.host, program)).binding;
     for (const d of decisions) {
       let motion: number[] = [];
       const twin = legacyDouble<Animal>({ position: new Vector3(d.inputs.x, 0, d.inputs.z), yaw: d.inputs.yaw, state: 'idle', mem: { ...d.inputs.mem, directedThinkAt: Number.NEGATIVE_INFINITY },

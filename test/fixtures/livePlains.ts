@@ -14,7 +14,7 @@ import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
 import type { SimHost } from '../../src/server/engine/sim';
 import { nalatiPin, NALATI_RIDING_PROGRAMS, admission } from './engine-lift/pins';
-import { liveBytes, liveJson, liveNames, livePath, liveSection } from './livePin';
+import { liveBytes, liveJson, liveNames, livePath, liveSection, liveSections, liveWildlifeName } from './livePin';
 
 const NALATI = 'nalati-grasslands';
 const program = v.object({...ReturnProgramSchema.entries, script: DecisionScriptsSchema.pipe[2].item, v2: ReturnProjectionV2Schema});
@@ -47,12 +47,13 @@ function inline(row: Guest) {
 const attackInline = frozenModule === undefined ? inline(titan.attack)
   : {...titan.attack, bytes: titan.attack.bytes === '' ? '' : base64(frozenModule), v2: {...titan.attack.v2, bytes: base64(frozenModule)}};
 export const liveTitanInline = {attack: attackInline, wind: inline(titan.wind), fire: inline(titan.wind), rules: attackInline};
-export const liveWildlife = v.parse(WildlifePopulationSchema, liveJson(NALATI, 'actors/wildlife.json'));
+export const liveWildlife = v.parse(WildlifePopulationSchema, liveJson(NALATI, liveWildlifeName(NALATI)));
 const heldProgram = v.object({...program.entries, signal: v.string()});
-/** The spear's held decision guest (signal `polearm`) and the player's stealth rows. */
+/** The spear's held decision guest (signal `polearm`) and the player's stealth rows. HOST-AUDIT HA20 (lane f114-pins2):
+ *  Nalati r27 declares `actors/senses` and ships no `player/stealth`, so its stealth rows are undefined. */
 export function liveHeldMetadata() {
-  return {held: {programs: {polearm: v.parse(v.object({program: heldProgram}), liveJson(NALATI, 'weapons/spear.json')).program}},
-    stealth: v.parse(StealthRowsSchema, liveSection(NALATI, 'player/stealth'))};
+  const stealth = liveSections(NALATI).includes('player/stealth') ? v.parse(StealthRowsSchema, liveSection(NALATI, 'player/stealth')) : undefined;
+  return {held: {programs: {polearm: v.parse(v.object({program: heldProgram}), liveJson(NALATI, 'weapons/spear.json')).program}}, stealth};
 }
 /** The held weapons' decision guest as the spear lends it. */
 const {signal: _signal, ...heldGuest} = liveHeldMetadata().held.programs.polearm;
@@ -75,25 +76,27 @@ const titanFight = v.parse(v.looseObject({king: v.looseObject({page: v.looseObje
   arenaScript: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, 'combat/titan-fight.json'));
 /** The Golden King as the titan fight declares him (client, portal, page, encounter, reward, tuning). */
 export const liveGoldenKing = titanFight.king;
-const wildlifeContacts = v.parse(v.looseObject({groups: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, 'actors/wildlife.json')).groups.contacts;
+const wildlifeContacts = v.parse(v.looseObject({groups: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, liveWildlifeName(NALATI))).groups.contacts;
 const elite = v.parse(v.looseObject({rows: v.looseObject({strikes: v.array(v.looseObject({strike: v.unknown()})), fallbackStrike: v.unknown(), profiles: v.array(v.looseObject({value: v.unknown()}))})}),
   v.parse(v.object({features: v.array(v.looseObject({kind: v.string()}))}), liveSection(NALATI, 'client/plan')).features.find(row => row.kind === 'elite.construct'));
 /** The elite constructs' kernel profiles, as the client plan declares them. */
 export const liveEliteKernels = elite.rows.profiles.map(row => row.value);
 const strike = (index: number): unknown => { const row = elite.rows.strikes[index]; if (row === undefined) throw new Error(`Missing elite strike ${index}`); return row.strike; };
-const sheepGuest = v.parse(v.looseObject({species: v.looseObject({guest: v.looseObject({strike: v.unknown()})})}), liveJson(NALATI, 'actors/sheep.json')).species.guest;
+// HOST-AUDIT HA15 (lane f114-pins2): Nalati r27 ships no species book (`actors/sheep.json`); the balbal's projection is its
+// species row's (`actors/species`), and the strike its contact lands is the one the book's guest carried.
+const balbalRow = v.parse(v.object({rows: v.looseObject({species: v.array(v.looseObject({kind: v.string(), projection: v.optional(v.looseObject({
+  step: v.looseObject({operations: v.array(v.looseObject({kind: v.string(), strike: v.optional(v.unknown())}))})}))}))})}), liveSection(NALATI, 'actors/species')).rows.species.find(row => row.kind === 'balbal');
+const balbalStrike = balbalRow?.projection?.step.operations.find(row => row.kind === 'contact')?.strike;
+if (balbalRow?.projection === undefined || balbalStrike === undefined) throw new Error('Nalati declares no balbal projection');
 const night = v.parse(v.looseObject({contact: v.looseObject({strike: v.unknown()})}), liveJson(NALATI, 'combat/timed-encounters.json'));
 /** Every creature strike profile Nalati declares, by the names the CI21 extract gave them. */
 export const liveStrikeProfiles: Readonly<Record<string, unknown>> = {
-  wolf: wildlifeContacts['pack'], stallion: wildlifeContacts['herd'], balbal: sheepGuest.strike, arrow: night.contact.strike,
+  wolf: wildlifeContacts['pack'], stallion: wildlifeContacts['herd'], balbal: balbalStrike, arrow: night.contact.strike,
   swipe: strike(0), pounce: strike(1), bite: strike(2), stoop: strike(3), captain: elite.rows.fallbackStrike,
   cuts: titanFight.king.page.cuts, sunburst: titanFight.king.page.hazards['sunburst'], beam: titanFight.king.page.hazards['beam'], sand: titanFight.king.page.hazards['sand'],
   spear: titanFight.arenaScript.contacts['spear'], whirl: titanFight.arenaScript.contacts['whirl'], wind: titanFight.arenaScript.contacts['wind'], chain: titanFight.arenaScript.contacts['chain'],
 };
-/** The balbal's live creature guest (actors/sheep.json species.guest). */
-export const liveBalbalGuest = sheepGuest;
-const balbalLook = v.parse(v.looseObject({species: v.looseObject({lookBook: v.looseObject({rows: v.array(v.looseObject({id: v.string(), projection: v.optional(v.unknown())}))})})}),
-  liveJson(NALATI, 'actors/sheep.json')).species.lookBook.rows.find(row => row.id === 'look.nalati.balbal');
-if (balbalLook?.projection === undefined) throw new Error('Nalati declares no balbal projection');
-/** The balbal's live actor projection, as its look book row declares it. */
-export const liveBalbalProjection = balbalLook.projection;
+/** The balbal's live contact strike, as its projection's contact declares it. */
+export const liveBalbalStrike = balbalStrike;
+/** The balbal's live actor projection, as its species row declares it. */
+export const liveBalbalProjection: unknown = balbalRow.projection;

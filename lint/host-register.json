@@ -80,10 +80,10 @@
     {"key":"src/client/game/looks/forestGround.ts","from":{"source":"pending-users","line":82,"selector":"src/client/game/looks/forestGround.ts"},"reason":"deleted by HOST-AUDIT HA12 (lane ha12): no live, staging or preview head names a forest page ground; Pine r33 places its floor as world/scenes placements"}
   ],
   "counts": {
-    "products.single-shard-server-hosts": 10,
-    "products.single-shard-page-features": 18,
-    "products.single-shard-sections": 13,
-    "products.single-shard-file-families": 53
+    "products.single-shard-server-hosts": 3,
+    "products.single-shard-page-features": 12,
+    "products.single-shard-sections": 11,
+    "products.single-shard-file-families": 44
   },
   "rows": [
     {"key":"@wildshard/format/src/format/audio.ts#AudioEntryEnvironmentSchema","verdict":"game","decision":"G571","users":["brasscap-mesa","driftwood-isle","far-reach","glowfen","mirror-salt","mossgate","nalati-grasslands","nine-dragon-stack","open-plot-alien-plain","open-plot-clockwork-canyon","open-plot-coral-drift","open-plot-desert-ruin","open-plot-ember-forge","open-plot-fossil-badlands","open-plot-frostline-peaks","open-plot-jungle-ziggurat","open-plot-lantern-bayou","open-plot-mosslight-ruins","open-plot-night-market","open-plot-patchwork-fairground","open-plot-saltwind-lighthouse","open-plot-sky-harbor","open-plot-sky-race","open-plot-starfall-observatory","open-plot-thin-ice","pine-hollow","sunscar-dunes"],"from":[{"source":"host-bar","line":231,"selector":"format/audio#AudioEntryEnvironmentSchema"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G571 day-one host (test 1 waived), not yet approved one by one (G595)"},

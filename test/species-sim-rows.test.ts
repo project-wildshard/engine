@@ -1,6 +1,6 @@
 // HOST-AUDIT HA15 (lane ha15-3): an encounter's species (the patrol's riders, the arena guest, the slots, the wind elite)
 // comes from its declared species row's `sim` record (format 0.119) and the row's body dims, where a shard shipped it in
-// its own species book (`actors/sheep.json`). The pinned Nalati's book is the reference: the rows give the same intake.
+// its own species book (`actors/sheep.json`). An off build's book was the reference: the rows give the same intake.
 import { expect, test } from 'vitest';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { readEncounterIntake } from '../src/server/game/population/encounterBook';
@@ -9,34 +9,35 @@ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 
 const BOOK = 'actors/sheep.json';
 interface Book { species: { lookBook: { rows: { metadata: { kind: string } }[] } } }
+type Row = ShardFolder['shardfile']['rows']['species'][number];
 
-/** The product with each species row carrying its book record as `sim`, and the book unreadable when `closed`. */
-async function withSimRows(product: ShardFolder, closed: boolean, only?: readonly string[]): Promise<ShardFolder> {
-  const book = await product.json<Book>(BOOK), shardfile = product.shardfile;
-  const species = shardfile.rows.species.map(row => {
-    const metadata = book.species.lookBook.rows.find(entry => entry.metadata.kind === row.kind)?.metadata;
-    return metadata === undefined || (only !== undefined && !only.includes(row.kind)) ? row : { ...row, sim: structuredClone(metadata) };
-  });
-  return { ...product, shardfile: { ...shardfile, rows: { ...shardfile.rows, species } } as typeof shardfile,
-    json: ((name: string) => closed && name === BOOK ? Promise.reject(new Error(`read ${BOOK}`)) : product.json(name)) as ShardFolder['json'] };
-}
-
-test('HA15: every encounter kind\'s intake from its species row equals the book\'s', async () => {
-  const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
-  const kinds = (await product.json<Book>(BOOK)).species.lookBook.rows.map(row => row.metadata.kind);
-  expect(kinds).toEqual(expect.arrayContaining(['ghost-rider', 'golden-king', 'eagle', 'argymaq']));
-  const rows = await withSimRows(product, true);
-  for (const kind of kinds) expect(await readEncounterIntake(rows, [kind])).toEqual(await readEncounterIntake(product, [kind]));
-  expect(await readEncounterIntake(rows, ['ghost-rider', 'horse'])).toEqual(await readEncounterIntake(product, ['ghost-rider', 'horse']));
+// HOST-AUDIT HA15 (lane f114-pins2): the pinned Nalati (r27) is an on build: every species row carries its `sim` record and
+// it ships no species book, so the book-to-rows equivalence (and a row-less kind falling back to the book) has no pinned
+// reference left and is retired; the env-gated test below still checks it against a local off build. What r27 reaches:
+// each kind's intake is its row's record and dims, with no book to open, and a kind no row carries is refused by name.
+test('HA15: every encounter kind\'s intake is its species row\'s record and body dims, with no book shipped', async () => {
+  const product = await loadHeadlessFolder(builtFolder('nalati-grasslands')), rows = product.shardfile.rows.species;
+  expect(product.hasFile(BOOK)).toBe(false);
+  expect(rows.map(row => row.kind)).toEqual(expect.arrayContaining(['ghost-rider', 'golden-king', 'eagle', 'argymaq']));
+  for (const row of rows) {
+    const { sim } = row;
+    if (sim === undefined) throw new Error(`${row.kind} carries no sim record`);
+    if (sim.flight !== undefined) { await expect(readEncounterIntake(product, [row.kind])).rejects.toThrow('Arena has no admitted grounded species'); continue; }
+    const intake = await readEncounterIntake(product, [row.kind]);
+    expect(intake.species).toEqual([sim]);
+    expect(intake.recipes.map(recipe => recipe.variant)).toEqual([...sim.variants, ...sim.spawnOnly ?? []].map(variant => variant.id));
+    for (const recipe of intake.recipes) expect(recipe).toMatchObject({ kind: row.kind, dims: row.dims });
+  }
+  const pair = await readEncounterIntake(product, ['ghost-rider', 'horse']);
+  expect(pair.species.map(row => row.kind)).toEqual(['ghost-rider', 'horse']);
 });
 
-test('HA15: a kind with no sim row still reads the book; an unknown kind is refused', async () => {
+test('HA15: a kind no species row carries is refused by name when the shard ships no book', async () => {
   const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
-  const mixed = await withSimRows(product, false, ['ghost-rider']);
-  expect(await readEncounterIntake(mixed, ['ghost-rider', 'wolf'])).toEqual(await readEncounterIntake(product, ['ghost-rider', 'wolf']));
-  await expect(readEncounterIntake(await withSimRows(product, true, ['ghost-rider']), ['wolf'])).rejects.toThrow(`read ${BOOK}`);
-  await expect(readEncounterIntake(await withSimRows(product, true), ['unicorn'])).rejects.toThrow(`read ${BOOK}`);
-  await expect(readEncounterIntake(await withSimRows(product, false), ['unicorn'])).rejects.toThrow('Arena has no admitted grounded species');
+  await expect(readEncounterIntake(product, ['unicorn'])).rejects.toThrow('Arena has no admitted grounded species');
+  const bare = { ...product, shardfile: { ...product.shardfile, rows: { ...product.shardfile.rows,
+    species: product.shardfile.rows.species.map(({ sim: _sim, ...row }) => row as Row) } } };
+  await expect(readEncounterIntake(bare, ['wolf'])).rejects.toThrow('Arena has no admitted grounded species');
 });
 
 // A local `creatures`-on build (WS_HA15_ON names its folder): every row carries its book record, and the intake the

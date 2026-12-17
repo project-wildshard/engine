@@ -1,8 +1,10 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- Read only the admitted native product and shipped physics module.
 import {readFileSync} from 'node:fs';
+import {requireChapterView} from './fixtures/chapterParts';
 import {expect,test} from 'vitest';
 import * as v from 'valibot';
 import {loadHeadlessFolder} from '../src/server/host/headlessFolder';
+import {serverSavedRecords} from '../src/server/game/quest/serverSavedRecords';
 import {loadRapier} from '../src/shared/engine/physics/rapier';
 import {snapshotSimHost,serializeSimSnapshot} from '../src/shared/engine/sim/snapshot';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
@@ -31,7 +33,7 @@ test('chapter saved reads borrow actual native records and restore without grant
   let restored:Awaited<ReturnType<typeof createNativeProofResident>>|undefined;
   try{
     const owner=owners.get(first.host);if(owner===undefined)throw new Error('Missing installed chapter records');
-    const rows=v.parse(AdventurePersistenceSchema,await product.json('quests/persistence.json'));
+    const rows=v.parse(AdventurePersistenceSchema,await serverSavedRecords(product));
     const field=shard.state.shared.find(row=>row.name===rows.bosses.key);
     if(typeof field?.default!=='string')throw new Error('Missing admitted boss record default');
     const initial:unknown=JSON.parse(field.default);
@@ -40,7 +42,7 @@ test('chapter saved reads borrow actual native records and restore without grant
     const current=v.parse(v.object({records:v.record(v.string(),v.object({kills:v.number()}))}),elite.snapshot()).records;
     expect(owner.elites.read()).toEqual(current);
     expect(()=>install(first.host)).toThrow('unique live native entry');
-    const story=parseChapterStoryPresentation(await product.json('quests/chapters.json'));
+    const story=parseChapterStoryPresentation((await requireChapterView(product)).story);
     const sources=Object.values(story.decision?.observations??{}).map(row=>row.source)
       .filter(source=>'saved'in source&&source.saved.record==='bosses');
     expect(sources.length).toBeGreaterThan(0);

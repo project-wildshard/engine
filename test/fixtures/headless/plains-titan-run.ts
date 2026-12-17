@@ -1,5 +1,6 @@
 // oxlint-disable-next-line import/no-unassigned-import -- The sim's Math goes in before any module body runs.
 import '../../../src/shared/engine/core/portableMathFirst';
+import {requireChapterView} from '../chapterParts';
 // oxlint-disable-next-line import/no-nodejs-modules -- Assert only actual input outcomes and independent native replay.
 import assert from 'node:assert/strict';
 // oxlint-disable-next-line import/no-nodejs-modules -- Read the admitted named product and shipped physics binary.
@@ -158,7 +159,7 @@ try{
       assert.equal(saved.defeated,true);assert.equal(saved.kills,initialKills+1);assert.equal(saved.rewardTaken,false);
       const reward=titan.rewardPrompt();assert.ok(reward);assert.equal(reward.label,rows.reward.prompt);
       assert.ok(reward.position.toArray().every(Number.isFinite));assert.equal(titan.reward(),true);
-      const presentation=parseChapterStoryPresentation(await product.json('quests/chapters.json'));
+      const presentation=parseChapterStoryPresentation((await requireChapterView(product)).story);
       const sources=Object.values(presentation.decision?.observations??{}).map(row=>row.source)
         .filter(ref=>'saved'in ref&&ref.saved.record==='bosses'&&ref.saved.id===rows.definition.id);
       assert.ok(sources.length>0);

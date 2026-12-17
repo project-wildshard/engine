@@ -6,9 +6,19 @@ import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
 import { ReturnModulesSchema, type ReturnModuleRow } from '@wildshard/format/scriptContract';
 import { parse } from 'valibot';
-import { liveBytes, liveJson, livePath, liveSection } from './livePin';
+import { liveBytes, liveJson, liveNames, livePath, liveSection } from './livePin';
+import { tablePagePart } from '../../src/shared/game/quest/tablePageParts';
 const NALATI = 'nalati-grasslands';
-export const carriedQuestRows = parseCarriedQuest(liveJson(NALATI, 'quests/carried.json'));
+// HOST-AUDIT HA19 (lane f114-pins2): the carried quest as the engine reads it (tablePageParts.ts chapterViewParts): its
+// file where the pin ships one, else the quest table's carried row its first chapter view names (Nalati r27)
+function liveCarried(): unknown {
+  if (liveNames(NALATI).includes('quests/carried.json')) return liveJson(NALATI, 'quests/carried.json');
+  const table = liveSection(NALATI, 'quests/quests'), id = (table as { readonly quests?: { readonly chapterViews?: readonly { readonly id: string }[] } }).quests?.chapterViews?.[0]?.id;
+  if (id === undefined) throw new Error('The pin stands no chapter view');
+  const { view } = tablePagePart(table, 'chapterViews', id) as { readonly view: { readonly carried: string } };
+  return tablePagePart(table, 'carriedProps', view.carried);
+}
+export const carriedQuestRows = parseCarriedQuest(liveCarried());
 export const carriedPropFiles = new Map([['models/specimens/quest-prop.bin', liveBytes(NALATI, 'models/specimens/quest-prop.bin')]]);
 const script = parseDecisionScripts([carriedQuestRows.program.script])[0];
 if (script === undefined) throw new Error('Missing live carried quest script');

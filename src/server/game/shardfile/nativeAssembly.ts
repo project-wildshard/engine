@@ -16,7 +16,7 @@ import { NativePopulationField } from '../population/environment';
 import { brainEnvironmentLaw } from '../population/environmentBrain';
 import { brainHuntTrampleLaw } from '../population/huntTrample';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredElites, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, plannedElites, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredElites, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, plannedElites, type PlannedElites, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
 import { lentGroupRunner } from './declaredGroupsStep';
@@ -452,6 +452,11 @@ function eliteRosterInput(product: ShardFolder, plan: Awaited<ReturnType<typeof 
 }
 export async function standingHosts(product: ShardFolder): Promise<readonly NativeAssemblyFeature[]> {
   return (await writtenWorld(product)).features;
+}
+/** HOST-AUDIT HA17 (lane f114-pins2): the elite roster a world stands (`plannedElites`: the plan's `elites`, else the
+ *  `riding.elites` row's fields), or none: what a test reads an elite's kernel rows from, whichever the product writes. */
+export async function standingElites(product: ShardFolder): Promise<PlannedElites | undefined> {
+  return plannedElites(await writtenWorld(product));
 }
 /** HA18 (lane elites-2): the bake's rows a native world reads (its ledges, its spawns), none without a bake: what a test
  *  builds a law's rows from. */

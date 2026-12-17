@@ -6,6 +6,8 @@ import { unresolvedRoots } from '../src/scripts/host-ruler/roots.mjs';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { ENCOUNTERS, NATIVE_ASSEMBLY_ROOT, QUEST_TABLE, nativeAssemblyRoots, folderServerRoots, serverRootsFrom, standHostIds, tableQuestHostIds } from '../src/scripts/host-ruler/server-roots.mjs';
 import { standHostRows } from '../src/shared/game/shardfile/encounterStands';
+import { hasNativeAssembly, standingHosts } from '../src/server/game/shardfile/nativeAssembly';
+import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { tableQuestHosts } from '../src/shared/game/quest/tableServer';
 import { liveSection } from './fixtures/livePin';
 
@@ -118,5 +120,15 @@ describe('product server roots', () => {
     }
     expect(standHostIds(liveSection('pine-hollow', ENCOUNTERS)).length).toBeGreaterThan(0);
     expect(standHostIds(undefined)).toEqual([]);
+  });
+  // HOST-AUDIT (lane f114-pins2): the ruler's host ids are the hosts nativeAssembly.ts stands, on every live pin (Nalati
+  // r27's roster rides in its boot rows, with no server/riding section)
+  test('every live pin\'s measured hosts are the hosts standingHosts stands', async () => {
+    const pins = (JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8')) as { shards: { slug: string }[] }).shards;
+    for (const { slug } of pins) {
+      const dir = builtFolder(slug), product = await loadHeadlessFolder(dir);
+      const stood = hasNativeAssembly(product) ? (await standingHosts(product)).map(row => row.host) : [];
+      expect([...new Set(folderServerRoots(dir, table).hosts)].sort(), slug).toEqual([...new Set(stood)].sort());
+    }
   });
 });

@@ -10,6 +10,7 @@ import {builtFolder} from '../src/test/game/builtFolder';
 import { foldedPlan, withPlanFile } from '../src/test/game/shippedPlan';
 import {createNativeProofResident,prepareFolderPlan as prepareHeadlessRuntime} from '../src/test/game/headlessNative';
 import {prepareNalatiWorld} from './fixtures/plains-world';
+import {patrolRowFiles} from './fixtures/patrolRowFiles';
 import {readPatrolIntake,readPatrolPoses} from '../src/server/game/boss/patrolNative';
 import {canonicalSimDigest} from '../src/test/engine/simState';
 import {AnimalSim} from '../src/shared/engine/entities/AnimalSim';
@@ -28,7 +29,7 @@ test('admitting conditional patrol recipes preserves the complete page-joined in
   const directory=builtFolder('nalati-grasslands'),product=await loadHeadlessFolder(directory),shard=product.shardfile;
   const descriptor=outputDescriptor(shard);if(descriptor===undefined)throw new Error('Missing admitted native inventory');
   const assets=new Map(descriptor.index.files.map(file=>[file.commons===true?`commons:${file.hash}`:file.hash,Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  const input=await readPatrolIntake(product,{rows:'combat/timed-encounters.json',actors:'actors/sheep.json'}),original=JSON.stringify(input);
+  const input=await readPatrolIntake(product,patrolRowFiles(product)),original=JSON.stringify(input);
   const rapier=await loadRapier(readFileSync('public/assets/physics/rapier.wasm')),preparation={shard,assets,rapier,product};
   const before=await createNativeProofResident(preparation,prepareHeadlessRuntime);
   let after:Awaited<ReturnType<typeof createNativeProofResident>>|undefined;
@@ -59,8 +60,10 @@ test('admitting conditional patrol recipes preserves the complete page-joined in
 
 test('patrol contact seats use admitted moving joints and preserve their quiet continuation',async()=>{
   const product=await loadHeadlessFolder(builtFolder('nalati-grasslands'));
-  const [intake,poses,encounters]=await Promise.all([readPatrolIntake(product,{rows:'combat/timed-encounters.json',actors:'actors/sheep.json'}),readPatrolPoses(product,{rows:'combat/timed-encounters.json',actors:'actors/sheep.json',looks:'actors/species-looks.json'}),
-    product.json<unknown>('combat/timed-encounters.json').then(value=>v.parse(TimedEncountersSchema,value))]);
+  // HOST-AUDIT HA15 (lane f114-pins2): the files the patrol row names (r27: its look book, no species book)
+  const files=patrolRowFiles(product);
+  const [intake,poses,encounters]=await Promise.all([readPatrolIntake(product,files),readPatrolPoses(product,files),
+    product.json<unknown>(files.rows).then(value=>v.parse(TimedEncountersSchema,value))]);
   expect(poses.rows.map(row=>[row.kind,row.variant])).toEqual(intake.recipes.map(row=>[row.kind,row.variant]));
   const original=JSON.stringify(poses.rows),wind={x:-.8,z:.6,strength:.5};
   for(const row of poses.rows){

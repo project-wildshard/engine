@@ -9,8 +9,8 @@ import {readNalatiWeaponObservation} from './nalati-weapon-observation';
 import type {NalatiEncounterIntake} from './plains-world';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
 import {leadPlayer} from '@wildshard/engine/sim/leadPlayer';
+import {patrolRowFiles} from './patrolRowFiles';
 
-const SLOTS={step:'nalati.patrol',rows:'combat/timed-encounters.json',actors:'actors/sheep.json',looks:'actors/species-looks.json'} as const;
 export interface NativeNalatiBalbals {readonly law:SlotEncounterLaw<HuntBody,SlotTell>;readonly contacts:()=>number;readonly adoptAdd:(body:HuntBody)=>void}
 export interface NalatiBalbalPreparation {readonly intake:NalatiEncounterIntake;readonly bindings:(host:SimHost,bindings:NativeEliteBindings)=>void;
   readonly closedInputOwner?:(host:SimHost)=>void}
@@ -20,7 +20,7 @@ export function nalatiBalbalsOf(host:SimHost):NativeNalatiBalbals|undefined{retu
 /** The real slot owner (`slotsNative`) on this harness: only what a test
  * reads beside it lives here, the contacts it counts and the arms it holds. */
 export async function prepareNalatiBalbals(preparation:Parameters<PrepareHeadlessRuntime>[0],extra?:NalatiBalbalPreparation):Promise<Awaited<ReturnType<PrepareHeadlessRuntime>>>{
-  const [intake,plan]=await Promise.all([readEncounterIntake(preparation.product,['balbal']),prepareSlots(preparation.product,SLOTS)]);
+  const [intake,plan]=await Promise.all([readEncounterIntake(preparation.product,['balbal']),prepareSlots(preparation.product,{step:'nalati.patrol',...patrolRowFiles(preparation.product)})]);
   if(plan===null)throw new Error('Balbals require their timed slot actors');
   const bindings=new WeakMap<SimHost,NativeEliteBindings>();
   const combined=extra===undefined?intake:{...extra.intake,species:[...intake.species,...extra.intake.species],recipes:[...intake.recipes,...extra.intake.recipes]};

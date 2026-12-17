@@ -274,7 +274,6 @@
   "test/boss-arena-room.test.ts": [],
   "test/grapple-platform.test.ts": [],
   "test/nalati-layout-bake.test.ts": [],
-  "test/stealth-detection.test.ts": [],
   "test/held-weapon-laws.test.ts": [],
   "test/riding-rules.test.ts": ["pine-hollow", "nalati-grasslands"],
   "test/native-startup.test.ts": [

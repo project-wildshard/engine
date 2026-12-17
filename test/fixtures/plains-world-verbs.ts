@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import {requireChapterView} from './chapterParts';
 import {placesWithDiscovery} from '../../src/shared/engine/quest/discovery';
 import {ChapterViewSchema} from '@wildshard/format/questPageComposition';
 import {mountedPlayerOf} from '../../src/server/game/riding/native';
@@ -10,7 +11,7 @@ import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
  * law as the page. No input command can assign a mode, pose or discovered flag. */
 export const prepareHeadlessRuntime:PrepareHeadlessRuntime=async preparation=>{
   const base=await prepareNalati(preparation);
-  const page=v.parse(ChapterViewSchema,await preparation.product.json('quests/content.json'));
+  const page=v.parse(ChapterViewSchema,(await requireChapterView(preparation.product)).content);
   return {...base,install:(host,context)=>{
     base.install(host,context);
     const mounted=mountedPlayerOf(host);if(mounted===undefined)throw new Error('Nalati world verbs require their native movement owner');

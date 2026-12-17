@@ -3,7 +3,7 @@ import { readPouncerSpec, type PouncerLedge, type PouncerSpec } from '../../src/
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import { POUNCER_MEMORY, POUNCER_STATES, POUNCER_VIEWS } from '../../src/server/game/elites/eliteBrain';
 import { readAssemblyInput } from '../../src/server/game/shardfile/nativeAssemblyInput';
-import { bakeRows, standingHosts } from '../../src/server/game/shardfile/nativeAssembly';
+import { bakeRows, standingElites } from '../../src/server/game/shardfile/nativeAssembly';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 
 /**
@@ -34,7 +34,7 @@ export interface PouncerRows {
 
 /** Aqbars' rows a product carries (riding.elites' kernel row and its ledges, the species' head and aggro). */
 export async function productPouncerRows(product: ShardFolder, id = 'aqbars'): Promise<PouncerRows> {
-  const elites = (await standingHosts(product)).find(row => row.host === 'riding.elites');
+  const elites = await standingElites(product);
   if (elites === undefined) throw new Error('No elites');
   type KernelRow = { readonly id: string; readonly lair: PouncerRows['lair']; readonly awareRadius: number; readonly knockdown: PouncerRows['knock']; readonly fallbackStrike: string;
     readonly contacts: readonly { readonly amount: number; readonly strike: string }[]; readonly profile: { readonly pattern: string; readonly spec: unknown } };

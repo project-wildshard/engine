@@ -10,6 +10,7 @@ import { ReturnProgram } from '../../../src/shared/game/population/returnProgram
 import type { Scope } from '../../../src/shared/engine/app/scope';
 import type { SimHost } from '../../../src/server/engine/sim';
 import { builtFolder } from './folder';
+import { productRidingSession } from '../ridingSession';
 
 async function pin(slug: string) {
   const slice = `out/.slices/${slug}`;
@@ -21,9 +22,17 @@ async function pin(slug: string) {
 }
 export const nalatiPin = await pin('nalati-grasslands');
 export const pinePin = await pin('pine-hollow');
-export const NALATI_RIDING = v.parse(v.object({ programs: v.object({ approach: ReturnProgramSchema, breaking: ReturnProgramSchema, riding: ReturnProgramSchema, initial: v.record(v.string(), v.number()), reins: v.unknown() }), taming: v.unknown() }), await nalatiPin.product.json('riding/session.json'));
+export const NALATI_RIDING = v.parse(v.object({ programs: v.object({ approach: ReturnProgramSchema, breaking: ReturnProgramSchema, riding: ReturnProgramSchema, initial: v.record(v.string(), v.number()), reins: v.unknown() }), taming: v.unknown() }), await productRidingSession(nalatiPin.product));
 export const NALATI_RIDING_PROGRAMS = NALATI_RIDING.programs;
-export const admission = v.parse(v.object({ admission: ReturnProgramSchema }), await nalatiPin.product.json('actors/wildlife.json')).admission;
+// HOST-AUDIT HA15/HA17 (lane f114-pins2): the senses' admission program, as the engine reads it: the wildlife file's where it
+// ships one, else the boot rows' (`bootOf(at).admission`, Nalati r27 ships no `actors/wildlife.json`)
+async function admissionRows(product: typeof nalatiPin.product): Promise<unknown> {
+  if (product.hasFile('actors/wildlife.json')) return product.json<unknown>('actors/wildlife.json');
+  const boot = (product.section('server/world') as { readonly boot?: { readonly file?: string } }).boot?.file;
+  if (boot === undefined) throw new Error('The pin names neither its wildlife file nor its boot rows');
+  return product.json<unknown>(boot);
+}
+export const admission = v.parse(v.object({ admission: ReturnProgramSchema }), await admissionRows(nalatiPin.product)).admission;
 export function lendNalatiAdmission(scope: Scope): void { nalatiPin.lend(scope); }
 export function lendNalatiPasture(scope: Scope): void { nalatiPin.lend(scope); }
 export function lendNalatiRiding(scope: Scope): void { nalatiPin.lend(scope); }

@@ -10,7 +10,7 @@ import {snapshotSimHostBytes,serializeSimSnapshot} from '../../../src/shared/eng
 import {runNativeHeadlessTape,type HeadlessTapeObservation} from '../../../src/shared/host/headlessTape';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';
-import {prepareHeadlessRuntime} from '../plains-stealth-native';
+import {prepareHeadlessRuntime,StealthObservationSchema} from '../plains-stealth-native';
 import {nalatiHorsePlainsInputs} from '../../proof/plains/horsePlainsWalk';
 import {beginFolderSession} from './folderSession';
 import {checkedReplayPipeline} from '../../../src/test/game/headless/checkedReplayPipeline';
@@ -20,10 +20,13 @@ import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescr
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
 console.info(JSON.stringify({phase:'prepare-start'}));
+// HOST-AUDIT HA20 (lane f114-pins2): Nalati r27 ships no `player/stealth`, so no Visible/Noticed/Detected reading of the
+// herds; the proof reads the living herds' and packs' own awareness of the player (0 unaware, rising, 1 full), which the
+// real walk earns, fresh inputs reproduce and an earned rising checkpoint continues.
 // FAST-SLOW-TESTS FS7: the first PRELUDE inputs of the real walk cross the bridge and the bank's west shelves, where no
-// herd senses the player (asserted: awareness stays 'none'). The resident walks them unrecorded, then saves; the
-// independent replay worker starts from that save and replays every input from there, through Visible, Noticed and
-// Detected, so the replay no longer re-walks the empty first 3,200 ticks with a full checkpoint per 512.
+// herd senses the player (asserted: awareness stays 'unaware'). The resident walks them unrecorded, then saves; the
+// independent replay worker starts from that save and replays every input from there, through rising and full
+// awareness, so the replay no longer re-walks the empty first 3,200 ticks with a full checkpoint per 512.
 const PRELUDE=3200;
 const directory=builtFolder('nalati-grasslands'),product=await loadHeadlessFolder(directory),descriptor=outputDescriptor(product.shardfile);
 assert.ok(descriptor);
@@ -32,8 +35,8 @@ let replay:Awaited<ReturnType<Awaited<ReturnType<typeof beginFolderSession>>['re
 let session:Awaited<ReturnType<typeof beginFolderSession>>|undefined,restoring:ReturnType<typeof beginFolderSession>|undefined;
 const resident=await createNativeProofResident({product,assets,shard:product.shardfile,
   rapier:await loadRapier(readFileSync('public/assets/physics/rapier.wasm'))},prepareHeadlessRuntime);
-const State=v.object({law:v.object({state:v.string(),threat:v.number(),observation:v.object({threats:v.array(v.object({awareness:v.number(),alert:v.number(),hunting:v.number()}))})}),
-  label:v.string(),hints:v.number()});
+const awareness=(saved:string)=>{const state=v.parse(StealthObservationSchema,JSON.parse(saved));
+  return {...state,state:state.awareness===0?'unaware':state.awareness<1?'rising':'full'};};
 const frames:HeadlessCommand[][]=[],marks:{id:string;tick:number;state:string}[]=[],seen=new Set<string>();
 let checkpoint:string|undefined,checkpointTick=0;
 let stopReplay:(()=>Promise<void>)|undefined;
@@ -47,7 +50,7 @@ try{
   for(let tick=0;tick<PRELUDE;tick++){
     const next=inputs.next();if(next.done===true)throw new Error('The walk must outlast its unrecorded prelude');
     resident.step(next.value);
-    assert.equal(v.parse(State,JSON.parse(read())).law.state,'none','no herd senses the player during the prelude');
+    assert.equal(awareness(read()).state,'unaware','no herd senses the player during the prelude');
   }
   const base=resident.host.state.tick;
   session=await beginFolderSession('nalati-grasslands','nalati-stealth',serializeSimSnapshot(snapshotSimHostBytes(resident.host)));
@@ -87,24 +90,24 @@ try{
     pipeline.check();
     assert.ok(PRELUDE+frames.length<18_000,'the real approach retains its finite input allowance, prelude included');
     frames.push(structuredClone([...commands]));resident.step(commands);
-    const saved=read(),state=v.parse(State,JSON.parse(saved));
-    if(!seen.has(state.law.state)){
-      seen.add(state.law.state);marks.push({id:`awareness-${state.law.state}`,tick:base+frames.length,state:saved});
-      if(state.law.state==='noticed'){
-        assert.equal(state.label,'Noticed');assert.ok(state.law.threat>0&&state.law.threat<1);
-        assert.ok(state.law.observation.threats.some(threat=>threat.awareness>0),'live animals supply the actual rising awareness');
+    const saved=read(),state=awareness(saved);
+    if(!seen.has(state.state)){
+      seen.add(state.state);marks.push({id:`awareness-${state.state}`,tick:base+frames.length,state:saved});
+      if(state.state==='rising'){
+        assert.ok(state.awareness>0&&state.awareness<1);
+        assert.ok([...state.herds,...state.packs].some(value=>value>0),'live animals supply the actual rising awareness');
         checkpoint=serializeSimSnapshot(snapshotSimHostBytes(resident.host));checkpointTick=base+frames.length;
         // FS7: the restored worker starts admitting the earned checkpoint now, beside the rest of the capture.
         restoring=beginFolderSession('nalati-grasslands','nalati-stealth',checkpoint);restoring.catch(()=>undefined);
       }
-      if(state.law.state==='detected'){assert.equal(state.label,'Detected');assert.equal(state.law.threat,1);}
-      await flush(`awareness-${state.law.state}`);
+      if(state.state==='full')assert.equal(state.awareness,1);
+      await flush(`awareness-${state.state}`);
     }
     if(base+frames.length-offset>=512)await flush(`awareness-part-${parts.length}`);
   };
   for(const commands of inputs)await step(commands);
   for(let tick=0;tick<120;tick++)await step([]);
-  assert.ok(seen.has('visible'));assert.ok(seen.has('noticed'));assert.ok(seen.has('detected'));assert.ok(checkpoint);
+  assert.ok(seen.has('unaware'));assert.ok(seen.has('rising'));assert.ok(seen.has('full'));assert.ok(checkpoint);
   assert.equal(leadPlayer(resident.host).health.alive,true);
   const final=read();marks.push({id:'after-real-awareness',tick:base+frames.length,state:final});
   await flush('after-real-awareness');await pipeline.finish();
@@ -129,9 +132,9 @@ try{
   }
   assert.equal(restoredTicks,base+frames.length-checkpointTick);
   const continuation=await replay.verbTapePart({version:1,observe:['nalati.stealth'],segments:[{id:'after-awareness-restore',ticks:1,commands:[]}]});
-  assert.deepEqual(continuation.report.observations[0],report.observations[0],'an earned Noticed checkpoint continues the real herd senses and detection state');
+  assert.deepEqual(continuation.report.observations[0],report.observations[0],'an earned rising checkpoint continues the real herd senses');
   assert.equal(replay.quarantined,false);
-  console.info(JSON.stringify({story:'native-awareness',inputs:frames.length,checkpointTick,states:[...seen],hints:v.parse(State,JSON.parse(final)).hints}));
+  console.info(JSON.stringify({story:'native-awareness',inputs:frames.length,checkpointTick,states:[...seen],awareness:awareness(final).awareness}));
 }finally{
   // Independent cleanup: a failure releasing one owner never skips the next.
   try{await stopReplay?.();}

@@ -5,6 +5,7 @@ import type {HuntBody} from '../../src/server/engine/ai/hunt';
 import type {SimHost} from '../../src/server/engine/sim';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
 import {patrolOf,preparePatrol,readPatrolIntake,type NativePatrol} from '../../src/server/game/boss/patrolNative';
+import {patrolRowFiles} from './patrolRowFiles';
 import {prepareNalatiWorld,type NalatiEncounterIntake,type NalatiWorldLoans} from './plains-world';
 
 export type NativeNalatiPatrol=NativePatrol;
@@ -26,7 +27,7 @@ export async function prepareNalatiPatrol(preparation:Parameters<PrepareHeadless
   observeWeather?:NalatiWorldLoans['observeWeather'],extras?:NalatiPatrolExtras):Promise<Awaited<ReturnType<PrepareHeadlessRuntime>>>{
   const product=preparation.product,assembly=await nalatiNativeAssembly();
   const {constants}=v.parse(v.object({constants:v.object({nativeTaming:v.object({herds:v.string()}),pageElites:v.object({borrowed:v.array(v.unknown())})})}),assembly);
-  const row={step:'nalati.patrol',rows:'combat/timed-encounters.json',actors:'actors/sheep.json',looks:'actors/species-looks.json',herds:constants.nativeTaming.herds,external:constants.pageElites.borrowed};
+  const row={step:'nalati.patrol',...patrolRowFiles(product),herds:constants.nativeTaming.herds,external:constants.pageElites.borrowed};
   const [intake,patrol]=await Promise.all([readPatrolIntake(product,row),preparePatrol(product,row)]);
   const combined=extras===undefined?intake:{...extras.intake,species:[...intake.species,...extras.intake.species],recipes:[...intake.recipes,...extras.intake.recipes]};
   const base=await prepareNalatiWorld(preparation,combined,{...(observeWeather===undefined?{}:{observeWeather}),...(extras===undefined?{}:{observeBindings:extras.bindings})});

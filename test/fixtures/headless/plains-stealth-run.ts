@@ -8,26 +8,23 @@ import * as v from 'valibot';
 import {loadRapier} from '../../../src/shared/engine/physics/rapier';
 import {snapshotSimHost,serializeSimSnapshot} from '../../../src/shared/engine/sim/snapshot';
 import {runNativeHeadlessTape} from '../../../src/shared/host/headlessTape';
-import {StealthRowsSchema} from '@wildshard/format/stealth';
-import type {HeadlessCommand,HeadlessEffect} from '../../../src/shared/host/tickProtocol';
+import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';
-import {prepareHeadlessRuntime} from '../plains-stealth-native';
+import {prepareHeadlessRuntime,StealthObservationSchema as State} from '../plains-stealth-native';
 import {beginFolderSession} from './folderSession';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
+// HOST-AUDIT HA20 (lane f114-pins2): Nalati r27 hides on `actors/senses`. A real walk into the tall grass, the real crouch
+// input and the walk out decide hidden or seen on the senses host; fresh inputs and an earned hidden checkpoint replay it.
 const session=await beginFolderSession('nalati-grasslands','nalati-stealth'),{product,assets}=session;
-const hiddenCover=v.parse(v.number(),v.parse(StealthRowsSchema,product.section('player/stealth')).tuning['hiddenCover']);
 let replay:Awaited<ReturnType<typeof session.ready>>|undefined;
 const resident=await createNativeProofResident({product,assets,shard:product.shardfile,
   rapier:await loadRapier(readFileSync('public/assets/physics/rapier.wasm'))},prepareHeadlessRuntime).catch(async(error:unknown)=>{
   const worker=await session.ready();await worker.dispose();throw error;
 });
-const State=v.object({law:v.object({state:v.string(),cover:v.number(),canCrouch:v.boolean(),latched:v.boolean()}),
-  hints:v.number(),hint:v.string(),label:v.string(),crouching:v.boolean(),grass:v.number()});
-const frames:HeadlessCommand[][]=[],effects:HeadlessEffect[]=[];
-const player=(fields:{crouch?:boolean;sprint?:boolean;forward?:number;jump?:true}={}):HeadlessCommand=>({kind:'player',moveX:0,moveZ:0,yaw:0,commandVersion:1,
-  steer:{keyX:0,keyY:fields.forward??0,stickX:0,stickY:0},...(fields.crouch===undefined?{}:{crouch:fields.crouch}),
-  ...(fields.sprint===undefined?{}:{sprint:fields.sprint}),...(fields.jump===undefined?{}:{jump:fields.jump})});
+const frames:HeadlessCommand[][]=[];
+const player=(fields:{crouch?:boolean}={}):HeadlessCommand=>({kind:'player',moveX:0,moveZ:0,yaw:0,commandVersion:1,
+  steer:{keyX:0,keyY:0,stickX:0,stickY:0},...(fields.crouch===undefined?{}:{crouch:fields.crouch})});
 try{
   const owner=resident.host.adapters.get('nalati.stealth');assert.ok(owner);
   const state=()=>{const saved=owner.snapshot();assert.equal(typeof saved,'string');if(typeof saved!=='string')throw new Error('Missing native stealth state');return v.parse(State,JSON.parse(saved));};
@@ -37,37 +34,39 @@ try{
       const c=Math.cos(command.yaw),s=Math.sin(command.yaw),clamp=(n:number)=>Math.max(-1,Math.min(1,n));
       return {...command,commandVersion:1 as const,steer:{keyX:0,keyY:0,stickX:clamp(command.moveX*c-command.moveZ*s),stickY:clamp(-command.moveX*s-command.moveZ*c)}};
     });
-    frames.push(structuredClone(actual));resident.step(actual);effects.push(...structuredClone(resident.effects));
+    frames.push(structuredClone(actual));resident.step(actual);
   };
   const advance=(ticks:number,commands:readonly HeadlessCommand[]=[]):void=>{for(let tick=0;tick<ticks;tick++)step(commands);};
-  advance(60);assert.equal(state().grass,0);assert.equal(state().law.canCrouch,false);assert.equal(state().hints,0);
+  advance(60);assert.equal(state().grass,0);assert.equal(state().hidden,false);
   runNativeHeadlessTape(resident.host,step,()=>resident.effects,{version:1,observe:[],segments:[{id:'walk-through-camp-gate-to-grass',ticks:3600,commands:[],
     route:[{x:20,z:216},{x:40,z:218},{x:60,z:214},{x:66,z:209.5},{x:60,z:205},{x:45,z:205},{x:34,z:198}]}]});
-  advance(60);assert.equal(state().law.canCrouch,true);assert.equal(state().label,'Visible');assert.equal(state().hints,1);
-  step([{kind:'script',actorId:'nalati.stealth.toggle',value:1}]);advance(12);
-  assert.equal(state().law.latched,true,'the actual crouch disc latches the admitted owner');
-  step([player({jump:true})]);advance(90);assert.equal(state().law.latched,false,'a real jump cancels the latch');
-  advance(180,[player({crouch:true})]);const hidden=state();assert.equal(hidden.crouching,true);assert.equal(hidden.label,'Hidden');
-  assert.ok(hidden.law.cover>=hiddenCover);assert.equal(hidden.hints,1);assert.equal(leadPlayer(resident.host).health.alive,true);
+  advance(60);const standing=state();assert.ok(standing.grass>0,'the walk reaches the real tall grass');
+  assert.equal(standing.crouching,false);assert.equal(standing.hidden,false,'upright in the grass is seen');
+  advance(180,[player({crouch:true})]);const hidden=state();assert.equal(hidden.crouching,true,'the real crouch input crouches the server player');
+  assert.equal(hidden.hidden,true,'crouched in the tall grass is hidden');assert.equal(leadPlayer(resident.host).health.alive,true);
   const checkpoint=serializeSimSnapshot(snapshotSimHost(resident.host)),checkpointTick=frames.length;
-  advance(60,[player()]);assert.equal(state().label,'Visible');
+  advance(60,[player()]);assert.equal(state().crouching,false);assert.equal(state().hidden,false,'standing again is seen');
+  advance(60,[player({crouch:true})]);assert.equal(state().hidden,true,'and crouching again hides');
   runNativeHeadlessTape(resident.host,step,()=>resident.effects,{version:1,observe:[],segments:[{id:'leave-real-grass-through-gate',ticks:2400,commands:[],
     route:[{x:45,z:205},{x:60,z:205},{x:66,z:209.5}]}]});
-  advance(120);assert.equal(state().law.canCrouch,false);assert.equal(state().law.state,'none');assert.equal(state().hints,1);
-  assert.equal(effects.filter(effect=>effect.kind==='hint'&&effect.text===hidden.hint).length,1,'only real entry into grass raises the one-time hint');
-  const suffix=frames.slice(checkpointTick),report=runNativeHeadlessTape(resident.host,commands=>resident.step(commands),()=>resident.effects,
+  advance(120,[player({crouch:true})]);const out=state();assert.equal(out.crouching,true);assert.equal(out.grass,0);
+  assert.equal(out.hidden,false,'crouched outside the grass is seen');
+  const prefix=frames.slice(0,checkpointTick),suffix=frames.slice(checkpointTick),report=runNativeHeadlessTape(resident.host,commands=>resident.step(commands),()=>resident.effects,
     {version:1,observe:['nalati.stealth'],segments:[{id:'after-stealth-walk',ticks:1,commands:[]}]});
+  const seen=(observation:{adapters:readonly {id:string;state:unknown}[]}|undefined)=>observation?.adapters.find(row=>row.id==='nalati.stealth')?.state;
   replay=await session.ready();
   const repeated=await replay.verbTape({version:1,observe:['nalati.stealth'],segments:[
-    {id:'captured-stealth-inputs',ticks:frames.length,commands:[],frames},{id:'after-stealth-walk',ticks:1,commands:[]},
+    {id:'captured-inputs-to-hidden',ticks:prefix.length,commands:[],frames:prefix},
+    {id:'captured-inputs-after-hidden',ticks:suffix.length,commands:[],frames:suffix},{id:'after-stealth-walk',ticks:1,commands:[]},
   ]});
-  assert.deepEqual(repeated.observations.at(-1),report.observations[0],'fresh inputs reproduce grass, threats, crouch state, latch and one-time hint');
+  assert.deepEqual(JSON.parse(String(seen(repeated.observations[0]))),hidden,'fresh inputs reproduce the hidden crouch in the grass');
+  assert.deepEqual(repeated.observations.at(-1),report.observations[0],'fresh inputs reproduce grass, cover, crouch and the herds\' awareness');
   await replay.dispose();replay=undefined;
   const restored=await beginFolderSession('nalati-grasslands','nalati-stealth',checkpoint);replay=await restored.ready();
   const continuation=await replay.verbTape({version:1,observe:['nalati.stealth'],segments:[
-    {id:'release-and-leave-grass',ticks:suffix.length,commands:[],frames:suffix},{id:'after-stealth-walk',ticks:1,commands:[]},
+    {id:'stand-crouch-and-leave-grass',ticks:suffix.length,commands:[],frames:suffix},{id:'after-stealth-walk',ticks:1,commands:[]},
   ]});
-  assert.deepEqual(continuation.observations.at(-1),report.observations[0],'an earned hidden checkpoint retains projected cadence, pending inputs and hint history');
+  assert.deepEqual(continuation.observations.at(-1),report.observations[0],'an earned hidden checkpoint continues the same crouch, cover and world');
   assert.equal(replay.quarantined,false);
-  console.info(JSON.stringify({story:'native-stealth',inputs:frames.length,checkpointTick,cover:hidden.law.cover,hints:state().hints}));
+  console.info(JSON.stringify({story:'native-stealth',inputs:frames.length,checkpointTick,notice:hidden.notice,grass:hidden.grass}));
 }finally{resident.dispose();replay??=await session.ready();await replay.dispose();}

@@ -21,11 +21,12 @@ import { clientWildlife } from '../src/shared/game/population/wildlifeOwner';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
 import { liveWildlife as frozenWildlife } from './fixtures/livePlains';
 const headlessAssembly = { constants: { pageWildlife: frozenWildlife } };
-import { admittedSheepFolder } from './fake/admittedSheep';
+import { admittedSheepFolder, liveHerdFiles } from './fake/admittedSheep';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
-const feature = parseClientPlan({ version: 1, features: [{ kind: 'population.wildlife', file: 'actors/wildlife.json',
-  crowd: { json: 'actors/sheep.json', binary: 'actors/sheep.bin' }, navSteer: true,
+// HOST-AUDIT HA15 (lane f114-pins2): the row names the files Nalati's page herd names (its wildlife rows, crowd body and binary).
+const feature = parseClientPlan({ version: 1, features: [{ kind: 'population.wildlife', file: liveHerdFiles.file,
+  crowd: { json: liveHerdFiles.crowd.json, binary: liveHerdFiles.crowd.binary }, navSteer: true,
   frame: { id: 'orchard.wildlife', after: ['orchard.places'], before: ['engine.creatures.update'] } }] }).features[0];
 
 test('declared wildlife waits for animals, owns one frame and retires its hook', async () => {

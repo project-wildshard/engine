@@ -315,8 +315,6 @@
     "../../test/species-catalogue-entry.test.ts",
     "../../test/specimen-cache-lifetime.test.ts",
     "../../test/specimen-explorer.test.ts",
-    "../../test/stealth-crouch-kernel.test.ts",
-    "../../test/stealth-detection.test.ts",
     "../../test/telemetry-cold-start.test.ts",
     "../../test/telemetry-record.test.mjs",
     "../../test/terrain-triplets.test.ts",

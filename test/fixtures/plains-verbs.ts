@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import {requireChapterView} from './chapterParts';
 import type {SimHost} from '../../src/server/engine/sim';
 import type {HeadlessRuntimeInstallation,PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
 import type {QuestData} from '@wildshard/format/quests';
@@ -22,8 +23,8 @@ const FigureSave=v.array(v.strictObject({id:v.string(),x:finite,y:finite,z:finit
 /** Bind camp readings and the page's same numeric moving-speaker kernel. */
 export const prepareHeadlessRuntime:PrepareHeadlessRuntime=async preparation=>{
   const base=await prepareNalati(preparation);
-  const content=v.parse(ChapterViewSchema,await preparation.product.json('quests/content.json'));
-  const story=parseChapterStoryPresentation(await preparation.product.json('quests/chapters.json'));
+  const content=v.parse(ChapterViewSchema,(await requireChapterView(preparation.product)).content);
+  const story=parseChapterStoryPresentation((await requireChapterView(preparation.product)).story);
   const figures=content.figures;
   if(figures===undefined)throw new Error('Nalati verb readings require admitted figures');
   return {...base,install:(host,context)=>{base.install(host,context);installNalatiMountInputs(host,context);installNalatiReadings(host,context,preparation.shard.quests,content,story);installNalatiChapterObservation(host,story);}};

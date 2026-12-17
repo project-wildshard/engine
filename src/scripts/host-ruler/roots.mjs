@@ -348,9 +348,9 @@ export function folderRoots(dir, plan = clientPlanRoots()) {
 /** HOST-AUDIT (lane f114-pins2): a built product's client-plan rows as clientPlan.ts's `admitClientPlan` stands them: the
  * plan's own rows, then the rows its declared data stands with no plan row naming them, in admitClientPlan's order
  * (withStandPages, withTablePages, withPageHerd, withHeldRows, withStylePainterly, withMoverViews, withSceneDressing,
- * withSetBindings, withSceneBaked, then OF38c's owned `combat.targets`). Only the kind and the options OPTIONS reads are
+ * withSetBindings, withSceneBaked, then OF38c's owned `combat.targets`; withMountSession after the page herd). Only the kind and the options OPTIONS reads are
  * kept faithful. The .mjs cannot import the .ts: test/host-ruler-roots.test.ts checks these kinds against admitClientPlan
- * on every live pin, so a pin that turns on a step this does not mirror (withMountSession) goes red there.
+ * on every live pin, so a pin that turns on a step this does not mirror goes red there.
  * @param {string} dir @returns {Record<string, unknown>[]} */
 export function folderClientFeatures(dir) {
   const shard = json(join(dir, 'shard.json'));
@@ -386,6 +386,12 @@ export function standClientFeatures(features, section) {
   // withPageHerd: the camps' page herd is the wildlife row
   const herd = section('actors/creatures')?.creatures?.herd;
   if (herd !== undefined) out.push({ kind: 'population.wildlife', ...herd });
+  // withMountSession (HA17): the first species mount's session rides as the riding row, and its taming publishes
+  const session = (section('actors/species')?.rows?.species ?? []).find((/** @type {any} */ row) => row.mount?.session !== undefined)?.mount.session;
+  if (session !== undefined) {
+    out.push({ kind: 'riding.session', ...session.owner === undefined ? {} : { owner: session.owner } });
+    if (session.owner !== undefined && session.taming?.publish !== undefined) out.push({ kind: 'taming.entry', riding: session.owner });
+  }
   // withHeldRows: the held cosmetics and the ranged feel stand from their rows
   const cosmetics = !named('held.cosmetics') && section('held/finishes')?.cosmetics !== undefined;
   const feel = !named('held.ranged-feel') && (section('combat/items')?.items?.rows ?? []).some((/** @type {any} */ row) => row.kind === 'weapon' && row.equipment?.rangedFeel !== undefined);

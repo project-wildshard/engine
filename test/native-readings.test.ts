@@ -14,10 +14,14 @@ import { shardLevel } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { nalatiPin } from './fixtures/engine-lift/pins';
+import { productChapterView } from '../src/shared/game/quest/tablePageParts';
 import { installNalatiReadings } from './fixtures/plains-verbs';
-const content=v.parse(ChapterViewSchema,await nalatiPin.product.json('quests/content.json'));
+// HOST-AUDIT HA19 (lane f114-pins2): the chapter view's parts as the engine reads them (its files, else the quest table's rows)
+const view=await productChapterView(nalatiPin.product);
+if(view===undefined)throw new Error('The pin stands no chapter view');
+const content=v.parse(ChapterViewSchema,view.content);
 const peopleRows=content.figures;
-const chapters=await nalatiPin.product.json('quests/chapters.json');
+const chapters=view.story;
 
 test('the elder only grants his authored introduction when the real reading completes in reach',async()=>{
   const rapier=await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));

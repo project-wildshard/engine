@@ -4,7 +4,7 @@ import { readWindDiverSpec, type WindDiverSpec } from '../../src/shared/engine/a
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import { WIND_VIEWS, windPlanRows } from '../../src/server/game/boss/windEliteNative';
 import { readAssemblyInput } from '../../src/server/game/shardfile/nativeAssemblyInput';
-import { standingHosts } from '../../src/server/game/shardfile/nativeAssembly';
+import { standingElites } from '../../src/server/game/shardfile/nativeAssembly';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 
 /**
@@ -39,7 +39,7 @@ export interface WindRows {
 export async function productWindRows(product: ShardFolder): Promise<WindRows> {
   const rows = windPlanRows(product);
   if (rows === null) throw new Error('No wind elite');
-  const elites = (await standingHosts(product)).find(row => row.host === 'riding.elites');
+  const elites = await standingElites(product);
   if (elites === undefined) throw new Error('No elites');
   const { kernels } = await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: WindRows['knock'] }[] }>(product, elites.rows);
   const knock = kernels[0]?.knockdown, species = (product.section('actors/species' as Parameters<ShardFolder['section']>[0]) as { rows: { species: readonly { kind: string; dims: { headRadius: number } }[] } }).rows.species;

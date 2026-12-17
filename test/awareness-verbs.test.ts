@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {expect,test} from 'vitest';
 
-test('real horse-plains inputs earn Noticed and Detected from living herd awareness',()=>{
+test('real horse-plains inputs raise living herd awareness from unaware to full, replayed fresh and from a rising checkpoint',()=>{
   const child=spawnSync(process.execPath,['--import',pathToFileURL(resolve('src/scripts/sim-node-loader.mjs')).href,
     resolve('test/fixtures/headless/plains-awareness-run.ts')],{encoding:'utf8',timeout:175_000});
   console.info(child.stdout);

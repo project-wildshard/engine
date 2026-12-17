@@ -12,7 +12,9 @@ import { folderTarball } from '../src/cook/game/folderTarball';
 import { defaultCookTiers, looseMount, openShardfile, preparedShardHalf } from '../src/cook/game/shardCook';
 import { crowdRigFile } from '../src/client/game/looks/riggedHulls';
 
-const ACTORS = '@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema';
+// HOST-AUDIT HA15 (lane f114-pins2): a species actors file, or a crowd body (Nalati r27's `look/crowd-bodies/sheep.json`),
+// whose `page.world.hull` the page reads the same way
+const ACTORS = new Set(['@wildshard/format/speciesActorsFile#SpeciesActorsFileSchema', '@wildshard/format/speciesActorsFile#CrowdBodySchema']);
 interface IndexRow { readonly kind?: string; readonly path: string; readonly jsonSchema?: { readonly $comment?: string } }
 interface ActorsFile { readonly page?: { readonly world?: { readonly hull?: string | null } } }
 
@@ -21,7 +23,7 @@ function crowdRigs(): { readonly slug: string; readonly folder: string; readonly
   const pins = (JSON.parse(readFileSync('test/pins/shardfiles.json', 'utf8')) as { shards: readonly { slug: string }[] }).shards;
   return pins.flatMap(({ slug }) => {
     const folder = builtFolder(slug), index = JSON.parse(readFileSync(`${folder}/shard.json`, 'utf8')) as { files?: readonly IndexRow[] };
-    const hulls = (index.files ?? []).filter(row => row.kind === 'json' && row.jsonSchema?.$comment === ACTORS).flatMap(row => {
+    const hulls = (index.files ?? []).filter(row => row.kind === 'json' && ACTORS.has(row.jsonSchema?.$comment ?? '')).flatMap(row => {
       const hull = (JSON.parse(readFileSync(`${folder}/${row.path}`, 'utf8')) as ActorsFile).page?.world?.hull;
       return typeof hull === 'string' ? [hull] : [];
     });

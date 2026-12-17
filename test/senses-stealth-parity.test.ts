@@ -1,10 +1,11 @@
-// HOST-AUDIT HA20 (E step): Nalati ported onto `actors/senses` plays as its `player/stealth` host did. From Nalati r19
-// the pinned product ships the port itself: an `actors/senses` tall-grass cover over a baked `look.fields` grass field,
-// beside the `player/stealth` rows. So the same product is opened twice: with its `actors/senses` taken out (the old
-// host: grass meter, crouch law, Hidden state, the bow's x2 from Hidden), and as shipped. With senses declared the old
-// host installs nothing, and the senses host carries it: crouched where the grass reaches the old Hidden cover is a
-// `field` cover, and the x2 is `ambush`. The same player, on the same ticks, in the same grass, is hidden in both, and
-// a shot from hiding deals the same damage.
+// HOST-AUDIT HA20 (E step): Nalati on `actors/senses`. The pinned product (r27) ships an `actors/senses` tall-grass cover
+// over a baked `look.fields` grass field and no `player/stealth` rows: the old stealth host installs nothing, and the
+// senses host carries stealth: crouched where the grass field reaches the cover's `min` is a `field` cover, and the x2 is
+// `ambush`. A walk through the grass hides the crouched player, sees them upright and outside it, and a shot from hiding
+// deals more than a standing one.
+// Retired (lane f114-pins2): the half that opened the product without its senses to compare the old `player/stealth`
+// host's Hidden ticks and hidden-shot damage with the senses host's. From r27 no pinned product ships `player/stealth`,
+// so no pin reaches the law "the senses host hides on the old host's ticks and deals the old host's damage".
 // oxlint-disable-next-line import/no-nodejs-modules -- A world runs the shipped product bytes and physics module.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -26,8 +27,7 @@ const SLUG = 'nalati-grasslands', SENSES = 'actors/senses';
 const GRASS = { x: 34, z: 198 }, RANGE = 3;
 const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
 
-/** The pinned room: as shipped (`senses` undefined), with its `actors/senses` taken out (null, the old host), or with
- *  another `actors/senses` section in its place. */
+/** The pinned room: as shipped (`senses` undefined), or with another `actors/senses` section in its place. */
 async function open(senses?: unknown): Promise<NativeHeadlessResident> {
   const directory = builtFolder(SLUG), loaded = await loadHeadlessFolder(directory), descriptor = outputDescriptor(loaded.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
@@ -35,12 +35,11 @@ async function open(senses?: unknown): Promise<NativeHeadlessResident> {
   let product: ShardFolder = loaded;
   if (senses !== undefined) {
     if (!loaded.has(SENSES)) throw new Error('The pinned product ships no actors/senses');
-    // the server's reader and the product's both hold (or lose) `actors/senses`; a plain copy, as the encounter intake
+    // the server's reader and the product's both hold the other `actors/senses`; a plain copy, as the encounter intake
     // copies a product (its own keys only)
     const sections = descriptor.sections as Map<string, unknown>;
-    if (senses === null) sections.delete(SENSES); else sections.set(SENSES, senses);
-    product = { ...loaded, has: name => name === SENSES ? senses !== null : loaded.has(name),
-      section: ((name: string): unknown => name === SENSES && senses !== null ? senses : loaded.section(name as never)) as ShardFolder['section'] };
+    sections.set(SENSES, senses);
+    product = { ...loaded, section: ((name: string): unknown => name === SENSES ? senses : loaded.section(name as never)) as ShardFolder['section'] };
   }
   return createNativeHeadlessResident({ product, shard: product.shardfile, assets, rapier }, undefined, { room: true });
 }
@@ -110,43 +109,29 @@ function shots(live: NativeHeadlessResident): number[] {
   return [plain, shoot(true)];
 }
 
-test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot deals the same damage', { timeout: 300_000 }, async () => {
-  const old = await open(null);
-  const oldHidden: boolean[] = [];
-  let oldShots: number[];
-  try {
-    const seat = nativeStealthOf(old.host)?.of(leadPlayer(old.host));
-    if (seat === undefined) throw new Error('Without its senses the room has its old stealth host');
-    oldHidden.push(...hiddenTicks(old, () => seat.state() === 'hidden'));
-  } finally { old.dispose(); }
-  const oldShot = await open(null);
-  try { oldShots = shots(oldShot); } finally { oldShot.dispose(); }
-
+test('HA20: Nalati on actors/senses hides the crouched player in the tall grass, and its hidden shot deals more', { timeout: 300_000 }, async () => {
   const ported = await open();
-  let newHidden: boolean[];
+  let hidden: boolean[];
   try {
     expect(nativeStealthOf(ported.host), 'the old host installs nothing once the senses are declared').toBeUndefined();
     expect(installedKeys(ported.host).has('stealth'), 'the senses carry the stealth entry\'s server half').toBe(true);
     const senses = hostWorldSenses(ported.host), lead = leadPlayer(ported.host);
     if (senses === undefined) throw new Error('The ported room has no senses');
-    newHidden = hiddenTicks(ported, () => senses.cover(lead) !== undefined);
+    hidden = hiddenTicks(ported, () => senses.cover(lead) !== undefined);
   } finally { ported.dispose(); }
-  const newShot = await open();
+  const shot = await open();
   let newShots: number[];
-  try { newShots = shots(newShot); } finally { newShot.dispose(); }
+  try { newShots = shots(shot); } finally { shot.dispose(); }
 
-  const was = turns(oldHidden), now = turns(newHidden);
-  console.info(JSON.stringify({ story: 'senses-stealth-parity', old: was, senses: now, oldShots, newShots }));
-  expect(now.length, 'as many hidden spans').toBe(was.length);
-  expect(was.length).toBeGreaterThanOrEqual(4);
-  // the old host decides at 10 Hz over a crouch its walk rules also read at 10 Hz: it follows within two decisions
-  for (const [index, tick] of now.entries()) {
-    const lag = (was[index] ?? Infinity) - tick;
-    expect(lag, `turn ${String(index)} at tick ${String(tick)}`).toBeGreaterThanOrEqual(0);
-    expect(lag).toBeLessThanOrEqual(12);
-  }
-  expect(newShots, 'the standing shot and the shot from hiding deal what they dealt').toEqual(oldShots);
-  expect((newShots[1] ?? 0) / (newShots[0] ?? 1)).toBeGreaterThan(1.5);
+  const now = turns(hidden);
+  console.info(JSON.stringify({ story: 'senses-stealth', senses: now, newShots }));
+  // the walk's legs: crouched into the grass (to tick 1200), upright at its heart (1320), crouched (1440), out of it
+  expect(now, 'into the grass hidden, seen upright, hidden crouched again, seen out of it').toHaveLength(4);
+  expect(hidden[1199], 'hidden crouched at the heart of the grass').toBe(true);
+  expect(hidden.slice(1212, 1320).some(Boolean), 'seen standing in it').toBe(false);
+  expect(hidden[1439], 'hidden crouched again').toBe(true);
+  expect(hidden.at(-1), 'seen once out of the grass').toBe(false);
+  expect((newShots[1] ?? 0) / (newShots[0] ?? 1), 'the shot from hiding is the ambush').toBeGreaterThan(1.5);
 });
 
 test('HA20: a cover row\'s `except: striking` fires for the native held blade: hidden crouched, seen mid-swing, hidden after', { timeout: 300_000 }, async () => {

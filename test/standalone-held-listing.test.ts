@@ -62,8 +62,9 @@ test('a file asked for again while its read runs is read once', async () => {
   const directory = builtFolder('nalati-grasslands'), root = 'https://held.test/shardfiles/nalati-grasslands/', reads = network(directory, root);
   const { product } = await fetchServerFolder(root, await loadRapier(readFileSync('public/assets/physics/rapier.wasm')), undefined, undefined, true);
   if (product === undefined) throw new Error('The worker read no product');
-  const file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === 'actors/sheep.json');
-  if (file === undefined) throw new Error('Nalati names no sheep book');
+  // HOST-AUDIT HA15 (lane f114-pins2): the sheep's crowd body, by the name the camps' page herd gives it (r27 `look/crowd-bodies/<id>`)
+  const name = product.shardfile.creatures.herd?.crowd.json, file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === name);
+  if (file === undefined) throw new Error('Nalati names no sheep crowd body');
   const [first, second] = await Promise.all([folderClosureFile(product, file.hash), folderClosureFile(product, file.hash)]);
   expect(reads.get(file.path)).toBe(1);
   expect(first).toEqual(second);

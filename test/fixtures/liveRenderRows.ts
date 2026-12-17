@@ -5,10 +5,19 @@ import { FixedDrawRowsSchema } from '@wildshard/format/fixedDraws';
 import { MountedSpecimenSeatSchema } from '@wildshard/format/mountedSpecimenRows';
 import { GrassPresentationSchema, type GrassPresentationRows } from '@wildshard/format/fieldPresentation';
 import { fixedDraws } from '../../src/client/game/models/fixedDraws';
-import { liveBytes, liveJson, liveNames } from './livePin';
+import { liveBytes, liveJson, liveNamed, liveNames, liveSection } from './livePin';
 const NALATI = 'nalati-grasslands';
-export const MOUNTED_FIGURE = parse(MountedSpecimenSeatSchema, liveJson(NALATI, 'riding/mounted-figure.json'));
-const book = parse(FixedDrawRowsSchema, liveJson(NALATI, 'models/shape-book.json'));
+// HOST-AUDIT HA17 (lane f114-pins2): the mounted figure as the session holds it: inline on the species mount's session
+// (Nalati r27), else the file the session names
+function mountedFigure(): unknown {
+  if (liveNames(NALATI).includes('riding/mounted-figure.json')) return liveJson(NALATI, 'riding/mounted-figure.json');
+  const species = (liveSection(NALATI, 'actors/species') as { readonly rows: { readonly species: readonly { readonly mount?: { readonly session?: { readonly figure?: unknown } } }[] } }).rows.species;
+  const figure = species.find(row => row.mount?.session !== undefined)?.mount?.session?.figure;
+  if (figure === undefined) throw new Error('The pin rides no mounted figure');
+  return typeof figure === 'string' ? liveJson(NALATI, figure) : figure;
+}
+export const MOUNTED_FIGURE = parse(MountedSpecimenSeatSchema, mountedFigure());
+const book = parse(FixedDrawRowsSchema, liveJson(NALATI, liveNamed(NALATI, 'models/shape-book.json', 'models/fixed-draws/grasslands.json')));
 const files = parse(array(looseObject({file: string()})), book.filter(row => 'file' in row)).map(row => row.file);
 /** The painted shapes the shape book names by file, by their product names. */
 export const SHAPE_BYTES = new Map(files.map(name => [name, liveBytes(NALATI, name)] as const));

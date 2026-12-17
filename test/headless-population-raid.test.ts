@@ -58,8 +58,8 @@ test('Nalati runs its whole population headless from the product: roster, wolves
     expect(born.bodies.every(body => body.state === 'idle' && body.alive)).toBe(true);
     expect(structuredClone(born)).toEqual(born);
     // every saved owner the plan installs, so a host left out fails here; the product's sim reads install first (H18);
-    // from Nalati r19 the rider is the declared mount's (HOST-AUDIT HA17)
-    expect([...live.host.adapters.keys()].filter(id => !id.startsWith('runtime.actor.')).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)).toEqual(['nalati.creatures', 'nalati.elites', 'nalati.raid', 'nalati.taming', 'nalati.trample', 'nalati.weather', 'riding.declared', 'sim-read.nalati.balbal-heights', 'sim-read.nalati.titan-pose']);
+    // from Nalati r19 the rider is the declared mount's (HOST-AUDIT HA17); from r27 the trail is the page's `grass.trail`
+    expect([...live.host.adapters.keys()].filter(id => !id.startsWith('runtime.actor.')).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)).toEqual(['grass.trail', 'nalati.creatures', 'nalati.elites', 'nalati.raid', 'nalati.taming', 'nalati.weather', 'riding.declared', 'sim-read.nalati.balbal-heights', 'sim-read.nalati.titan-pose']);
 
     // AI: stand the player by the den; the pack stalks him, and the dog keeps its own round on the fixed tick
     const journey = runHeadlessJourney(live.host, input => { live.step(input); }, { ticks: 900, start: { x: -125, z: 95, yaw: 0 }, points: [{ x: -125, z: 95 }, { x: -140, z: 90 }] });

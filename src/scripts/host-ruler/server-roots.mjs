@@ -314,6 +314,23 @@ export function standHostIds(section) {
   });
 }
 
+/** Whether a written world's `boot` read (nativeAssemblyInput.ts readAssemblyInput: a value, a product file by name or a
+ * section, then its path) is an object carrying `roster`, as nativeAssembly.ts's bootRoster asks.
+ * @param {string} dir @param {any} shard @param {any} read @param {(name: string) => any} section @returns {boolean} */
+function bootCarriesRoster(dir, shard, read, section) {
+  if (read === undefined) return false;
+  /** @type {any} */
+  let at;
+  if ('value' in read) at = read.value;
+  else if ('file' in read) {
+    const entry = [...Array.isArray(shard.files) ? shard.files : [], ...Array.isArray(shard.admission?.server) ? shard.admission.server : []].find((/** @type {any} */ file) => file.name === read.file);
+    if (entry === undefined) throw new Error(`${dir}: boot file ${read.file} is not in the product`);
+    at = JSON.parse(readFileSync(join(dir, entry.path), 'utf8'));
+  } else at = section(read.section);
+  for (const part of read.path ?? []) at = typeof at === 'object' && at !== null ? at[part] : undefined;
+  return typeof at === 'object' && at !== null && 'roster' in at;
+}
+
 /** Read a built product dir's native host ids, as the engine's `prepareNativeAssembly` stands them: the rows its
  * `server/native-assembly.json` names (shard.json's `admission.server`, as `folderData.ts` reads it), the rows its host
  * sections hold (shard.json's `sections`), the quest rows its quest table's server frame stands (HA19), the plumbing
@@ -337,6 +354,8 @@ export function folderServerRoots(dir, table = nativeAssemblyRoots()) {
   const rows = [...plan.features, ...HOST_SECTIONS.flatMap(name => section(name)?.hosts ?? []), ...questRows.map(host => ({ host })), ...standRows];
   rows.forEach((/** @type {any} */ feature, /** @type {number} */ i) => { if (typeof feature?.host !== 'string') throw new Error(`${dir}: feature ${i} has no host`); });
   const hosts = rows.map((/** @type {any} */ feature) => feature.host);
+  // HOST-AUDIT HA15/HA17: a written world whose boot rows carry a roster stands `riding.roster` (nativeAssembly.ts bootRoster)
+  if (row === undefined && !hosts.includes('riding.roster') && bootCarriesRoster(dir, shard, plan.boot, section)) hosts.push('riding.roster');
   if (quest) for (const host of ['decisions', 'commands']) if (!hosts.includes(host)) hosts.push(host);
   if (plan.bake?.read === 'bake' && !hosts.some(host => host === 'collision' || host === 'collision.pieces')) hosts.push('collision');
   return serverRootsFrom({ slug, hosts }, table);

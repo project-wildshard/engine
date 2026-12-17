@@ -17,7 +17,7 @@ import { expectSame } from './sameWorld';
 
 // HOST-AUDIT HA17 (lane ha17-9): Nalati's elite roster in a room, stood by the `riding.elites` and `riding.elites-ready`
 // host rows and by the plan's `elites` (format 0.119: the same four fields, the readiness standing with them), tick for
-// tick. `declared` moves the pinned product's two rows into server/world's `elites` (the `mounts` on build's own shape);
+// tick. The pinned product (r27, `mounts` on) is the plan's world; the old one has its `elites` moved back into the two rows;
 // `folders` names an off build (rows) and an on build (the plan's). The player stands 16 m off argymaq, the stallion the
 // roster binds to its herd, until he warns and displays his lane, then up close. Every body, the streams, the player, his
 // encounter row and every word said are compared each tick, the whole save every 120. Mid-play a world is saved and stood
@@ -26,17 +26,18 @@ import { expectSame } from './sameWorld';
 let rapier: Rapier | undefined;
 const ID = 'argymaq';
 type Section = Readonly<Record<string, unknown>> & { readonly hosts?: readonly { readonly host: string }[] };
-/** The pinned product with its two elite rows moved to server/world's `elites`: the shape a `mounts` on Nalati writes. */
-/** `keep`: the rows stay too (a world that names its elites twice). */
-export function declaredElites(product: ShardFolder, keep = false): ShardFolder {
-  const riding = product.section('server/riding') as unknown as Section, hosts = riding.hosts ?? [];
-  const row = hosts.find(entry => entry.host === 'riding.elites');
-  if (row === undefined) throw new Error('The pinned product names no riding.elites row');
-  const { host: _host, ...elites } = row as Readonly<Record<string, unknown>>;
-  const moved = { ...riding, hosts: keep ? hosts : hosts.filter(entry => entry.host !== 'riding.elites' && entry.host !== 'riding.elites-ready') };
-  const world = { ...product.section('server/world') as unknown as Section, elites };
+/** Nalati r27 (`mounts` on) writes server/world's `elites`, with no server/riding section. The rows' world is the pinned
+ *  product with them moved back into the `riding.elites` and `riding.elites-ready` host rows a server/riding section held
+ *  (r25's rows, the same four fields). `keep`: the plan's `elites` stay too (a world that names its elites twice). */
+export function rowsElites(product: ShardFolder, keep = false): ShardFolder {
+  const world = product.section('server/world') as unknown as Section, elites = world['elites'];
+  if (elites === undefined) throw new Error('The pinned product declares no elites in server/world');
+  if (product.has('server/riding' as never)) throw new Error('The pinned product still writes a server/riding section');
+  const riding = { version: 1, hosts: [{ host: 'riding.elites', ...elites as Readonly<Record<string, unknown>> }, { host: 'riding.elites-ready' }] };
+  const { elites: _elites, ...without } = world, moved = keep ? world : without;
   return new Proxy(product, { get(target, key, receiver) {
-    if (key === 'section') return (name: string): unknown => name === 'server/riding' ? moved : name === 'server/world' ? world : target.section(name as never);
+    if (key === 'has') return (name: string): boolean => name === 'server/riding' || target.has(name as never);
+    if (key === 'section') return (name: string): unknown => name === 'server/riding' ? riding : name === 'server/world' ? moved : target.section(name as never);
     const value: unknown = Reflect.get(target, key, receiver);
     return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
   } });
@@ -46,7 +47,8 @@ export async function nalati(declared: boolean | 'twice', snapshot?: string, fol
   const directory = folder ?? builtFolder('nalati-grasslands'), loaded = await loadHeadlessFolder(directory), descriptor = outputDescriptor(loaded.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  const product = declared === false ? loaded : declaredElites(loaded, declared === 'twice');
+  // with `folder` an off build names its own rows; the live pin is the plan's world, its rows moved back for the old one
+  const product = folder !== undefined || declared === true ? loaded : rowsElites(loaded, declared === 'twice');
   return createNativeHeadlessResident({ shard: product.shardfile, assets, rapier, product }, snapshot, { room: true });
 }
 const stallionOf = (host: SimHost) => [...host.entities.values()].find(actor => actor.kind === ID && actor.variant === 'stallion') ?? null;

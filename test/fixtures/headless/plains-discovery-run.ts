@@ -1,5 +1,6 @@
 // oxlint-disable-next-line import/no-unassigned-import -- The sim's Math goes in before any module body runs.
 import '../../../src/shared/engine/core/portableMathFirst';
+import {requireChapterView} from '../chapterParts';
 // oxlint-disable-next-line import/no-nodejs-modules -- The native proof checks real arrival and independent replay.
 import assert from 'node:assert/strict';
 // oxlint-disable-next-line import/no-nodejs-modules -- Read the original native physics bytes.
@@ -43,7 +44,7 @@ if(leg==='cave'){
   const placed=await createNativeProofResident({shard,assets,rapier:await loadRapier(readFileSync('public/assets/physics/rapier.wasm')),product},prepareHeadlessRuntime);
   try{
     const player=leadPlayer(placed.host),earlier=new Map<string,number>();
-    const places=v.parse(ChapterViewSchema,await product.json('quests/content.json')).places;
+    const places=v.parse(ChapterViewSchema,(await requireChapterView(product)).content).places;
     for(const id of ENTRY_LEG){
       const row=places.find(place=>place.id===id);assert.ok(row);
       player.position.set(row.x,placed.host.groundHeightAt(row.x,row.z)+.1,row.z);player.velocity.set(0,0,0);player.motor.resetAt(player.position);
@@ -67,7 +68,7 @@ let first:Awaited<ReturnType<typeof createNativeProofResident>>|undefined;
 let stopReplay:(()=>Promise<void>)|undefined;
 try{
   const product=session.product,shard=product.shardfile;
-  const rows=v.parse(ChapterViewSchema,await product.json('quests/content.json')).places;
+  const rows=v.parse(ChapterViewSchema,(await requireChapterView(product)).content).places;
   const rapier=await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   const ids=new Set(rows.map(row=>row.id));assert.ok(ENTRY_LEG.every(id=>ids.has(id)),'the entry leg names real places');
   const target=leg==='all'?rows:leg==='entry'?rows.filter(row=>ENTRY_LEG.includes(row.id)):rows.filter(row=>!ENTRY_LEG.includes(row.id));

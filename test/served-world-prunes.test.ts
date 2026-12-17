@@ -5,7 +5,7 @@ import { DedicatedRoom, FORGET_PAID_MS } from '../src/server/host/dedicated/dedi
 import { serverInput } from './fixtures/dedicated/roomBench';
 
 // SERVER-CELLS SC10 item 6 (J328): a grid cell's world is never rebuilt, so what it keeps per player must not outgrow its live
-// players. A thousand visitors pass through Nalati's room (the King's door, the steppe's trample) while one player stays.
+// players. A thousand visitors pass through Nalati's room (the King's door, the steppe's trail: `grass.trail` from r27) while one player stays.
 const VISITS = 1000;
 
 test('a thousand visits leave each per-player map at its live players\' size', { timeout: 300_000 }, async () => {
@@ -25,13 +25,13 @@ test('a thousand visits leave each per-player map at its live players\' size', {
       host.slots.ledgerDedupe.push(`loot:${body}:boar`); // what a kill would pay them here
       room.book.file({ player: body, grant: 'coins', id: `kill:${String(visit)}`, name: 'coins', amount: 1, pending: false, tick: 0 });
       tick();
-      if (visit === 0) for (const part of ['trample', 'king']) expect(adapter(part), `${part} keeps a visitor while they are here`).toContain(body);
+      if (visit === 0) for (const part of ['trail', 'king']) expect(adapter(part), `${part} keeps a visitor while they are here`).toContain(body);
       link.server.close('left');
     }
     tick();
     expect(host.players.size, 'the one who stayed').toBe(1);
     expect(Object.keys(room.book.snapshot()), 'receipts go with their saves').toEqual(['actor.player']);
-    expect(adapter('trample'), 'no trail kept for anyone gone').not.toMatch(/p\.v\d/u);
+    expect(adapter('trail'), 'no trail kept for anyone gone').not.toMatch(/p\.v\d/u);
     expect(adapter('king'), 'no door kept for anyone gone').not.toMatch(/p\.v\d/u);
     const returner = enter('v7'); host.slots.ledgerDedupe.push('loot:p.v7:boar'); tick(); returner.server.close('left');
     expect(host.slots.ledgerDedupe.filter(row => row.startsWith('loot:p.v')).length, 'a bounce away and back keeps what was paid').toBeGreaterThan(VISITS - 1);

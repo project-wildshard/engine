@@ -2,7 +2,7 @@ import { BRAIN_VERBS, type Brain } from '@wildshard/format/encounterBrain';
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import { HERD_FLAGS, HERD_MEMORY, HERD_VIEWS } from '../../src/server/game/elites/eliteHerdBrain';
 import { readAssemblyInput } from '../../src/server/game/shardfile/nativeAssemblyInput';
-import { standingHosts } from '../../src/server/game/shardfile/nativeAssembly';
+import { standingElites } from '../../src/server/game/shardfile/nativeAssembly';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 
 /**
@@ -22,7 +22,7 @@ export interface HerdRows { readonly states: Readonly<Record<string, number>> }
 
 /** argymaq's rows a product carries (riding.elites' projection row). */
 export async function productHerdRows(product: ShardFolder, id = 'argymaq'): Promise<HerdRows> {
-  const elites = (await standingHosts(product)).find(row => row.host === 'riding.elites');
+  const elites = await standingElites(product);
   if (elites === undefined) throw new Error('No elites');
   const { projections } = await readAssemblyInput<{ readonly projections?: Readonly<Record<string, { readonly states: Readonly<Record<string, number>> }>> }>(product, elites.rows);
   const row = projections?.[id];

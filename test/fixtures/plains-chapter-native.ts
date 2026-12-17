@@ -6,6 +6,7 @@ import {parseChapterStoryPresentation} from '@wildshard/format/questStory';
 import {parseCarriedQuest} from '@wildshard/format/questSteps';
 import {ReturnProgram} from '../../src/shared/game/population/returnProgram';
 import {chapterDecide} from '../../src/shared/game/quest/chapterDecision';
+import {productChapterView} from '../../src/shared/game/quest/tablePageParts';
 import {questObservation} from '../../src/shared/game/quest/questObservation';
 import {commitQuestEffects} from '../../src/shared/game/quest/effects';
 import {nativeTamingOf} from '../../src/server/game/riding/nativeTaming';
@@ -80,9 +81,11 @@ export async function prepareNalatiChapter(preparation:Parameters<PrepareHeadles
     bindings:(host,bindings)=>{kingBindings.set(host,bindings);},closedInputOwner:host=>{
       const check=kingInputs.get(host);if(check===undefined)throw new Error('King input loan lost its entered owner');check();
     }});
-  const content=v.parse(ChapterViewSchema,await product.json('quests/content.json'));
-  const story=parseChapterStoryPresentation(await product.json('quests/chapters.json'));
-  const carried=parseCarriedQuest(await product.json('quests/carried.json'));
+  // HOST-AUDIT HA19 (lane f114-pins2): the chapter view's parts as the engine reads them (its files, else the quest table's rows)
+  const view=await productChapterView(product);if(view===undefined)throw new Error('The pin stands no chapter view');
+  const content=v.parse(ChapterViewSchema,view.content);
+  const story=parseChapterStoryPresentation(view.story);
+  const carried=parseCarriedQuest(view.carried);
   const finite=v.pipe(v.number(),v.finite()),point=v.object({x:finite,y:finite,z:finite});
   const {room}=v.parse(v.object({room:v.object({origin:point,halfWidth:v.pipe(finite,v.minValue(Number.MIN_VALUE)),corridorEnd:finite})}),await product.json('combat/room-entry.json'));
   const king=product.shardfile.quests.quests.find(row=>row.id==='golden-king'),door=king?.steps.find(row=>row.id==='door')?.markers?.[0]?.at;

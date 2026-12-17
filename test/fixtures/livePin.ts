@@ -44,3 +44,27 @@ export function liveMount(slug: string, path: string): unknown {
   if (path.includes('..')) throw new Error(`Not a mount path: ${path}`);
   return JSON.parse(readFileSync(`${product(slug).root}/mounts/${path}`, 'utf8'));
 }
+/** HOST-AUDIT HA15 (lane f114-pins2): a live pin's wildlife population file: `actors/wildlife.json` where it ships it,
+ *  else the file its camps' page herd names (`actors/creatures` `herd.file`; Nalati r27's names move it). */
+export function liveWildlifeName(slug: string): string {
+  if (product(slug).files.has('actors/wildlife.json')) return 'actors/wildlife.json';
+  const file = (liveSection(slug, 'actors/creatures') as { readonly creatures?: { readonly herd?: { readonly file?: string } } }).creatures?.herd?.file;
+  if (file === undefined) throw new Error(`Live pin ${slug} names no wildlife population`);
+  return file;
+}
+/** A live pin's section names. */
+export function liveSections(slug: string): string[] { return [...product(slug).sections.keys()]; }
+/** HOST-AUDIT HA13 (lane f114-pins2): a live pin's dressing tier file, as `world/scenes` names it (Nalati r27's names
+ *  move `world/dressing-phone.json`), else the old name. */
+export function liveDressingName(slug: string, tier: 'phone' | 'desktop'): string {
+  const named = (liveSection(slug, 'world/scenes') as { readonly dressing?: Readonly<Record<'phone' | 'desktop', string>> }).dressing?.[tier];
+  return named ?? `world/dressing-${tier}.json`;
+}
+/** HOST-AUDIT (lane f114-pins2): a live pin file by its old name where the pin still ships it, else the name the pin's
+ *  `names` switch gave the same file (Nalati r27: `world/meadow.json` is `world/population-fields/grasslands.json`). */
+export function liveNamed(slug: string, old: string, renamed: string): string {
+  const files = product(slug).files;
+  if (files.has(old)) return old;
+  if (!files.has(renamed)) throw new Error(`Live pin ${slug} names neither ${old} nor ${renamed}`);
+  return renamed;
+}

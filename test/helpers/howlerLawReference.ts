@@ -3,7 +3,7 @@ import { readHowlerSpec, type HowlerSpec } from '../../src/shared/engine/ai/stal
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import { HOWLER_MEMORY, HOWLER_STATES, HOWLER_VIEWS } from '../../src/server/game/elites/eliteBrain';
 import { readAssemblyInput } from '../../src/server/game/shardfile/nativeAssemblyInput';
-import { standingHosts } from '../../src/server/game/shardfile/nativeAssembly';
+import { standingElites } from '../../src/server/game/shardfile/nativeAssembly';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 
 /**
@@ -25,7 +25,7 @@ export interface HowlerRows { readonly spec: HowlerSpec; readonly lair: { readon
 
 /** Kokbori's rows a product carries (riding.elites' kernel row). */
 export async function productHowlerRows(product: ShardFolder, id = 'kokbori'): Promise<HowlerRows> {
-  const elites = (await standingHosts(product)).find(row => row.host === 'riding.elites');
+  const elites = await standingElites(product);
   if (elites === undefined) throw new Error('No elites');
   type KernelRow = { readonly id: string; readonly lair: HowlerRows['lair']; readonly fallbackStrike: string;
     readonly contacts: readonly { readonly amount: number; readonly strike: string }[]; readonly profile: { readonly pattern: string; readonly spec: unknown } };

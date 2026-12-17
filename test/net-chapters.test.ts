@@ -12,6 +12,7 @@ import { installedKeys } from '../src/server/game/shardfile/installedSides';
 import { featOutcome, type FeatCounterRows } from '../src/shared/game/quest/featCounters';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
+import { serverSavedRecords } from '../src/server/game/quest/serverSavedRecords';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { builtFolder, runtimeAssets } from './fixtures/engine-lift/folder';
 
@@ -117,7 +118,7 @@ test('a room keeps each player\'s adventure records by the page\'s law, and inst
     routes.bonded?.(other, '1');
     host.step();
     // the page: one device's counts, advanced by the same kills and the bond's event
-    const rows = (await (await loadHeadlessFolder(builtFolder('nalati-grasslands'))).json<{ counters: FeatCounterRows }>('quests/persistence.json')).counters, page: Record<string, number> = {}, ports = { read: () => page, write: () => undefined, fact: () => undefined };
+    const rows = (await serverSavedRecords(await loadHeadlessFolder(builtFolder('nalati-grasslands'))) as { counters: FeatCounterRows }).counters, page: Record<string, number> = {}, ports = { read: () => page, write: () => undefined, fact: () => undefined };
     for (let i = 0; i < 6; i++) featOutcome(rows, ports, 'kill', 'wolf');
     featOutcome(rows, ports, 'event', 'tame');
     expect(page, 'six wolves and a bond, on the page').toMatchObject({ wolf5: 5, wolf25: 6, tame: 1 });

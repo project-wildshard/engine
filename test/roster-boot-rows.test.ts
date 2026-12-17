@@ -14,28 +14,28 @@ import { builtFolder } from '../src/test/game/builtFolder';
 import { expectSame } from './helpers/sameWorld';
 
 // HOST-AUDIT HA15/HA17 (lane ha15-6): Nalati's roster is its boot rows' `roster`; the `riding.roster` row read nothing
-// else. The pinned product (r24) with that row dropped, and its habitat at `world/habitats/<id>` (format 0.119, the bake's
-// `owners` naming it), plays its own rows' world tick for tick: every body, the streams, the player, the save at 60,
-// and a world stood again from the rows' save. A boot with no roster stands none; a patrol row naming no species book
-// reads its kinds from their rows, so r24 (whose rows carry none) is refused.
+// else. Its habitat is at `world/habitats/<id>` (format 0.119, the bake's `owners` naming it). A boot with no roster stands
+// none; a patrol row naming no species book reads its kinds from their rows and look books, so a kind they do not carry is
+// refused. HOST-AUDIT HA15 (lane f114-pins2): the pinned Nalati (r27) ships exactly that (no `server/riding` section, the
+// habitat at its home, a patrol row naming no species book), so the r24-with-its-row-dropped equivalence has no pinned
+// reference left and is retired; r27's own rows stand the roster, play, save and stand again tick for tick.
 const HABITAT = 'world/habitats/grasslands.json', OLD_HABITAT = 'sim/population-metadata.json';
 type Section = Readonly<Record<string, unknown>> & { readonly hosts?: readonly Readonly<Record<string, unknown>>[] };
 let rapier: Rapier | undefined;
 
-/** The pinned product as a `mounts` and `creatures` on Nalati writes it: no roster row, the habitat under its home. */
-function moved(product: ShardFolder, { boot = true, patrol = false }: { readonly boot?: boolean; readonly patrol?: boolean } = {}): ShardFolder {
-  const at = (name: string): string => name === HABITAT ? OLD_HABITAT : name;
+/** The pinned product with no boot roster (`boot: false`), or with the patrol riders' species row naming no look book
+ *  (`rider`). */
+function moved(product: ShardFolder, { boot = true, rider }: { readonly boot?: boolean; readonly rider?: string } = {}): ShardFolder {
   const section = (name: string): unknown => {
     const rows = product.section(name as never) as unknown as Section;
-    if (name === 'server/riding') return { ...rows, hosts: (rows.hosts ?? []).filter(row => row['host'] !== 'riding.roster') };
-    if (name === 'server/patrol' && patrol) return { ...rows, hosts: (rows.hosts ?? []).map(({ actors: _actors, ...row }) => row) };
-    if (name !== 'server/world') return rows;
-    const bake = rows['bake'] as Readonly<Record<string, unknown>>;
-    return { ...rows, bake: { ...bake, owners: { file: HABITAT } }, ...boot ? {} : { boot: { value: { phases: [], hunt: {} } } } };
+    if (name !== 'server/world' || boot) return rows;
+    return { ...rows, boot: { value: { phases: [], hunt: {} } } };
   };
+  const shardfile = rider === undefined ? product.shardfile : { ...product.shardfile, rows: { ...product.shardfile.rows,
+    species: product.shardfile.rows.species.map(row => { if (row.kind !== rider) return row; const { book: _book, ...rest } = row; return rest as typeof row; }) } };
   return new Proxy(product, { get(target, key, receiver) {
     if (key === 'section') return section;
-    if (key === 'file' || key === 'json' || key === 'hasFile') return (name: string) => (target[key] as (name: string) => unknown).call(target, at(name));
+    if (key === 'shardfile') return shardfile;
     const value: unknown = Reflect.get(target, key, receiver);
     return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
   } });
@@ -52,34 +52,37 @@ const save = (host: SimHost): string => serializeSimSnapshot(snapshotSimHostByte
 const observe = ({ host }: NativeHeadlessResident) => ({ tick: host.state.tick, bodies: [...host.entities].map(([id, body]) => [id, body.snapshot()]),
   rng: host.rng.snapshot(), feet: leadPlayer(host).position.toArray() });
 
-test('HA15/HA17: the boot rows stand the roster in its row\'s place; the habitat reads from its home', async () => {
+test('HA15/HA17: the boot rows stand the roster with no roster row; the habitat reads from its home', async () => {
   const product = await loadHeadlessFolder(builtFolder('nalati-grasslands')), rows = (await standingHosts(product)).map(row => row.host);
+  expect(product.has('server/riding' as never)).toBe(false);
   expect(rows).toContain('riding.roster');
-  expect((await standingHosts(moved(product))).map(row => row.host)).toEqual(rows);
   expect((await standingHosts(moved(product, { boot: false }))).map(row => row.host)).toEqual(rows.filter(host => host !== 'riding.roster'));
-  expect(await moved(product).json(HABITAT)).toEqual(await product.json(OLD_HABITAT));
+  expect((product.section('server/world' as never) as unknown as { bake: { owners: unknown } }).bake.owners).toEqual({ file: HABITAT });
+  expect(product.hasFile(OLD_HABITAT)).toBe(false);
+  expect(product.hasFile(HABITAT)).toBe(true);
+  expect(await product.json(HABITAT)).toBeTypeOf('object');
 });
 
-test('HA15/HA17: r24 without its roster row plays its own world tick for tick, saved and stood again', async () => {
-  const old = await nalati(false), plan = await nalati({});
+test('HA15/HA17: the rows\' world, saved and stood again, plays tick for tick', async () => {
+  const world = await nalati(false);
   let stood: NativeHeadlessResident | undefined;
   try {
     for (let tick = 1; tick <= 120; tick++) {
-      for (const world of [old, plan, ...stood === undefined ? [] : [stood]]) world.host.step();
-      const a = observe(old);
-      expectSame(observe(plan), a, `tick ${String(tick)}`);
-      if (stood !== undefined) expectSame(observe(stood), a, `stood ${String(tick)}`);
+      for (const each of [world, ...stood === undefined ? [] : [stood]]) each.host.step();
+      if (stood !== undefined) expectSame(observe(stood), observe(world), `stood ${String(tick)}`);
       if (tick === 60) {
-        expect(save(plan.host), 'save at 60').toBe(save(old.host));
-        stood = await nalati({}, save(old.host));
-        expect(save(stood.host), 'stood as saved').toBe(save(old.host));
+        stood = await nalati(false, save(world.host));
+        expect(save(stood.host), 'stood as saved').toBe(save(world.host));
       }
     }
-    expect(old.host.entities.size).toBeGreaterThan(20);
-  } finally { stood?.dispose(); plan.dispose(); old.dispose(); }
+    expect(world.host.entities.size).toBeGreaterThan(20);
+  } finally { stood?.dispose(); world.dispose(); }
   // lane f114: about 6 s here, but over 30 s on a loaded CI shard (afb2c5165, tests (7)); 50 s stays under the 60 s file cap
 }, 50_000);
 
 test('HA15: a patrol row naming no species book needs its kinds on their rows', async () => {
-  await expect(nalati({ patrol: true })).rejects.toThrow('names no species book');
+  const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
+  const rider = (await product.json<{ patrol: { actors?: { kind: string } } }>('combat/timed-encounters.json')).patrol.actors?.kind;
+  if (rider === undefined) throw new Error('Nalati\'s patrol declares no riders');
+  await expect(nalati({ rider })).rejects.toThrow('names no species book');
 });
