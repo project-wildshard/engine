@@ -50,8 +50,6 @@ export function resolveFenceReads(reads: FenceReads, files: readonly IndexFile[]
   for (const identity of reads.files) { const hash = byIdentity.get(identity); if (hash === undefined) unresolved.push(identity); else hashes.add(hash); }
   return {hashes, unresolved};
 }
-/** The identity a recording keeps for a file: its first (most stable) one. */
-export function fenceReadIdentity(identities: ReadonlyMap<string, readonly string[]>, hash: string): string | undefined { return identities.get(hash)?.[0]; }
 /** Every identity a recording keeps for a file, so a later split of a shared file (two rows naming one hash) leaves an
  *  entry that no longer resolves to the same file, and the build refuses it as stale (sp-x8's review). */
 export function fenceReadAliases(identities: ReadonlyMap<string, readonly string[]>, hash: string): readonly string[] { return identities.get(hash) ?? []; }

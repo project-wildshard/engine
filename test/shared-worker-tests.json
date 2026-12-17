@@ -341,7 +341,6 @@
  "test/baked-placement-poses.test.ts",
  "test/binary-source-banks.test.ts",
  "test/binary-source-file-only.test.ts",
- "test/boot-pack-parts.test.ts",
  "test/boot-product-totals.test.ts",
  "test/boot-smoke-partition.test.ts",
  "test/boot-title-preparation.test.ts",

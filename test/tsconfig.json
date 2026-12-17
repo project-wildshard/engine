@@ -242,7 +242,6 @@
     "../src/scripts/app-build/basis.ts",
     "../src/scripts/phone-loading/post-control.ts",
     "../src/scripts/phone-loading/model.ts",
-    "../src/scripts/app-build/audioPacks.ts",
     "../src/scripts/app-build/writtenBundle.ts",
     "../vite.config.ts",
     "../src/scripts/app-build/bootModules.ts",

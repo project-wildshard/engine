@@ -50,11 +50,6 @@ const WORLD_EVERY = 15;
 type Condition = QuestCondition;
 const isCondition = (value: object): value is Condition => Object.keys(value).every(key => key === 'all' || key === 'any' || key === 'none' || key === 'world');
 
-/** Whether a quest row reads the world anywhere (a `world` part, a step fail or goal). */
-export function tableReadsWorld(data: QuestData): boolean {
-  return JSON.stringify([data.quests, data.triggers, data.dialogue]).includes('"world":{') || data.quests.some(q => q.steps.some(step => step.fail !== undefined || step.goal !== undefined));
-}
-
 /** The quest rows with each condition's world part lowered to its derived flag, and the parts by flag. */
 export function lowerQuestWorlds(data: QuestData): { readonly data: QuestData; readonly worlds: ReadonlyMap<string, QuestWorld> } {
   const keys = new Map<string, string>(), worlds = new Map<string, QuestWorld>();

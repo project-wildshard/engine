@@ -66,3 +66,25 @@ can go." Old browser saves keep migrating until 2027-01-16.
   (aim-assist, cascade-cull and client-script-bridge values,
   grid-ledger-index and its recorded sequence). The motor file keeps
   its one test that reads engine sources, not the old copy.
+
+## The rest of the safe and check rows
+
+- Dependencies: the seven pglite extensions nothing loads and
+  `@valibot/to-json-schema`, which engine never imports (the format
+  package brings its own), removed with `pnpm remove --lockfile-only`.
+- Exports nothing reads, in engine or its consumers: nine one-liners
+  and `tableReadsWorld`. Kept: the page view source lists (they carry
+  the doc shard authors read), `hostClimateProgram` (a shard probe
+  imports it by path), `attachClassicDepth`, `libraryLights`,
+  `librarySocket` and `SLAB_FACINGS` (named in docs), `coinsFor` (its
+  file's doc and imports hang on it), and the merge `.d.ts` types.
+- Test-only modules: `legacySlotMigration.ts`, `boot-pack-parts.mjs`
+  and `app-build/audioPacks.ts`, each reached only from its own test,
+  with that test and its export key. Kept: `release-report.mjs`,
+  `ship-zone-entry.mjs`, `memory/vertex-census.mjs` and
+  `memory/iphone/warm-return.mjs` (hand-run tools with a usage line),
+  `gen-api.mjs` (the hand-run doc generator), `blenderArea.ts` (sdk's
+  blender export loads it by path), `shard-net-lines.mjs`,
+  `readinessEdges.ts`, `approachFolderInputs.ts` and
+  `entryReadPrefetch.ts` (their tests are shared with live modules, so
+  removing them means reworking those tests).

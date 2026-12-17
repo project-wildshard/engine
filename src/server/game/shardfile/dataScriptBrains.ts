@@ -10,10 +10,6 @@ import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { ScriptBrainPorts } from '@wildshard/engine/ai/scriptBrain';
 import { bindCreatureSenses } from './creatureSenses';
 
-/** The observation slots a data brain reads after the ten fixed ones (in order): the nearest player's offset x and z,
- *  its distance, whether this creature's senses notice it (1 or 0; 1 when the species has no senses), whether it is
- *  alive (1 or 0), and this creature's own health as a 0 to 1 fraction. */
-export const DATA_BRAIN_OBSERVATIONS = ['dx', 'dz', 'distance', 'noticed', 'alive', 'health'] as const;
 
 /** The engine's script-brain port for a data-only shard, or undefined when no spawn runs a script brain. */
 export function dataScriptBrains(rows: Shardfile['rows'], spawns: Shardfile['creatures']['spawns'], brains: Shardfile['creatures']['brains']):

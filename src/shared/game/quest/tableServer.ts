@@ -9,8 +9,6 @@ import { QuestTableServerSchema, type QuestTableServer } from '@wildshard/format
 type TableRows = { readonly quests?: Readonly<Record<string, readonly unknown[] | undefined>> } | undefined;
 /** The server row's parts, without its id. */
 export type QuestServerParts = Omit<QuestTableServer, 'id'>;
-/** HOST-AUDIT HA19 (lane quest-wasm-3): the row's quest secret. */
-export type QuestServerSecret = NonNullable<QuestTableServer['secret']>;
 /** What a chapter director's rows carry that the server keeps: its actions by event key. */
 interface DirectorRows { readonly actions: Readonly<Record<string, readonly { readonly kind: string }[]>> }
 

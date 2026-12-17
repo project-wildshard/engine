@@ -40,5 +40,3 @@ export function saveDesktopMedium(medium: boolean): void {
 export function savedDesktopMedium(): boolean {
   try { return slot.read() === 'medium'; } catch { return false; }
 }
-/** Tests only. */
-export function resetDesktopMedium(): void { atBoot = undefined; }

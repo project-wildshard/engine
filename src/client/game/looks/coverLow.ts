@@ -41,5 +41,3 @@ export function coverLowOn(): { reach: number; keep: number } {
   picked = coverLow({ reach, keep }, phoneLow);
   return picked;
 }
-/** Tests: set or forget the page's pick. */
-export function resetCoverLow(value?: { reach: number; keep: number }): void { picked = value; }

@@ -24,8 +24,6 @@ import { wirePage } from '../shardfile/wirePage';
 type DeclaredQuest = Shardfile['quests']['quests'][number];
 /** A step's declared landing (format 0.56). */
 export type QuestFeedback = NonNullable<DeclaredQuest['steps'][number]['feedback']>;
-/** A quest's declared payoff (format 0.56). */
-export type QuestPayoff = NonNullable<NonNullable<DeclaredQuest['onComplete']>['payoff']>;
 export type LandingSound = NonNullable<QuestFeedback['sound']>;
 
 /** What the reader borrows from the entered page: never a cursor, a save or a flag write of its own. */

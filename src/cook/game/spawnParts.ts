@@ -35,7 +35,7 @@ export const PART_TARGET_BYTES = 9_000_000;
  *  pass the manifest's 128 parts. */
 export const WHOLE_PART_LIMITS: PartLimits = {max: PART_BYTES, target: PART_TARGET_BYTES};
 /** S12e: what a phone entry reads goes in parts of at most 4 MiB, about 3 MiB on average, the boot pack's own cap
- *  (`boot-pack-parts.mjs` PART_MAX). Measured on one zone rev2 with the phone tier on: a one-texture edit re-downloads
+ *  (the 4 MB pack part cap). Measured on one zone rev2 with the phone tier on: a one-texture edit re-downloads
  *  3.28 MB of phone parts on average (9.19 MB at 12 MB, 3.77 at 5 MB), for 45 phone parts instead of 17 and the same
  *  wire bytes (69.24 MB against 69.20). */
 export const PART_LIMITS: PartLimits = {max: 4 << 20, target: 3 << 20};
