@@ -1,0 +1,100 @@
+diff --git a/project/journal/2026-12-16-ha13-3-bind-delete.md b/project/journal/2026-12-16-ha13-3-bind-delete.md
+index 0c30f2d6ee4f4db759322104d462da9b50a5e0e8..88f9808cddebe5c68bea151d1b63c0b0fc30c3ea 100644
+--- a/project/journal/2026-12-16-ha13-3-bind-delete.md
++++ b/project/journal/2026-12-16-ha13-3-bind-delete.md
+@@ -4,3 +4,6 @@ With the format's `world.bind-sets` kind deleted, the binding row the
+ engine stands from a sets `bind` is typed here (`BindSetsRow`), as the
+ dressing row was. Not applied: it goes with the format delete, after
+ Driftwood's upload with `scenes` on.
++
++The baked row goes the same way (`BakedRow`, over the format's
++`BakedTilesRow`): the format deletes `world.baked` too.
+diff --git a/src/client/game/shardfile/scene-baked-row.test.ts b/src/client/game/shardfile/scene-baked-row.test.ts
+index f91b26ee27aeccad306e4572d07d4f9f3ae52f78..bb0aebd5b6632b6e7769fd4fcc80f4358b57ba72 100644
+--- a/src/client/game/shardfile/scene-baked-row.test.ts
++++ b/src/client/game/shardfile/scene-baked-row.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, test, vi } from 'vitest';
+ import { Scope } from '@wildshard/engine/app/scope';
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++import type { BakedRow, EngineFeatureRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ import type { ShardContext } from '../shard/context';
+ import { legacyDouble } from '@wildshard/engine/test/FakeGame';
+ import { installClientPhase, pageHomes } from './clientPlan';
+@@ -10,11 +10,10 @@ import { declaredBakedRows, withSceneBaked } from './sceneBakedRow';
+ // HOST-AUDIT HA13 (ha13-3): `world/scenes`' declared `bakedTiles` (format 0.118) stand the baked feature with no
+ // `world.baked` plan row, as the scene's dressing tiers stand the dressing. This compares the installed rows, what the
+ // baked step is handed and what a native world build reads, from either source, call by call.
+-type BakedRow = Extract<ClientFeatureRow, { kind: 'world.baked' }>;
+ const row = { id: 'isle', glb: { file: 'world/isle.glb' }, tiles: { phone: 'p_', desktop: 'd_' }, look: 'isle.ground', drop: 0, meshPrefix: '',
+   sky: true, toonDay: false, lightmaps: [], sun: null, instances: null } as unknown as BakedRow['rows'][number];
+-const named = { kind: 'world.baked', rows: [row] } as const satisfies ClientFeatureRow;
+-const updates = { kind: 'world.updates', rows: [] } as unknown as ClientFeatureRow;
++const named = { kind: 'world.baked', rows: [row] } as const satisfies EngineFeatureRow;
++const updates = { kind: 'world.updates', rows: [] } as unknown as EngineFeatureRow;
+ const product = (bakedTiles: unknown) => ({ has: (name: string) => name === 'world/scenes', section: () => ({ version: 1, steps: [], bakedTiles }) });
+ 
+ test('scene baked rows stand the baked row; none stands nothing; both refuse', () => {
+@@ -29,7 +28,7 @@ test('a native world build reads the same rows from either source', () => {
+   expect(declaredBakedRows({ features: [] }, product([row]))).toEqual([row]);
+ });
+ 
+-async function handed(features: readonly ClientFeatureRow[], bakedTiles: unknown): Promise<unknown[]> {
++async function handed(features: readonly EngineFeatureRow[], bakedTiles: unknown): Promise<unknown[]> {
+   const scope = new Scope('scene-baked-row'), log: unknown[] = [];
+   const folder = { slug: 'one', shardfile: { runtime: null, budgets: { tier: 'small' } } } as unknown as ShardContext['product'];
+   const spy = vi.spyOn(baked, 'installClientBakedTiles').mockImplementation((_ctx, feature) => { log.push(feature); return Promise.resolve(); });
+diff --git a/src/client/game/shardfile/sceneBakedRow.ts b/src/client/game/shardfile/sceneBakedRow.ts
+index 191c4143cd1cee6d41ba7a6b7e2cfde8a8f2b3e3..63f98f69b01af9bd29595e9557cba3966b9da663 100644
+--- a/src/client/game/shardfile/sceneBakedRow.ts
++++ b/src/client/game/shardfile/sceneBakedRow.ts
+@@ -1,10 +1,9 @@
+ // HOST-AUDIT HA13 (lane ha13-3): a shard's baked tiles are `world/scenes`' declared `bakedTiles` rows (format 0.118). They
+ // install as the baked feature with no `world.baked` plan row, as the scene's dressing tiers install the dressing
+-// (`withSceneDressing`). Read loosely: the engine pins a format whose scenes have no `bakedTiles`. Once the format deletes
+-// the kind, the row is the engine's own.
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++// (`withSceneDressing`). The format's `world.baked` kind is deleted (lane ha13-3's delete); the row is the engine's own
++// (`BakedRow`).
++import type { BakedRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ 
+-type BakedRow = Extract<ClientFeatureRow, { kind: 'world.baked' }>;
+ /** A product as far as this reads it. */
+ interface ScenesSource { readonly has: (name: 'world/scenes') => boolean; readonly section: (name: 'world/scenes') => unknown }
+ 
+diff --git a/src/shared/game/shardfile/engineFeatureRow.ts b/src/shared/game/shardfile/engineFeatureRow.ts
+index 1521d52d851be51e45c31a56b079d97a94a31116..07baf971fd2cde53436c35eeb1e2dae743cee65b 100644
+--- a/src/shared/game/shardfile/engineFeatureRow.ts
++++ b/src/shared/game/shardfile/engineFeatureRow.ts
+@@ -2,6 +2,7 @@
+ // `quest.composition` and `quest.spawns` from the plan (its quest-kinds delete), `ClientFeatureRow` has neither kind,
+ // yet the engine still installs a quest page as these two rows; so they are typed here, not borrowed from the plan.
+ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++import type { BakedTilesRow } from '@wildshard/format/bakedTiles';
+ 
+ /** HOST-AUDIT HA19 (lane quest-page, format 0.118): a page row's entry, what its plan rows held. */
+ export interface PageEntry {
+@@ -18,16 +19,19 @@ export type DerivedPageRow = DerivedCompositionRow | DerivedSpawnsRow;
+ /** HOST-AUDIT HA13 (lane ha13, S12): the dressing, which the engine stands from `world/scenes`' declared tiers; the format's
+  *  fieldless `world.dressing` kind is deleted, so the row is the engine's own. */
+ export interface DressingRow { readonly kind: 'world.dressing' }
++/** HOST-AUDIT HA13 (lane ha13-3): the baked tiles, which the engine stands from `world/scenes`' `bakedTiles`; the format's
++ *  `world.baked` kind is deleted, so the row is the engine's own. */
++export interface BakedRow { readonly kind: 'world.baked'; readonly rows: readonly BakedTilesRow[] }
+ /** HOST-AUDIT HA13 (lane ha13-3): the named-place binding, which the engine stands from a `world.sets` row's `bind`; the
+  *  format's `world.bind-sets` kind is deleted, so the row is the engine's own. */
+ export interface BindSetsRow { readonly kind: 'world.bind-sets'; readonly placed: readonly string[]; readonly groups: readonly { readonly id: string; readonly placed: readonly string[] }[]; readonly quest?: string }
+ /** A plan row as the engine reads it: every plan kind but the two derived ones, which only a table page stands. */
+-export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] }>;
+-/** The rows the engine installs: the plan's, the derived page rows, the dressing and the binding. */
+-export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow;
++export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] | BakedRow['kind'] }>;
++/** The rows the engine installs: the plan's, the derived page rows, the dressing, the binding and the baked tiles. */
++export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow;
+ /** A row as an installer takes it: any parsed plan row or a derived page row. At the format's quest-kinds delete it is
+  *  `EngineFeatureRow`; before it, a plan's own page rows still parse, and the plan's admission refuses them. */
+-export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow;
++export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow;
+ const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns']);
+ /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
+ export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }

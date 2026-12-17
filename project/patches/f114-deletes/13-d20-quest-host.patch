@@ -1,0 +1,12 @@
+diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
+index d544409b38618bbf2a70487b34963f3cfdf87165..ef6cbb387eaf8ab2956087495669a0cc1e118011 100644
+--- a/src/scripts/host-ruler/roots.mjs
++++ b/src/scripts/host-ruler/roots.mjs
+@@ -32,7 +32,6 @@ export const SECTION_HOSTS = Object.freeze({
+   'server/plan': ['src/server/game/shardfile/serverPlan.ts#serverPlan'],
+   // FORMAT-PRUNE FP16/FP21 (format 0.74.1): each primitive family's server hosts and a native world's own settings, read
+   // by the native assembly (nativeAssembly.ts HOST_SECTIONS and WORLD_SECTION).
+-  'server/quest': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
+   'server/riding': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
+   'server/boss': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
+   'server/patrol': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],

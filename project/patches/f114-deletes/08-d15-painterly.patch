@@ -1,0 +1,161 @@
+diff --git a/project/journal/2026-12-15-ha7-2-painterly-delete.md b/project/journal/2026-12-15-ha7-2-painterly-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..05a0c55719047371b08c47d622dfa7fc37dcefc1
+--- /dev/null
++++ b/project/journal/2026-12-15-ha7-2-painterly-delete.md
+@@ -0,0 +1,7 @@
++# HA7 delete: the painterly page row is refused
++
++Lane ha7-2. After Nalati's `looks` upload is served, the painterly
++light has one home, `look/look`'s style preset. A plan that still names
++the `look.painterly` row is refused by name (the format mends an old
++copy into the style). The test reads a pin already on the style too.
++Not applied.
+diff --git a/src/client/game/looks/stylePainterly.ts b/src/client/game/looks/stylePainterly.ts
+index 7bcb101cb72d808caa2768502cf44a1b055e8f4d..43d6ec43bc0358d69ae498bc1d8973e92e0b7cdc 100644
+--- a/src/client/game/looks/stylePainterly.ts
++++ b/src/client/game/looks/stylePainterly.ts
+@@ -1,4 +1,4 @@
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++import type { PainterlyRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ import type { LookStyle } from '@wildshard/format/lookStyle';
+ 
+ /*
+@@ -7,7 +7,6 @@ import type { LookStyle } from '@wildshard/format/lookStyle';
+  * there as `shade` and `rim`). The preset installs as the row did. A plan that still names the row reads as before.
+  */
+ type Lighting = NonNullable<LookStyle['lighting']>;
+-type PainterlyRow = Extract<ClientFeatureRow, { kind: 'look.painterly' }>;
+ type Rgb = PainterlyRow['shadeTint'];
+ 
+ /** What the preset leaves to the engine. A colour it leaves out lights nothing (as the toon preset's). The wind is
+@@ -33,9 +32,10 @@ export function stylePainterlyRow(lighting: Lighting | undefined): PainterlyRow
+   return { kind: 'look.painterly', shadeTint: rgbOf(params['shade']), rimColor: rgbOf(params['rim']), wind: { ...STILL } };
+ }
+ 
+-/** A plan with the style's painterly light: its own row when it names one, else the preset's. */
++/** A plan with the style's painterly light. HA7's delete: the `look.painterly` page row is refused by name (the format
++ *  mends an old copy into the style), so the preset is the light's one home. */
+ export function withStylePainterly<Row extends { readonly kind: string }>(features: readonly Row[], lighting: Lighting | undefined): readonly (Row | PainterlyRow)[] {
+-  if (features.some(row => row.kind === 'look.painterly')) return features;
++  if (features.some(row => row.kind === 'look.painterly')) throw new Error('The look.painterly page row is deleted (HA7): name look/look style.lighting preset painterly');
+   const row = stylePainterlyRow(lighting);
+   return row === undefined ? features : [...features, row];
+ }
+diff --git a/src/shared/game/shardfile/engineFeatureRow.ts b/src/shared/game/shardfile/engineFeatureRow.ts
+index 07baf971fd2cde53436c35eeb1e2dae743cee65b..95cc4ca7e0d674fa24f365d6b78052577d939331 100644
+--- a/src/shared/game/shardfile/engineFeatureRow.ts
++++ b/src/shared/game/shardfile/engineFeatureRow.ts
+@@ -25,13 +25,19 @@ export interface BakedRow { readonly kind: 'world.baked'; readonly rows: readonl
+ /** HOST-AUDIT HA13 (lane ha13-3): the named-place binding, which the engine stands from a `world.sets` row's `bind`; the
+  *  format's `world.bind-sets` kind is deleted, so the row is the engine's own. */
+ export interface BindSetsRow { readonly kind: 'world.bind-sets'; readonly placed: readonly string[]; readonly groups: readonly { readonly id: string; readonly placed: readonly string[] }[]; readonly quest?: string }
++/** HOST-AUDIT HA7 (lane ha7-2): the painterly light, which the engine stands from the `look/look` style's `painterly`
++ *  preset; the format's `look.painterly` page row is deleted, so the row is the engine's own. */
++export interface PainterlyRow {
++  readonly kind: 'look.painterly'; readonly shadeTint: [number, number, number]; readonly rimColor: [number, number, number];
++  readonly wind: { readonly x: number; readonly z: number; readonly strength: number };
++}
+ /** A plan row as the engine reads it: every plan kind but the two derived ones, which only a table page stands. */
+-export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] | BakedRow['kind'] }>;
+-/** The rows the engine installs: the plan's, the derived page rows, the dressing, the binding and the baked tiles. */
+-export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow;
++export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] | BakedRow['kind'] | PainterlyRow['kind'] }>;
++/** The rows the engine installs: the plan's, the derived page rows and the rows the engine stands from sections. */
++export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow;
+ /** A row as an installer takes it: any parsed plan row or a derived page row. At the format's quest-kinds delete it is
+  *  `EngineFeatureRow`; before it, a plan's own page rows still parse, and the plan's admission refuses them. */
+-export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow;
++export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow;
+ const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns']);
+ /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
+ export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }
+diff --git a/test/ha7-painterly-style.test.ts b/test/ha7-painterly-style.test.ts
+index d64c71bddb3705bea6ad9fff28ee19103746aca8..62e4b38091955109ceab10f22e666d55fd491b02 100644
+--- a/test/ha7-painterly-style.test.ts
++++ b/test/ha7-painterly-style.test.ts
+@@ -8,10 +8,12 @@ import { join } from 'node:path';
+ import { Color, Vector3 } from 'three';
+ import { expect, test } from 'vitest';
+ import { FORMAT_MIGRATIONS } from '@wildshard/format/formatMigrations';
+-import { parseClientPlan, type ClientFeatureRow } from '@wildshard/format/clientPlan';
++import { parseClientPlan } from '@wildshard/format/clientPlan';
++import type { EngineFeatureRow } from '../src/shared/game/shardfile/engineFeatureRow';
+ import type { LookStyle } from '@wildshard/format/lookStyle';
+ import { painterlyUniforms } from '@wildshard/engine/world/painterly';
+ import { admitClientPlan, CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
++import { withStylePainterly } from '../src/client/game/looks/stylePainterly';
+ import type { ShardContext } from '../src/client/game/shard/context';
+ import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
+ import { emptyShardfile } from '../src/shared/host/author';
+@@ -34,7 +36,7 @@ const restore = (from: Snapshot): void => {
+ };
+ 
+ /** Install a plan's painterly row as the page does (a world with a sky, its update run once) and read the uniforms. */
+-function drawn(row: ClientFeatureRow, start: Snapshot): Snapshot {
++function drawn(row: EngineFeatureRow, start: Snapshot): Snapshot {
+   restore(start);
+   const systems: { readonly run: (dt: number) => void }[] = [];
+   const sky = { csm: { lights: [{ color: new Color(1, 0.9, 0.8), intensity: 2.5 }] }, sunDir: new Vector3(0.3, 0.8, 0.2) };
+@@ -52,11 +54,11 @@ function product(lighting: Lighting | undefined): Parameters<typeof admitClientP
+   return createShardFolder({ slug: 'orchard', revision: 1, shardfile: { ...shardfile, look }, sections: new Map(), files: new Map(),
+     read: () => Promise.reject(new Error('no file read')) });
+ }
+-const painterlyRows = (features: readonly { readonly kind: string }[]): readonly ClientFeatureRow[] =>
+-  features.filter(row => row.kind === 'look.painterly') as readonly ClientFeatureRow[];
++const painterlyRows = (features: readonly { readonly kind: string }[]): readonly EngineFeatureRow[] =>
++  features.filter(row => row.kind === 'look.painterly') as readonly EngineFeatureRow[];
+ 
+ /** The pinned painterly plans, each with the style the format's repair writes and the plan with the row taken out. */
+-function switched(): readonly { readonly slug: string; readonly row: ClientFeatureRow; readonly lighting: Lighting; readonly bare: readonly unknown[] }[] {
++function switched(): readonly { readonly slug: string; readonly row: EngineFeatureRow; readonly lighting: Lighting; readonly bare: readonly unknown[] }[] {
+   const pins = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards;
+   const step = FORMAT_MIGRATIONS.find(row => row.id === 'ha7-look-style');
+   if (step === undefined) throw new Error('the pinned format has no ha7-look-style step');
+@@ -65,20 +67,27 @@ function switched(): readonly { readonly slug: string; readonly row: ClientFeatu
+     if (!existsSync(file)) return [];
+     const plan = parseClientPlan(read(file));
+     const row = painterlyRows(plan.features)[0];
+-    if (row === undefined) return [];
++    if (row === undefined) {
++      // a pin already on the style (HA7's delete): the row it stood for, the old row's shape over the preset's params
++      const own = (read(join(folder, 'sections/look/look.json')) as { look: { style?: LookStyle } }).look.style?.lighting;
++      if (own === undefined || !('preset' in own) || own.preset !== 'painterly') return [];
++      const params = (own.params ?? {}) as { readonly shade?: [number, number, number]; readonly rim?: [number, number, number] };
++      const was = { kind: 'look.painterly', shadeTint: params.shade ?? [0, 0, 0], rimColor: params.rim ?? [0, 0, 0], wind: { x: 1, z: 0.35, strength: 1 } } as EngineFeatureRow;
++      return [{ slug: pin.slug, row: was, lighting: own as Lighting, bare: plan.features as readonly unknown[] }];
++    }
+     const sections = new Map<string, unknown>([['client/plan', structuredClone(read(file))], ['look/look', read(join(folder, 'sections/look/look.json'))]]);
+     const shard = { index: read(join(folder, 'shard.json')) as Record<string, unknown>, sections, mounts: new Map<string, unknown>() };
+     if (step.repairs?.(shard) !== true) throw new Error(`${pin.slug}: ha7-look-style repairs nothing`);
+     step.apply(shard);
+     const lighting = (sections.get('look/look') as { look: { style?: LookStyle } }).look.style?.lighting;
+     if (lighting === undefined) throw new Error(`${pin.slug}: the repair wrote no lighting`);
+-    return [{ slug: pin.slug, row, lighting, bare: plan.features.filter(feature => feature.kind !== 'look.painterly') }];
++    return [{ slug: pin.slug, row, lighting, bare: (plan.features as readonly { readonly kind: string }[]).filter(feature => feature.kind !== 'look.painterly') }];
+   });
+ }
+ 
+ test('a painterly plan with no page row installs the light the row did from the style preset (HA7)', () => {
+   const looks = switched(), start = snapshot();
+-  expect(looks.length, 'pins with a look.painterly row').toBeGreaterThan(0);
++  expect(looks.length, 'pins with a look.painterly row or style').toBeGreaterThan(0);
+   for (const { slug, row, lighting } of looks) {
+     expect(lighting, slug).toMatchObject({ preset: 'painterly' });
+     const admitted = painterlyRows(admitClientPlan({ version: 1, features: [] }, product(lighting)).features);
+@@ -90,10 +99,12 @@ test('a painterly plan with no page row installs the light the row did from the
+   restore(start);
+ });
+ 
+-test('the page row still wins, and no style or another preset installs no painterly light (HA7)', () => {
++test('the page row is refused, and no style or another preset installs no painterly light (HA7 delete)', () => {
+   const row = { kind: 'look.painterly', shadeTint: [0.1, 0.2, 0.3], rimColor: [1, 1, 1], wind: { x: 1, z: 0, strength: 1 } } as const;
+-  const both = painterlyRows(admitClientPlan({ version: 1, features: [row] }, product({ preset: 'painterly', params: { shade: [0, 0, 0] } })).features);
+-  expect(both).toEqual([row]);
++  // The format refuses the kind; a row that got past it is refused by name.
++  expect(() => admitClientPlan({ version: 1, features: [row] }, product({ preset: 'painterly', params: { shade: [0, 0, 0] } })))
++    .toThrow(/Invalid type/u);
++  expect(() => withStylePainterly([row], { preset: 'painterly', params: { shade: [0, 0, 0] } } as Lighting)).toThrow(/look.painterly page row is deleted/u);
+   expect(painterlyRows(admitClientPlan({ version: 1, features: [] }, product(undefined)).features)).toEqual([]);
+   expect(painterlyRows(admitClientPlan({ version: 1, features: [] }, product({ preset: 'toon' })).features)).toEqual([]);
+   expect(() => admitClientPlan({ version: 1, features: [] }, product({ preset: 'painterly', params: { warm: 0.4 } })))

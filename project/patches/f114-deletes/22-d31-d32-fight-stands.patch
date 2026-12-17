@@ -1,0 +1,400 @@
+diff --git a/src/client/game/shardfile/clientEntryBinds.ts b/src/client/game/shardfile/clientEntryBinds.ts
+index fa0f8c7348f74f3f8c504c9c8318dfff409a7cc3..eaf8fb6fd2952f6bf2b9fc23905683a1f6da07e9 100644
+--- a/src/client/game/shardfile/clientEntryBinds.ts
++++ b/src/client/game/shardfile/clientEntryBinds.ts
+@@ -1,13 +1,13 @@
+ /** Finite entry bindings over existing room and riding owners. */
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+ import type { ShardContext } from '../shard/context';
++import type { ArenaEntryRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ import type { MountTamingRow } from '../../../shared/game/riding/mountSession';
+ import { clientCosmeticFinishes } from './clientCosmeticFinishes';
+ import { entryOwner, presentEntryOwner, publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
+ 
+ /** Keep the original room/open encounter, kit and reward model. The finite
+  * equipment option lends the installed finish locker and the same claims. */
+-export function installArenaRoomEntry(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'arena-room.entry' }>): void {
++export function installArenaRoomEntry(ctx: ShardContext, row: ArenaEntryRow): void {
+   if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('Arena entry owner has ended');
+   const arena = entryOwner(ctx.scope, 'arena-room', row.owner), claims = entryOwner(ctx.scope, 'claims', row.claims);
+   const kit = claims.pageKit(ctx);
+diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
+index 1afa45daf484aac8f367986a138857c3168e9404..03e2c4e73042a5204a64cd7ae26bd5acbb13caac 100644
+--- a/src/client/game/shardfile/clientPlan.ts
++++ b/src/client/game/shardfile/clientPlan.ts
+@@ -6,8 +6,8 @@ import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
+ import { toonLookOf } from '@wildshard/format/lookWorldRows';
+ import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
+ // HOST-AUDIT HA19 (lane quest-page, 0.118): a quest table page row with its entry installs with no plan row
+-import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
+ import { pageEntryAdmitted, withTablePages } from '../../../shared/game/quest/tablePageParts';
++import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
+ import type { EngineFeatureRow, FeatureRowInput, PageHerdRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ import { checkClientPlanModules } from './clientModules';
+ import { prepareClientReturnModules } from './clientReturnModules';
+diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
+index a9016f1c672f0dfe63fa47a115a58f67153f06fe..af24cb153a35e5a85c77bb65cb0f8d4c0efab378 100644
+--- a/src/scripts/host-ruler/roots.mjs
++++ b/src/scripts/host-ruler/roots.mjs
+@@ -31,9 +31,8 @@ export const SECTION_HOSTS = Object.freeze({
+   // SHARD-COMPAT HS6 (format 0.71.0): the server's own plan, read by the one server seam before client/plan.
+   'server/plan': ['src/server/game/shardfile/serverPlan.ts#serverPlan'],
+   // FORMAT-PRUNE FP16/FP21 (format 0.74.1): each primitive family's server hosts and a native world's own settings, read
+-  // by the native assembly (nativeAssembly.ts HOST_SECTIONS and WORLD_SECTION).
+-  'server/boss': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
+-  'server/patrol': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
++  // by the native assembly (nativeAssembly.ts HOST_SECTIONS and WORLD_SECTION). HOST-AUDIT HA18 (D32): no family section
++  // is left; the boss and patrol families stand from the encounters' stands.
+   'server/world': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
+   'world/tiles': ['src/client/game/shardfile/clientViews.ts#clientTileViews'],
+   'world/terrain': ['src/shared/game/shardfile/clientGround.ts#clientGround'],
+diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
+index bfa0b2d712099131a00d5a359b7a15132fe1f205..34ab4931772b16943aa2e2e7715737000a9bff70 100644
+--- a/src/server/game/shardfile/nativeAssembly.ts
++++ b/src/server/game/shardfile/nativeAssembly.ts
+@@ -322,12 +322,12 @@ function productFamilies(product: ShardFolder): FamilyRows {
+   // host); the composition is admitted as the native plan admits it. The table stands them in this order.
+   if (quest !== undefined) families.set(QUEST_SECTION, [...quest.filter(isQuestTableOwnRow),
+     ...sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: quest.filter(row => !isQuestTableOwnRow(row)) })]);
+-  // HOST-AUDIT HA18 (lane enc-home, format 0.120): an encounter row's `stand` is its fight host row; the rows stand the
+-  // boss and patrol families as their sections did (the same rows, ranked in the same install order)
++  // HOST-AUDIT HA18 (lane enc-home): an encounter row's `stand` is its fight host row; the rows stand the boss and patrol
++  // families as their sections did (the same rows, ranked in the same install order). D32: format 0.120 has neither
++  // section nor any of the four hosts, so the rows are the engine's own (`StandHostRow`)
+   for (const [name, hosts] of standHostRows(product.shardfile.encounters)) {
+     if (families.has(name)) throw new Error(`${name} and the encounters' stands both stand the ${name.slice('server/'.length)} family`);
+-    const family = HOST_SECTIONS.find(row => row.name === name);
+-    families.set(name, sectionHostRows(name, need(family, `No host family ${name}`).owns, { version: 1, hosts }));
++    families.set(name, hosts);
+   }
+   return families;
+ }
+diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
+index 270ad4d4c0f3b0028898d8a822a3c960ab3d8693..72b5f46ed5e832ebf05cbb16ec4eb299559f69b4 100644
+--- a/src/server/game/shardfile/nativeAssemblyHosts.ts
++++ b/src/server/game/shardfile/nativeAssemblyHosts.ts
+@@ -1,3 +1,4 @@
++import type { StandHostRow } from '../../../shared/game/shardfile/encounterStands';
+ import { pageStateOf } from '../../../shared/game/shardfile/runtimeState';
+ import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
+ import { rangedLoadout } from '../../../shared/game/shardfile/heldItems';
+@@ -84,7 +85,8 @@ import { scenePages } from '../../../shared/game/shardfile/scenePages';
+ import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+ /** HOST-AUDIT HA19 (lane deletes-22): a host row as the assembly stands it: the native plan's, or one of the quest table's
+  *  own (the chapter and the kill steps, which format 0.120 no longer names). */
+-export type NativeAssemblyFeature = PlanFeature | QuestTableOwnRow;
++// HOST-AUDIT HA18 (lane enc-home, D32): the fight hosts a `combat/encounters` row's stand stands
++export type NativeAssemblyFeature = PlanFeature | QuestTableOwnRow | StandHostRow;
+ /** The native plan's own rows: a plan file holds only these. */
+ export function isPlanFeature(row: NativeAssemblyFeature): row is PlanFeature { return row.host !== 'quest.chapter' && row.host !== 'quest.kill-steps'; }
+ /** A native plan as the assembly stands it: its rows may include the quest table's own. */
+diff --git a/src/shared/game/quest/tablePageParts.ts b/src/shared/game/quest/tablePageParts.ts
+index 765dbe2992aba830c49d694ea591b4c0da101cc5..6f1a166e7803f7ddeda1de62c5334a360fd6f9e8 100644
+--- a/src/shared/game/quest/tablePageParts.ts
++++ b/src/shared/game/quest/tablePageParts.ts
+@@ -5,7 +5,7 @@
+ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+ import type { ChapterViewRows } from '@wildshard/format/questPageComposition';
+ import type { ShardFolder } from '../shardfile/shardFolder';
+-import { namesDerivedPageRow, type EngineFeatureRow, type PageEntry, type PlannedFeatureRow } from '../shardfile/engineFeatureRow';
++import { namesDerivedPageRow, type ArenaEntryRow, type EngineFeatureRow, type PageEntry, type PlannedFeatureRow } from '../shardfile/engineFeatureRow';
+ 
+ /** The quest table's page-part members and the key each row keeps its part under. */
+ // HOST-AUDIT HA19 (lane dw-quests, format 0.118): and the interaction source, the discovery list and the hints
+@@ -43,12 +43,14 @@ export function questCompositionRows(product: Pick<ShardFolder, 'section' | 'jso
+ }
+ 
+ interface PageRow { readonly id: string; readonly entry?: PageEntry }
+-function allPlanned(rows: readonly ClientFeatureRow[]): rows is readonly PlannedFeatureRow[] { return !rows.some(namesDerivedPageRow); }
++// HOST-AUDIT HA18 (D32): a room fight's entry row comes in from its stand (`withStandPages`), as the engine's own row
++type PageInputRow = ClientFeatureRow | ArenaEntryRow;
++function allPlanned(rows: readonly PageInputRow[]): rows is readonly (PlannedFeatureRow | ArenaEntryRow)[] { return !rows.some(row => row.kind !== 'arena-room.entry' && namesDerivedPageRow(row)); }
+ 
+ /** HOST-AUDIT HA19 (lane quest-page, format 0.118): each quest table page row that carries its `entry` installs as its
+  *  composition and its spawns with no plan row naming them; a plan that names either kind itself is refused (the delete). The rows it adds are the rows the plan held: the composition
+  *  names its table row, and each spawn draws on the page's animals and sounds under its owner id (its moments' name). */
+-export function withTablePages(features: readonly ClientFeatureRow[], section: unknown): readonly EngineFeatureRow[] {
++export function withTablePages(features: readonly PageInputRow[], section: unknown): readonly EngineFeatureRow[] {
+   if (!allPlanned(features)) throw new Error('A quest page installs from its quest table row, not a plan row');
+   const quests = (section as { readonly quests?: { readonly pages?: readonly PageRow[]; readonly spawns?: readonly { readonly id: string }[]; readonly chapterViews?: readonly ChapterViewRow[] } } | undefined)?.quests;
+   const pages = (quests?.pages ?? []).filter(row => row.entry !== undefined), views = quests?.chapterViews ?? [];
+diff --git a/src/shared/game/shardfile/encounterStands.ts b/src/shared/game/shardfile/encounterStands.ts
+index 8cee07304a5ba34f02815b2be892329e39175d41..1c2e55e7c8f6b9b57ad25d96a54281e8a2c83deb 100644
+--- a/src/shared/game/shardfile/encounterStands.ts
++++ b/src/shared/game/shardfile/encounterStands.ts
+@@ -1,33 +1,37 @@
+ /**
+  * HOST-AUDIT HA18 (lane enc-home, format 0.120): an encounter row's `stand` is its fight host row. The server stands
+  * the same host from it, in the same install place (`nativeAssembly.ts` `productFamilies`), and the page stands a room
+- * fight's `arena-room.entry` row from its `page`. A world that writes stands writes no `server/boss` or `server/patrol`
++ * fight's `arena-room.entry` row from its `page` (D32: the hosts and the kind are the engine's own types). A world that writes stands writes no `server/boss` or `server/patrol`
+  * section and no entry rows: naming both is refused.
+  */
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+ import type { EncounterStand } from '@wildshard/format/encounterStand';
++import type { ArenaEntryRow } from './engineFeatureRow';
+ 
+ type StandRows = readonly Readonly<{ readonly stand?: EncounterStand | undefined }>[];
+ /** The host each stand kind stands (the old row's `host`). */
+-export const STAND_HOSTS: Readonly<Record<EncounterStand['kind'], string>> = { arena: 'boss.arena', 'open-arena': 'boss.open-arena', ground: 'boss.ground', patrol: 'encounter.patrol' };
++export const STAND_HOSTS = { arena: 'boss.arena', 'open-arena': 'boss.open-arena', ground: 'boss.ground', patrol: 'encounter.patrol' } as const;
++type StandHosts = typeof STAND_HOSTS;
++/** HOST-AUDIT HA18 (lane enc-home, D32): a fight host row as the engine stands it from a stand; format 0.120 names none of
++ *  the four hosts, so the rows are the engine's own. */
++export type StandHostRow = { [Kind in EncounterStand['kind']]: { readonly host: StandHosts[Kind] } & Omit<Extract<EncounterStand, { kind: Kind }>, 'kind' | 'page'> }[EncounterStand['kind']];
+ /** The section each stand kind's host had its home in. */
+ const STAND_SECTIONS: Readonly<Record<EncounterStand['kind'], 'server/boss' | 'server/patrol'>> = { arena: 'server/boss', 'open-arena': 'server/boss', ground: 'server/boss', patrol: 'server/patrol' };
+ 
+ /** The host rows the encounters' stands hold, by the section that held them, in the rows' order: the old rows exactly. */
+-export function standHostRows(encounters: StandRows): ReadonlyMap<'server/boss' | 'server/patrol', readonly Readonly<Record<string, unknown>>[]> {
+-  const families = new Map<'server/boss' | 'server/patrol', Readonly<Record<string, unknown>>[]>();
++export function standHostRows(encounters: StandRows): ReadonlyMap<'server/boss' | 'server/patrol', readonly StandHostRow[]> {
++  const families = new Map<'server/boss' | 'server/patrol', StandHostRow[]>();
+   for (const { stand } of encounters) {
+     if (stand === undefined) continue;
+     const { kind, ...fields } = stand, { page: _page, ...row } = fields as typeof fields & { readonly page?: unknown };
+     const section = STAND_SECTIONS[kind], rows = families.get(section) ?? [];
+-    rows.push({ host: STAND_HOSTS[kind], ...row });
++    rows.push({ host: STAND_HOSTS[kind], ...row } as StandHostRow);
+     families.set(section, rows);
+   }
+   return families;
+ }
+ 
+ /** The `arena-room.entry` rows the room fights' stands hold (`page`), in the rows' order. */
+-export function standPageRows(encounters: StandRows): readonly Extract<ClientFeatureRow, { kind: 'arena-room.entry' }>[] {
++export function standPageRows(encounters: StandRows): readonly ArenaEntryRow[] {
+   return encounters.flatMap(({ stand }) => {
+     if (stand === undefined || (stand.kind !== 'arena' && stand.kind !== 'open-arena') || stand.page === undefined) return [];
+     const { claims, reward, publish, equipment } = stand.page;
+@@ -36,7 +40,7 @@ export function standPageRows(encounters: StandRows): readonly Extract<ClientFea
+ }
+ 
+ /** The page plan with the stands' entry rows, after the rows a plan wrote (a plan may not also write one). */
+-export function withStandPages(features: readonly ClientFeatureRow[], encounters: StandRows): readonly ClientFeatureRow[] {
++export function withStandPages<Row extends { readonly kind: string }>(features: readonly Row[], encounters: StandRows): readonly (Row | ArenaEntryRow)[] {
+   const rows = standPageRows(encounters);
+   if (rows.length === 0) return features;
+   if (features.some(row => row.kind === 'arena-room.entry')) throw new Error('A room fight\'s entry is named by both its encounter\'s stand and a plan row');
+diff --git a/src/shared/game/shardfile/engineFeatureRow.ts b/src/shared/game/shardfile/engineFeatureRow.ts
+index bf32541511935aa8cadd10fba6cc8cbe5cfa462c..cd5afa71930c8ad6f852eba3786128201f2b41eb 100644
+--- a/src/shared/game/shardfile/engineFeatureRow.ts
++++ b/src/shared/game/shardfile/engineFeatureRow.ts
+@@ -41,13 +41,16 @@ export interface PainterlyRow {
+ /** HOST-AUDIT HA15 (lane ha15-5 delete): the camps' page herd stands as the engine's own wildlife row (format 0.120 has no
+  *  `population.wildlife` kind). */
+ export type PageHerdRow = { readonly kind: 'population.wildlife' } & PageHerd;
++/** HOST-AUDIT HA18 (lane enc-home, D32): a room fight's page entry, which the engine stands from its encounter row's
++ *  `stand.page`; the format's `arena-room.entry` kind is deleted, so the row is the engine's own. */
++export interface ArenaEntryRow { readonly kind: 'arena-room.entry'; readonly owner: string; readonly claims: string; readonly reward: string; readonly publish: string; readonly equipment?: 'held-finishes' }
+ /** A plan row as the engine reads it: every plan kind but the two derived ones, which only a table page stands. */
+ export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] | BakedRow['kind'] | PainterlyRow['kind'] }>;
+ /** The rows the engine installs: the plan's, the derived page rows and the rows the engine stands from sections. */
+-export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow;
++export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow | ArenaEntryRow;
+ /** A row as an installer takes it: any parsed plan row or a derived page row. At the format's quest-kinds delete it is
+  *  `EngineFeatureRow`; before it, a plan's own page rows still parse, and the plan's admission refuses them. */
+-export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow;
++export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow | ArenaEntryRow;
+ const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns', 'quest.continuation', 'quest.world', 'quest.reference']);
+ /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
+ export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }
+diff --git a/test/arena-entry-brain.test.ts b/test/arena-entry-brain.test.ts
+index 4e768806f4d6bfd423711785c2b1c51edf6836ff..8cd619f52685ffd2871dc835ad472d35a79d0657 100644
+--- a/test/arena-entry-brain.test.ts
++++ b/test/arena-entry-brain.test.ts
+@@ -13,6 +13,7 @@ import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor'
+ import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
+ import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
+ import { builtFolder } from '../src/test/game/builtFolder';
++import { standHostRows } from '../src/shared/game/shardfile/encounterStands';
+ 
+ // HOST-AUDIT HA18 (ship-146): the King's room on Nalati's pinned product, a room's world as a server stands it. Nalati
+ // builds with `king` on, so the room entry finds the `golden-king` encounter row's brain, floor and driven hazards and
+@@ -29,7 +30,7 @@ beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/ph
+ const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
+ if (descriptor === undefined) throw new Error('Missing output');
+ const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
++const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), { hosts: standHostRows(product.shardfile.encounters).get('server/boss') ?? [] }); // D32: the stands hold the fight hosts
+ const row = hosts.find(entry => entry.host === 'boss.arena') as unknown as ArenaEntryRow & { readonly file: string };
+ const input = await product.json(row.file);
+ 
+diff --git a/test/encounter-brain-titan-frame.test.ts b/test/encounter-brain-titan-frame.test.ts
+index 761fce3e6332cfc48c87d593e643291f4bf79f96..5da632da9b1deb7f71b46b4d86ac75ff3f9eef7b 100644
+--- a/test/encounter-brain-titan-frame.test.ts
++++ b/test/encounter-brain-titan-frame.test.ts
+@@ -6,13 +6,14 @@ import { brainProgramRow } from '../src/server/engine/ai/encounterBrain';
+ import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
+ import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
+ import { builtFolder } from '../src/test/game/builtFolder';
++import { standHostRows } from '../src/shared/game/shardfile/encounterStands';
+ import { titanLawBrain } from './helpers/titanLawBrain';
+ 
+ // HOST-AUDIT HA18 (lane titan-2): the Storm Titan's brain row, laid out from Nalati's built rows, fits the brain frame
+ // format 0.114 allows: its memory under 192 slots, and the module's fields and channels (memory, the call's inputs, the
+ // tracked adds, the mount, the storm and its flash, the encounter's state; memory and 14 verbs of six) inside the frame's 256 each.
+ const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
+-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
++const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), { hosts: standHostRows(product.shardfile.encounters).get('server/boss') ?? [] }); // D32: the stands hold the fight hosts
+ const row = v.parse(v.looseObject({ fight: v.string(), geometry: v.string() }), hosts.find(entry => entry.host === 'boss.open-arena'));
+ const DATA = await readArenaScriptData(product, row);
+ 
+diff --git a/test/encounter-stands.test.ts b/test/encounter-stands.test.ts
+index 7ca22897b5a6f0b808cb033768071557ddd7b1bc..80c44102bad141111120619634af2fce99098c6e 100644
+--- a/test/encounter-stands.test.ts
++++ b/test/encounter-stands.test.ts
+@@ -7,7 +7,8 @@ import { NALATI_STANDS, PINE_STANDS, standsMoved } from './helpers/standsMoved';
+ 
+ // HOST-AUDIT HA18 (lane enc-home, format 0.120): an encounter row's `stand` is its fight host row. The pinned Nalati with
+ // its boss and patrol rows moved onto its three fights' encounter rows (and the room fights' page entries onto their
+-// stands' `page`) stands the same hosts in the same order and admits the same page entries; naming both is refused. The
++// stands' `page`) stands the same hosts in the same order and admits the same page entries. On pins built with
++// `encounters` on (D32: the only kind 0.120 admits) the product already carries its stands and the move is the identity. The
+ // play itself, tick for tick with saves both ways, is encounter-stands-world.test.ts.
+ const nalati = () => loadHeadlessFolder(builtFolder('nalati-grasslands'));
+ const entries = (product: Parameters<typeof admitClientPlan>[1]) =>
+@@ -30,11 +31,9 @@ test('HA18 stands: the room fights\' page entries stand from their stands', asyn
+   expect(entries(moved)).toEqual(entries(product));
+ });
+ 
+-test('HA18 stands: a world naming its fights twice is refused', async () => {
+-  const twice = standsMoved(await nalati(), NALATI_STANDS, true);
+-  await expect(standingHosts(twice)).rejects.toThrow(/server\/boss and the encounters' stands/u);
+-  expect(() => admitClientPlan(twice.section('client/plan' as never), twice)).toThrow(/stand and a plan row/u);
+-});
++// D32: format 0.120 has no server/boss or server/patrol section and no arena-room.entry kind, so a world naming its fights
++// twice is refused by the format itself (encounter-stand.test.ts there); the engine's own refusals went with the additive
++// state (plan/enc-home cfab9512f).
+ 
+ test('HA18 stands: Pine\'s King stands his ground fight from his encounter as server/boss stood it', async () => {
+   const product = await loadHeadlessFolder(builtFolder('pine-hollow')), moved = standsMoved(product, PINE_STANDS);
+diff --git a/test/fixtures/king-brain-room.ts b/test/fixtures/king-brain-room.ts
+index 1e46264fc7d80617ceed826b3b7d963f614572b9..b26982aca37faf86a5769d5de1ac0a8629dbef8e 100644
+--- a/test/fixtures/king-brain-room.ts
++++ b/test/fixtures/king-brain-room.ts
+@@ -15,6 +15,7 @@ import room from './engine-lift/boss-room.json' with { type: 'json' };
+ import view from './engine-lift/kurgan-view.json' with { type: 'json' };
+ import { nalatiPin, titanPrograms } from './engine-lift/pins';
+ import { SIM_LEVEL } from './sim-level/level';
++import { standHostRows } from '../../src/shared/game/shardfile/encounterStands';
+ 
+ /**
+  * HOST-AUDIT HA18 (ship-146): the Golden King's room on its brain encounter, for bots on the flat sim level. The rows
+@@ -41,7 +42,7 @@ export const ADDS = 8, KING = 'king';
+ export const LEVEL = { ...SIM_LEVEL, entities: [KING, ...Array.from({ length: ADDS }, (_, i) => `add.${String(i)}`)].map((id, i) => Object.assign(structuredClone(SIM_CREATURE_RECIPE), { id, at: { x: 30 + i, y: 0, z: 30 } })) };
+ 
+ // the encounter row the product's room entry names, as `arenaEntryBrain` reads it
+-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), nalatiPin.product.section('server/boss'));
++const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), { hosts: standHostRows(nalatiPin.product.shardfile.encounters).get('server/boss') ?? [] }); // D32: the stands hold the fight hosts
+ const { file } = v.parse(v.object({ file: v.string() }), hosts.find(row => row.host === 'boss.arena'));
+ export const pinned = arenaEntryBrain(nalatiPin.product, await nalatiPin.product.json(file));
+ export const kingModule = await goldenKingModule(pinned.brain, ORIGIN);
+diff --git a/test/named-json-arena-script.test.ts b/test/named-json-arena-script.test.ts
+index 230aac99380db3fa21b75ee0293fca962578382a..22a15b00f83faf6c5bcddba9fc05eaaaf2b9c88d 100644
+--- a/test/named-json-arena-script.test.ts
++++ b/test/named-json-arena-script.test.ts
+@@ -3,13 +3,16 @@ import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
+ import { validateNamedJsonSchema } from '../src/shared/game/shardfile/customSchema';
+ import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
+ import { nalatiPin } from './fixtures/engine-lift/pins';
++import type { ArenaScriptFightFile } from '@wildshard/format/arenaScriptRows';
++import type { TimedEncountersSchema } from '@wildshard/format/encounterRows';
++import type * as v from 'valibot';
+ 
+ test('the admitted arena file binds its real host and refuses corrupt health, field and roster declarations', async () => {
+-  const product = nalatiPin.product, name = 'combat/titan-fight.json';
++  const product = nalatiPin.product, name = 'combat/fights/titan.json'; // D32: the fight files live in their folders
+   const file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === name);
+   if (file?.jsonSchema === undefined) throw new Error('Missing defining arena schema');
+-  const fight = await product.json(name);
+-  const data = await readArenaScriptData(product, { fight: name, geometry: 'combat/titan-geometry.json' });
++  const fight = await product.json<ArenaScriptFightFile>(name);
++  const data = await readArenaScriptData(product, { fight: name, geometry: 'combat/fight-geometry/titan.json' });
+   expect(data.place.heartHp).toBeGreaterThan(0);
+   for (const arenaScript of [
+     { ...fight.arenaScript, place: { ...fight.arenaScript.place, heartHp: 'many' } },
+@@ -22,10 +25,10 @@ test('the admitted arena file binds its real host and refuses corrupt health, fi
+ });
+ 
+ test('the published timed encounter refuses excess patrols and malformed motion before installing actors', async () => {
+-  const product = nalatiPin.product, name = 'combat/timed-encounters.json';
++  const product = nalatiPin.product, name = 'combat/schedules/night.json';
+   const file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === name);
+   if (file?.jsonSchema === undefined) throw new Error('Missing timed-encounter schema');
+-  const rows = await product.json(name);
++  const rows = await product.json<v.InferOutput<typeof TimedEncountersSchema>>(name);
+   for (const bad of [
+     { ...rows, patrol: { ...rows.patrol, actors: { ...rows.patrol.actors, count: 9 } } },
+     { ...rows, motion: { ...rows.motion, parameters: { bad: 'not numeric' } } },
+diff --git a/test/native-assembly-host-sections-plains.test.ts b/test/native-assembly-host-sections-plains.test.ts
+index d22d1ecf1c3203cefdbfc92fc8bef501c6a88580..62867adac875856a1466022cecfba45e2954333b 100644
+--- a/test/native-assembly-host-sections-plains.test.ts
++++ b/test/native-assembly-host-sections-plains.test.ts
+@@ -13,6 +13,6 @@ test('a plan file beside the server sections, or a section holding another famil
+   const fixture = await shipped('nalati-grasslands'), rows = hostRows(fixture), riding = rows.filter(row => row.host.startsWith('riding.'));
+   await expect(open(fixture, rewritten(fixture, riding, new Map([['server/riding', riding]])))).rejects.toThrow('not both');
+   const { product: written } = shipsPlanFile(fixture.product) ? { product: planless(fixture) } : fixture;
+-  const mixed = { ...written, section: (name: string): unknown => name === 'server/riding' ? { version: 1, hosts: [...riding, ...rows.filter(row => row.host === 'boss.arena')] } : written.section(name as never) } as ShardFolder;
++  const mixed = { ...written, section: (name: string): unknown => name === 'server/riding' ? { version: 1, hosts: [...riding, ...rows.filter(row => row.host.startsWith('boss.'))] } : written.section(name as never) } as ShardFolder;
+   await expect(open(fixture, mixed)).rejects.toThrow('holds its own family');
+ });
+diff --git a/test/native-held-arms-section.test.ts b/test/native-held-arms-section.test.ts
+index 64016a89ed30f8a846ebfb7faff8c7941241999b..b22a008cd5511cb9bfeed12544f30635c4fe2173 100644
+--- a/test/native-held-arms-section.test.ts
++++ b/test/native-held-arms-section.test.ts
+@@ -47,7 +47,7 @@ test('Nalati with no held host stands its arsenal from held/slots.json, tick for
+   const named = plan.features.find(row => row.host === 'held.arms');
+   // the names r6 wrote are the ones the engine stands from the slots' namespace
+   if (named !== undefined) expect(named).toEqual(r6);
+-  const without = plan.features.filter(row => row.host !== 'held.arms'), at = without.findIndex(row => row.host === 'encounter.patrol');
++  const without = plan.features.filter(row => row.host !== 'held.arms'), at = without.findIndex(row => (row.host as string) === 'encounter.patrol'); // D32: a stand's host, not the format's
+   expect(at, 'the arsenal stands before the patrol').toBeGreaterThan(0);
+   const hosted = withPlanFile(folded, { ...plan, features: [...without.slice(0, at), r6, ...without.slice(at)] });
+   const cut = withPlanFile(folded, { ...plan, features: without });
+diff --git a/test/open-arena-follower.test.ts b/test/open-arena-follower.test.ts
+index 851a734ff661fdacb71b1fbbc4d19f510044d6d7..05e675227d3cec35e23f72a75543fe4336d4c096 100644
+--- a/test/open-arena-follower.test.ts
++++ b/test/open-arena-follower.test.ts
+@@ -16,7 +16,7 @@ import { SIM_LEVEL } from './fixtures/sim-level/level';
+ let rapier: Rapier;
+ beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
+ 
+-const data = parseArenaScriptData({ ...await nalatiPin.product.json('combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json('combat/titan-geometry.json'));
++const data = parseArenaScriptData({ ...await nalatiPin.product.json<Record<string, unknown>>('combat/fights/titan.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json('combat/fight-geometry/titan.json'));
+ /** The rows as a brain's module leaves them: the fight's and the clocks' events name nothing the program holds. */
+ const gone = (rows: ArenaScriptData): ArenaScriptData => {
+   const away = <S extends Readonly<Record<string, string>>>(signals: S): S => Object.fromEntries(Object.entries(signals).map(([event, signal]) => [event, `${signal}.gone`])) as S;
+diff --git a/test/open-arena-room.test.ts b/test/open-arena-room.test.ts
+index 44d92c73b5d62564afda9bf843e6041aacb45236..7535e950527e35d01f1cc0bd35e36889a984f180 100644
+--- a/test/open-arena-room.test.ts
++++ b/test/open-arena-room.test.ts
+@@ -19,7 +19,7 @@ import { SIM_LEVEL } from './fixtures/sim-level/level';
+ let rapier: Rapier;
+ beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
+ 
+-const data = parseArenaScriptData({ ...await nalatiPin.product.json('combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json('combat/titan-geometry.json'));
++const data = parseArenaScriptData({ ...await nalatiPin.product.json<Record<string, unknown>>('combat/fights/titan.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json('combat/fight-geometry/titan.json'));
+ const centre = data.arena.center, radius = data.place.arenaRadius, still: SimCommand = { moveX: 0, moveZ: 0, yaw: 0 };
+ const tick = (host: SimHost, count = 1): void => { for (let i = 0; i < count; i++) host.step(new Map([...host.players.keys()].map(id => [id, still]))); };
+ function until(host: SimHost, done: () => boolean, limit = 2400): void {
+diff --git a/test/patrol-intake.test.ts b/test/patrol-intake.test.ts
+index e6965d2f0abd3f7dd8b3b60012f35c07a1a517a6..156d481721781de8548b05a0726c34290bca79be 100644
+--- a/test/patrol-intake.test.ts
++++ b/test/patrol-intake.test.ts
+@@ -97,11 +97,12 @@ test('Nalati installs the patrol and its elite owners in a room without an open
+   const preparation = residentInput('nalati-grasslands'), product = preparation.product;
+   if (product === undefined) throw new Error('Missing admitted Nalati product');
+   const { product: folded, plan } = await foldedPlan(product); // FP16f: a planless pin, its sections folded into one plan
+-  const patrol = plan.features.find(row => row.host === 'encounter.patrol');
++  // D32: the fight hosts are the engine's own rows (stands), not the format's plan kinds
++  const patrol = plan.features.find(row => (row.host as string) === 'encounter.patrol') as { readonly step: string } | undefined;
+   expect(patrol).toBeDefined();
+   if (patrol === undefined) throw new Error('Missing admitted Nalati patrol');
+-  expect(plan.features.some(row => row.host === 'boss.open-arena')).toBe(true);
+-  const features = plan.features.filter(row => row.host !== 'boss.open-arena');
++  expect(plan.features.some(row => (row.host as string) === 'boss.open-arena')).toBe(true);
++  const features = plan.features.filter(row => (row.host as string) !== 'boss.open-arena');
+   const withoutArena: ShardFolder = withPlanFile(folded, { ...plan, features });
+   const live = await createNativeHeadlessResident({ ...preparation, product: withoutArena }, undefined, { room: true });
+   try {

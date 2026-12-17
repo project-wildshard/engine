@@ -1,0 +1,70 @@
+diff --git a/src/server/game/quest/serverPlaces.ts b/src/server/game/quest/serverPlaces.ts
+index 304c2b2dc5f2384ac914923021d29ec7df9cece7..48475da88d676e2c6f54b4643892362a11264c50 100644
+--- a/src/server/game/quest/serverPlaces.ts
++++ b/src/server/game/quest/serverPlaces.ts
+@@ -18,11 +18,13 @@ export async function serverDiscoveries(product: Pick<ShardFolder, 'hasFile' | '
+   // HOST-AUDIT HA19 (lane dw-quests, 0.118): and a discovery list in its `discoveries` row, where its file stood
+   // HOST-AUDIT HA19 (lane nal-quests, 0.118): and a chapter view's places in its `chapterViews` row, where its file stood
+   const quests = product.has?.('quests/quests') === true ? (product.section?.('quests/quests') as { quests?: { pages?: { rows: unknown }[]; discoveries?: { discovery: unknown }[]; chapterViews?: { view: unknown }[] } } | undefined)?.quests : undefined;
+-  const table = [quests?.pages?.[0]?.rows, quests?.discoveries?.[0]?.discovery, quests?.chapterViews?.[0]?.view];
+-  for (const [index, name] of PLACE_FILES.entries()) {
+-    const page = product.hasFile(name) ? undefined : table[index];
+-    if (page === undefined && !product.hasFile(name)) continue;
+-    const { places } = v.parse(File, page ?? await product.json<unknown>(name));
++  // lane f114: the discovery file is gone (D28), its row is not: each source is a file, a row, or both
++  const sources: readonly (readonly [string | undefined, unknown])[] = [[PLACE_FILES[0], quests?.pages?.[0]?.rows],
++    [undefined, quests?.discoveries?.[0]?.discovery], [PLACE_FILES[1], quests?.chapterViews?.[0]?.view]];
++  for (const [name, row] of sources) {
++    const page = name !== undefined && product.hasFile(name) ? undefined : row;
++    if (page === undefined && (name === undefined || !product.hasFile(name))) continue;
++    const { places } = v.parse(File, page ?? await product.json<unknown>(name ?? ''));
+     if (places === undefined) continue;
+     return places.map(({ id, label, r, x, z, at }) => {
+       const area = x !== undefined && z !== undefined ? { x, z } : at?.poi === 'world' ? { x: at.x, z: at.z } : null;
+diff --git a/test/entered-place-capability.test.ts b/test/entered-place-capability.test.ts
+index fbecf99984adab5d957f21933882c284e34bea89..bfd55cec7d3a275157c098fc0b882e5a4f3cd114 100644
+--- a/test/entered-place-capability.test.ts
++++ b/test/entered-place-capability.test.ts
+@@ -7,9 +7,14 @@ import { installClientPhase, admitClientPlan, pageHomes } from '../src/client/ga
+ import * as places from '../src/client/game/shardfile/clientPlaceSets';
+ import * as continuation from '../src/client/game/quest/continuation';
+ import { emptyShardfile } from '../src/shared/host/author';
++import type { BindSetsRow } from '../src/shared/game/shardfile/engineFeatureRow';
+ import { legacyDouble } from '@wildshard/engine/test/FakeGame';
+ 
+-const binding = { kind: 'world.bind-sets', placed: ['orchard.pier'], groups: [{ id: 'shore', placed: ['orchard.pier'] }] };
++// HOST-AUDIT HA13 (ha13-3's delete, lane f114): the format has no `world.bind-sets` kind; a plan's `world.sets` row
++// carries the binding as `bind`, and the engine stands its own binding row from it (setBindRow.ts)
++const bind = { placed: ['orchard.pier'], groups: [{ id: 'shore', placed: ['orchard.pier'] }] };
++const binding = { kind: 'world.bind-sets', ...bind } as const satisfies BindSetsRow;
++const sets = (row: object) => ({ kind: 'world.sets', rows: [], bind: { ...bind, ...row } });
+ function fixture(tier?: 'small' | 'large') {
+   const scope = new Scope('place-capability');
+   const source = emptyShardfile({ slug: 'orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 7 });
+@@ -20,13 +25,12 @@ function fixture(tier?: 'small' | 'large') {
+ }
+ 
+ test('finite binding rows refuse paths, callbacks and duplicate group identities', () => {
+-  for (const row of [{ ...binding, placed: [{ owner: 'world', path: ['pier'] }] },
+-    { ...binding, groups: [{ id: 'shore', placed: [] }, { id: 'shore', placed: [] }] },
+-    { ...binding, run: () => undefined }]) expect(() => parseClientPlan({ version: 1, features: [row] })).toThrow();
++  for (const row of [sets({ placed: [{ owner: 'world', path: ['pier'] }] }),
++    sets({ groups: [{ id: 'shore', placed: [] }, { id: 'shore', placed: [] }] }),
++    sets({ run: () => undefined }), binding]) expect(() => parseClientPlan({ version: 1, features: [row] })).toThrow();
+   const f = fixture();
+   try {
+-    expect(() => admitClientPlan({ version: 1, features: [binding] }, f.product)).toThrow('declared sets');
+-    expect(() => admitClientPlan({ version: 1, features: [{ kind: 'world.sets', rows: [] }, { ...binding, quest: 'missing' }] }, f.product)).toThrow('declared quest');
++    expect(() => admitClientPlan({ version: 1, features: [sets({ quest: 'missing' })] }, f.product)).toThrow('declared quest');
+   } finally { f.scope.dispose(); }
+ });
+ 
+@@ -54,7 +58,7 @@ test('unordered declared play waits for the actual binding before continuation',
+   });
+   const effects = vi.spyOn(continuation, 'installQuestContinuationFile').mockImplementation(() => { order.push('continue'); return Promise.resolve(); });
+   try {
+-    const plan = pageHomes(parseClientPlan({ version: 1, features: [{ kind: 'quest.continuation', file: 'continuation.json' }, binding] }).features);
++    const plan = pageHomes([...parseClientPlan({ version: 1, features: [{ kind: 'quest.continuation', file: 'continuation.json' }] }).features, binding]);
+     const running = installClientPhase(f.ctx, plan, 'play', f.scope, 'entered');
+     await reached; expect(order).toEqual(['bind:start']);
+     if (finish === undefined) throw new Error('Missing binding completion'); finish();

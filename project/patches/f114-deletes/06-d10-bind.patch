@@ -1,0 +1,90 @@
+diff --git a/project/journal/2026-12-16-ha13-3-bind-delete.md b/project/journal/2026-12-16-ha13-3-bind-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c30f2d6ee4f4db759322104d462da9b50a5e0e8
+--- /dev/null
++++ b/project/journal/2026-12-16-ha13-3-bind-delete.md
+@@ -0,0 +1,6 @@
++# HA13 (lane ha13-3): the binding row is ours
++
++With the format's `world.bind-sets` kind deleted, the binding row the
++engine stands from a sets `bind` is typed here (`BindSetsRow`), as the
++dressing row was. Not applied: it goes with the format delete, after
++Driftwood's upload with `scenes` on.
+diff --git a/src/client/game/shardfile/set-bind-row.test.ts b/src/client/game/shardfile/set-bind-row.test.ts
+index 34f1ee406d15b1184040b8c990058ff93c9fdd5d..e3c4de1ccfe3ffb13206b89aab4b6ed8e53d88f4 100644
+--- a/src/client/game/shardfile/set-bind-row.test.ts
++++ b/src/client/game/shardfile/set-bind-row.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, test, vi } from 'vitest';
+ import { Scope } from '@wildshard/engine/app/scope';
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++import type { EngineFeatureRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ import type { ShardContext } from '../shard/context';
+ import { legacyDouble } from '@wildshard/engine/test/FakeGame';
+ import { installClientPhase, pageHomes } from './clientPlan';
+@@ -12,9 +12,9 @@ import { withSetBindings } from './setBindRow';
+ // step is handed from either plan, call by call.
+ const bind = { placed: ['hut', 'wreck'], groups: [{ id: 'wreck', placed: ['wreck'] }], quest: 'one.quest' };
+ const rows = [{ place: 'hut', id: 'hut', name: 'Hut', file: 'world/sets/hut.json', pois: [], x: 0, z: 0, r: 4 }];
+-const sets = { kind: 'world.sets', rows } as const satisfies ClientFeatureRow;
+-const named = { kind: 'world.bind-sets', ...bind } as const satisfies ClientFeatureRow;
+-const bound = { ...sets, bind } as unknown as ClientFeatureRow;
++const sets = { kind: 'world.sets', rows } as const satisfies EngineFeatureRow;
++const named = { kind: 'world.bind-sets', ...bind } as const satisfies EngineFeatureRow;
++const bound = { ...sets, bind } as unknown as EngineFeatureRow;
+ 
+ test('a sets bind stands the binding row; none stands nothing; both refuse', () => {
+   expect(withSetBindings([bound])).toEqual([bound, named]);
+@@ -24,7 +24,7 @@ test('a sets bind stands the binding row; none stands nothing; both refuse', ()
+   expect(() => withSetBindings([bound, bound])).toThrow('Named-place binding is declared twice');
+ });
+ 
+-async function handed(features: readonly ClientFeatureRow[]): Promise<unknown[]> {
++async function handed(features: readonly EngineFeatureRow[]): Promise<unknown[]> {
+   const scope = new Scope('set-bind-row'), log: unknown[] = [];
+   const product = { slug: 'one', shardfile: { runtime: null, budgets: { tier: 'small' } } } as unknown as ShardContext['product'];
+   const spy = vi.spyOn(places, 'bindEnteredClientPlaceSets').mockImplementation((_ctx, row) => { log.push(row); return Promise.resolve(); });
+diff --git a/src/client/game/shardfile/setBindRow.ts b/src/client/game/shardfile/setBindRow.ts
+index 3e8f52a8765ccda95f21bef39a959df39e21c026..e6f021ca0a77e65abd71df8f92b430ea6d1f4789 100644
+--- a/src/client/game/shardfile/setBindRow.ts
++++ b/src/client/game/shardfile/setBindRow.ts
+@@ -1,10 +1,10 @@
+ // HOST-AUDIT HA13 (lane ha13-3): a shard's named-place binding is its `world.sets` row's optional `bind` (format 0.118).
+ // It installs as the binding feature with no `world.bind-sets` plan row, as mover views install the movers
+-// (`withMoverViews`); a plan that still names the row keeps its own. Read loosely: the engine pins a format whose sets
+-// row has no `bind`. Once the format deletes the kind, the row is the engine's own.
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++// (`withMoverViews`); a plan that still names the row keeps its own. The format's `world.bind-sets` kind is deleted
++// (lane ha13-3's delete); the row is the engine's own (`BindSetsRow`).
++import type { BindSetsRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ 
+-type BindRow = Extract<ClientFeatureRow, { kind: 'world.bind-sets' }>;
++type BindRow = BindSetsRow;
+ 
+ /** The plan's rows, with the binding row its sets' `bind` stands; a bind beside a binding row, or two, is refused. */
+ export function withSetBindings<Row extends { readonly kind: string }>(features: readonly Row[]): readonly (Row | BindRow)[] {
+diff --git a/src/shared/game/shardfile/engineFeatureRow.ts b/src/shared/game/shardfile/engineFeatureRow.ts
+index 634b6c030ceb43e72857091a33309b18ed025748..1521d52d851be51e45c31a56b079d97a94a31116 100644
+--- a/src/shared/game/shardfile/engineFeatureRow.ts
++++ b/src/shared/game/shardfile/engineFeatureRow.ts
+@@ -18,13 +18,16 @@ export type DerivedPageRow = DerivedCompositionRow | DerivedSpawnsRow;
+ /** HOST-AUDIT HA13 (lane ha13, S12): the dressing, which the engine stands from `world/scenes`' declared tiers; the format's
+  *  fieldless `world.dressing` kind is deleted, so the row is the engine's own. */
+ export interface DressingRow { readonly kind: 'world.dressing' }
++/** HOST-AUDIT HA13 (lane ha13-3): the named-place binding, which the engine stands from a `world.sets` row's `bind`; the
++ *  format's `world.bind-sets` kind is deleted, so the row is the engine's own. */
++export interface BindSetsRow { readonly kind: 'world.bind-sets'; readonly placed: readonly string[]; readonly groups: readonly { readonly id: string; readonly placed: readonly string[] }[]; readonly quest?: string }
+ /** A plan row as the engine reads it: every plan kind but the two derived ones, which only a table page stands. */
+-export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] }>;
+-/** The rows the engine installs: the plan's, the derived page rows and the dressing. */
+-export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow;
++export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] }>;
++/** The rows the engine installs: the plan's, the derived page rows, the dressing and the binding. */
++export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow;
+ /** A row as an installer takes it: any parsed plan row or a derived page row. At the format's quest-kinds delete it is
+  *  `EngineFeatureRow`; before it, a plan's own page rows still parse, and the plan's admission refuses them. */
+-export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow;
++export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow;
+ const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns']);
+ /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
+ export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }

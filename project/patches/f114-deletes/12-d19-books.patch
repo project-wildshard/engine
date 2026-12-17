@@ -1,0 +1,88 @@
+diff --git a/project/journal/2026-12-15-dw-books-delete.md b/project/journal/2026-12-15-dw-books-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ac68777590edddbe5205bde3ca5d794f233f9da
+--- /dev/null
++++ b/project/journal/2026-12-15-dw-books-delete.md
+@@ -0,0 +1,7 @@
++# dw-books delete: the book readers drop the one-zone names
++
++HOST-AUDIT HA11 (G6), lane dw-books. Not applied. Once Driftwood's
++upload with `names` on is served and the census finds no served head
++with `models/island-library` or `collections/displays`, the readers
++take only `models/baked-blocks` and `models/displays`. Ship it with
++format's delete and drop the two rows from `roots.mjs` SECTION_HOSTS.
+diff --git a/src/client/game/shardfile/bookSections.ts b/src/client/game/shardfile/bookSections.ts
+index c7d52c907e632a935b1b5477e780b73aa59b4561..0ba5202d1c58327cd81863ea309137cde1445709 100644
+--- a/src/client/game/shardfile/bookSections.ts
++++ b/src/client/game/shardfile/bookSections.ts
+@@ -1,16 +1,15 @@
+ /**
+  * HOST-AUDIT HA11 (G6, lane dw-books): a product's baked geometry book (fixed draws, groups, figures, collection
+  * slots) and its displays (display models and their flag-placed keepsakes) under the generic sections
+- * `models/baked-blocks` and `models/displays` (format 0.117), else under the one-zone names they replace,
+- * `models/island-library` and `collections/displays`. Same rows either way; the readers below take whichever the
+- * product carries, so a product built before the move reads as it did.
++ * `models/baked-blocks` and `models/displays` (format 0.117). The one-zone names they replaced,
++ * `models/island-library` and `collections/displays`, are deleted (HA11 D step): no served head carries them.
+  */
+ import type { PlatformSections } from '@wildshard/format/sections';
+ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+ 
+ type BookProduct = Pick<ShardFolder, 'has' | 'section'>;
+-type Book = PlatformSections['models/island-library'];
+-type Displays = PlatformSections['collections/displays'];
++type Book = PlatformSections['models/baked-blocks'];
++type Displays = PlatformSections['models/displays'];
+ /** The generic names are format 0.117's; this reads them by string until the engine's pin carries their types. */
+ const loose = (product: BookProduct): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
+   product as unknown as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
+@@ -18,11 +17,11 @@ const loose = (product: BookProduct): { readonly has: (name: string) => boolean;
+ /** The baked geometry book's rows (`models/island-library`'s shape). */
+ export function bakedBookSection(product: BookProduct): Book {
+   const read = loose(product);
+-  return read.has('models/baked-blocks') ? read.section('models/baked-blocks') as Book : product.section('models/island-library');
++  return read.section('models/baked-blocks') as Book;
+ }
+ 
+ /** The displays' rows (`collections/displays`'s shape). */
+ export function displaysSection(product: BookProduct): Displays {
+   const read = loose(product);
+-  return read.has('models/displays') ? read.section('models/displays') as Displays : product.section('collections/displays');
++  return read.section('models/displays') as Displays;
+ }
+diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
+index 31cfe8f2dd6d074810d0c27a6d90123856717655..d544409b38618bbf2a70487b34963f3cfdf87165 100644
+--- a/src/scripts/host-ruler/roots.mjs
++++ b/src/scripts/host-ruler/roots.mjs
+@@ -21,8 +21,6 @@ export const CLIENT_PLAN_ROOT = '@client-plan';
+  * whole dispatch table, HA0 a) or `declaredEntry#declaredRuntimeEntry` (gone): it roots `@client-plan` and its kinds. */
+ export const SECTION_HOSTS = Object.freeze({
+   'explore/catalogue': ['src/client/game/models/explorerCatalogue.ts#explorerRoster'],
+-  'collections/displays': ['src/client/game/models/collectionDisplay.ts#CollectionCatalogue'],
+-  'models/island-library': ['src/client/game/models/islandLibrary.ts#IslandLibrary'],
+   // HOST-AUDIT HA11 (lane dw-books, 0.117): the generic book sections take the rows of the two above
+   'models/baked-blocks': ['src/client/game/models/islandLibrary.ts#IslandLibrary'],
+   'models/displays': ['src/client/game/models/collectionDisplay.ts#CollectionCatalogue'],
+diff --git a/test/baked-book-sections.test.ts b/test/baked-book-sections.test.ts
+index 0199088783daa38bd500675a00f59bf6aca3c1d6..7a3d76daf532204e671c8f43e51328a762c4349e 100644
+--- a/test/baked-book-sections.test.ts
++++ b/test/baked-book-sections.test.ts
+@@ -9,14 +9,12 @@ const product = (sections: Record<string, unknown>): Parameters<typeof bakedBook
+   section: (name: string) => { if (!Object.hasOwn(sections, name)) throw new Error(`missing ${name}`); return sections[name]; },
+ }) as unknown as Parameters<typeof bakedBookSection>[0];
+ 
+-test('the generic book and displays win when present, the one-zone names stand alone otherwise', () => {
+-  const book = { id: 'b' }, oldBook = { id: 'old' }, shelf = { models: {} }, oldShelf = { models: { a: 1 } };
+-  expect(bakedBookSection(product({ 'models/island-library': oldBook }))).toBe(oldBook);
++test('the book and displays are read under their generic sections only (HA11 delete)', () => {
++  const book = { id: 'b' }, shelf = { models: {} };
+   expect(bakedBookSection(product({ 'models/baked-blocks': book }))).toBe(book);
+-  expect(bakedBookSection(product({ 'models/baked-blocks': book, 'models/island-library': oldBook }))).toBe(book);
+-  expect(displaysSection(product({ 'collections/displays': oldShelf }))).toBe(oldShelf);
+   expect(displaysSection(product({ 'models/displays': shelf }))).toBe(shelf);
+-  expect(() => bakedBookSection(product({}))).toThrow('missing models/island-library');
++  expect(() => bakedBookSection(product({ 'models/island-library': book }))).toThrow('missing models/baked-blocks');
++  expect(() => displaysSection(product({ 'collections/displays': shelf }))).toThrow('missing models/displays');
+ });
+ 
+ test('no reader names the one-zone sections but the book module', () => {

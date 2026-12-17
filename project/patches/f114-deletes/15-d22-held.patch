@@ -1,0 +1,287 @@
+diff --git a/project/journal/2026-12-15-ha14-2-delete.md b/project/journal/2026-12-15-ha14-2-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..46f379e36c36d5d8b04d42eca6c3e714c37d7de0
+--- /dev/null
++++ b/project/journal/2026-12-15-ha14-2-delete.md
+@@ -0,0 +1,9 @@
++# HA14-2 delete (not applied)
++
++Lane ha14-2. The engine stops reading `held/slots.json` (Nalati) and
++Pine's `held/equipment`, `held/loadout` and `held/gear`: arms, the item
++rows' held documents, `loadout.ranged` and the catalogue row's gear
++stand alone. Applies after an arms-on Nalati pin and an items-on Pine
++pin are the served heads, with the format delete. At apply, the Nal
++slots-file tests (held-arms-from-items, native-held-arms-section) and
++native-held-ranged-section move to arms-on and items-on pins.
+diff --git a/src/client/game/models/explorerCatalogue.ts b/src/client/game/models/explorerCatalogue.ts
+index c2c2e44436baf50d3b23bf2543101d88736af1e7..8dfc5d669737c8f92a0938b0d507c02a0dd57430 100644
+--- a/src/client/game/models/explorerCatalogue.ts
++++ b/src/client/game/models/explorerCatalogue.ts
+@@ -31,7 +31,6 @@ import { HeldFinishes } from '../loadout/finishes';
+ import { resourceScope } from '@wildshard/engine/app/resources';
+ import { cloudBodySpecimen } from '../boss/encounterView';
+ import { defineMountedSpecimen } from './mountedSpecimen';
+-import { HeldGraphCardsSchema } from '@wildshard/format/heldArms';
+ 
+ /** Resolve declarations before registering any card, so an invalid reference
+  * refuses the complete catalogue instead of publishing a partial roster. */
+@@ -76,8 +75,8 @@ async function resolveExplorerRoster(product: ShardFolder, native: readonly Rost
+       for (const model of sceneModelSource(product, row.library).models(specimens)) entries.push({ ...present(model, row), prepare });
+     } else if (row.kind === 'held') {
+       if (!product.shardfile.items.rows.some(item => item.id === row.item)) throw refusal(product, row, 'Unknown held item');
+-      // HA14 (ha14-3): the row's own card book, or the cards file it names
+-      const book = row.book ?? (row.cards === undefined ? undefined : parse(HeldGraphCardsSchema, await product.json<unknown>(row.cards)));
++      // HA14 delete (ha14-3): the row's own card book; no zone names a cards file
++      const book = row.book;
+       if (book !== undefined) {
+         const cards = book;
+         const arms = heldArmsOf(product); // HA14 (ha14-3): the section, or the arms' declared primary
+@@ -136,7 +135,8 @@ async function resolveExplorerRoster(product: ShardFolder, native: readonly Rost
+       const scope = resourceScope().child('held-finish-roster'), source = product.section('held/finishes').source;
+       if (source === undefined) throw refusal(product, row, 'Held finishes require their declared geometry source');
+       await Promise.all([HeldFinishes.prepare(product, scope), HeldEquipment.prepare(product)]);
+-      entries.push(...heldGear(row.gear ?? product.section('held/gear'))); // HA14: the row's gear, or the old section
++      if (row.gear === undefined) throw refusal(product, row, 'Held gear requires the equipment row\'s gear'); // HA14 delete: no held/gear section
++      entries.push(...heldGear(row.gear));
+     } else if (row.kind === 'posed' && row.source === 'product') {
+       entries.push(...(await PosedDraw.library(product, row.file)).models);
+     } else if (row.kind === 'posed') {
+diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
+index 7c390da69820a40fc8a99ebc8cec6aab1bee08a6..f37d6b5971f97739c6a55d6ba23289bd693c0fbf 100644
+--- a/src/client/game/shardfile/clientPlan.ts
++++ b/src/client/game/shardfile/clientPlan.ts
+@@ -483,7 +483,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
+     } else if((prepare!==undefined||install!==undefined)&&(prepare===undefined||install===undefined||prepare.id!==install.claims))throw new Error('Held claims require one matching preparation and installation');
+     if(install!==undefined&&install.preparation!=='world')heldArmsOf(product); // HA14 (ha14-3): the section, or the arms' declared primary
+     // HOST-AUDIT HA14: declared `items.arms` stand in for the slots file a port may still name (readHeldSlots reads them first)
+-    if(prepare?.source!==undefined&&(install?.preparation!=='world'||(!product.hasFile(prepare.source.slots)&&product.shardfile.items.arms===undefined)||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
++    if(prepare?.source!==undefined&&(install?.preparation!=='world'||product.shardfile.items.arms===undefined||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
+     for (const row of plan.features) if (row.kind === 'world.bind-sets') {
+       if (!plan.features.some(feature => feature.kind === 'world.sets')) throw new Error('Named-place binding requires its declared sets');
+       if (row.quest !== undefined && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.id === row.quest)) throw new Error('Named-place binding requires its declared quest');
+diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
+index ef6cbb387eaf8ab2956087495669a0cc1e118011..eb682ab78b166b4c162af9bb7d80820c13800fb3 100644
+--- a/src/scripts/host-ruler/roots.mjs
++++ b/src/scripts/host-ruler/roots.mjs
+@@ -72,10 +72,7 @@ export const SECTION_HOSTS = Object.freeze({
+   'actors/senses': ['src/server/game/shardfile/worldSenses.ts#installWorldSenses'], // HOST-AUDIT HA20 (format 0.95.0)
+   'actors/strikes': [], // Consumed by the runtime's explicitly imported creature host.
+   'held/arms': ['src/client/game/loadout/claims.ts#HeldClaims', 'src/client/game/systems/viewmodel/heldView.ts#HeldView'],
+-  'held/equipment': ['src/client/game/weapons/heldEquipment.ts#HeldEquipment'],
+-  'held/loadout': ['src/client/game/loadout/held.ts#installHeldLoadout'],
+   'held/finishes': ['src/client/game/loadout/finishes.ts#HeldFinishes'],
+-  'held/gear': ['src/client/game/models/heldGear.ts#heldGear'],
+   'held/melee': ['src/server/game/shardfile/nativeAssemblyHosts.ts#prepareSectionMelee'],
+   'combat/items': ['src/shared/game/shardfile/items.ts#installDeclaredItems'],
+   'combat/encounters': ['src/server/game/shard/simulation.ts#createShardfileSim'],
+diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
+index e45f5e6c18a35d8969a7e50ca769a38a723fae32..b6a279060c296ab6747cb7321c176a3725c9b717 100644
+--- a/src/server/game/shardfile/nativeAssembly.ts
++++ b/src/server/game/shardfile/nativeAssembly.ts
+@@ -20,7 +20,6 @@ import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepare
+ import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
+ import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
+ import { lentGroupRunner } from './declaredGroupsStep';
+-import { parseHeldSlots } from '@wildshard/format/heldArms';
+ import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
+ import { NativeBossBindingSchema } from '@wildshard/format/bossEncounter';
+ import { declaredHarvest } from '../population/declaredNative';
+@@ -394,20 +393,20 @@ async function withSectionTaming(product: ShardFolder, features: readonly Native
+  *  commands through them), so a save made under a plan that named the host restores. Its motion is the engine's sprint
+  *  speed and its wind the weather owner's rows. */
+ const HELD_SLOTS_FILE = 'held/slots.json';
+-async function withSectionArms(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
++function withSectionArms(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
+   // HOST-AUDIT HA14: the items section's `arms` stand the same arsenal (their id gives the namespace, their slot ids the save keys)
+   const declared = armsSlots(product.shardfile.items);
+-  if ((declared === undefined && !product.hasFile(HELD_SLOTS_FILE)) || features.some(row => HELD_HOSTS.has(row.host))) return features;
+-  const slots = declared ?? parseHeldSlots(await product.json(HELD_SLOTS_FILE)), kind = (name: string) => slots.slots.find(row => row.kind === name);
++  if (declared === undefined || features.some(row => HELD_HOSTS.has(row.host))) return Promise.resolve(features);
++  const slots = declared, kind = (name: string) => slots.slots.find(row => row.kind === name);
+   const blade = kind('blade');
+-  if (blade?.kind !== 'blade' || blade.source.kind !== 'passes' || kind('bow') === undefined || kind('polearm') === undefined) return features;
++  if (blade?.kind !== 'blade' || blade.source.kind !== 'passes' || kind('bow') === undefined || kind('polearm') === undefined) return Promise.resolve(features);
+   const weather = features.find(row => row.host === 'weather.native');
+   if (weather?.host !== 'weather.native') throw new Error('A held arsenal reads its wind from a weather.native owner');
+   const ns = slots.id.split('.')[0] ?? slots.id, input = (verb: string): string => `${ns}.weapon.${verb}`;
+   const arms: NativeAssemblyFeature = { host: 'held.arms', step: `${ns}.weapons`, slots: HELD_SLOTS_FILE, speed: SPRINT_SPEED, weather: weather.rows,
+     input: { attack: input('attack'), swap: input('swap'), aim: input('aim'), pitch: input('pitch') } };
+   const at = features.findIndex(row => row.host === 'encounter.patrol' || row.host === 'boss.open-arena');
+-  return at === -1 ? [...features, arms] : [...features.slice(0, at), arms, ...features.slice(at)];
++  return Promise.resolve(at === -1 ? [...features, arms] : [...features.slice(0, at), arms, ...features.slice(at)]);
+ }
+ /** HOST-AUDIT HA19: the sections body scripts read to decide whether a world stands them (`standsBodyScripts`). */
+ function bodyScriptSections(product: ShardFolder): ReadonlyMap<string, unknown> {
+diff --git a/src/shared/game/shardfile/armsSlots.ts b/src/shared/game/shardfile/armsSlots.ts
+index fcbf47495a7f67dba1268707aa22402d51aab35f..9dac766c4f818f02c0c008a8beb2f2a14b601295 100644
+--- a/src/shared/game/shardfile/armsSlots.ts
++++ b/src/shared/game/shardfile/armsSlots.ts
+@@ -51,10 +51,11 @@ export function armsSlots(items: ArmsItems): HeldSlotsRows | undefined {
+   });
+ }
+ 
+-/** A product's held slots: its declared `items.arms` when it has them, else the slots document `file` names (a shard
+- *  written before 0.101). The arms win over a file, so a port can keep the old plan row naming the file it dropped. */
+-export async function readHeldSlots(product: { readonly shardfile: { readonly items: ArmsItems }; readonly json: <T = unknown>(name: string) => Promise<T> }, file: string): Promise<HeldSlotsRows> {
+-  return armsSlots(product.shardfile.items) ?? parseHeldSlots(await product.json(file));
++/** A product's held slots: its declared `items.arms` (HOST-AUDIT HA14 delete: `held/slots.json` is no longer read). A
++ *  plan row may still name the file it dropped; the arms stand for it. */
++export function readHeldSlots(product: { readonly shardfile: { readonly items: ArmsItems } }, file: string): Promise<HeldSlotsRows> {
++  const slots = armsSlots(product.shardfile.items);
++  return slots === undefined ? Promise.reject(new Error(`Held slots require declared items.arms (${file} is no longer read)`)) : Promise.resolve(slots);
+ }
+ 
+ /** HOST-AUDIT HA14 (lane ha14-3): the page's held arms, the `held/arms` section or, without it, the declared primary the
+diff --git a/src/shared/game/shardfile/heldItems.ts b/src/shared/game/shardfile/heldItems.ts
+index afc08c66626efd51fa3027dc5ff13c0c325731f0..075caea019a58d2e599c13807884a2377d48c705 100644
+--- a/src/shared/game/shardfile/heldItems.ts
++++ b/src/shared/game/shardfile/heldItems.ts
+@@ -2,7 +2,7 @@
+ // `held/equipment` and `held/loadout` sections. Each `combat/items` row names its held document (`held`,
+ // `items/held/<class>/<id>.json`): the launcher class carries the launcher rows, their tuning and the held rig; the
+ // firearm class's cartridge form carries the firearm rows and their tuning. The ranged loadout is `loadout.ranged`.
+-// The sections are read first while a pinned zone still ships them; the HA14 delete drops that branch.
++// HOST-AUDIT HA14 delete: the sections are no longer read.
+ import * as v from 'valibot';
+ import { HeldEquipmentSchema, type HeldEquipmentRows } from '@wildshard/format/heldEquipment';
+ import { HeldFirearmDocumentSchema, HeldLauncherDocumentSchema, isFirearmRowsDocument } from '@wildshard/format/heldClassDocuments';
+@@ -19,13 +19,12 @@ export function heldDocumentsOf(product: Pick<ShardFolder, 'shardfile'>, heldCla
+ 
+ /** Whether the shard has a held presentation: the section, or an item row's launcher document. */
+ export function hasHeldEquipment(product: Pick<ShardFolder, 'has' | 'shardfile'>): boolean {
+-  return product.has('held/equipment') || heldDocumentsOf(product, 'launcher').length > 0;
++  return heldDocumentsOf(product, 'launcher').length > 0;
+ }
+ 
+ /** The held presentation rows: the `held/equipment` section, or one rigged launcher document and one cartridge firearm
+  *  document assembled into the same rows. */
+ export async function heldEquipmentRows(product: HeldProduct): Promise<HeldEquipmentRows> {
+-  if (product.has('held/equipment')) return v.parse(HeldEquipmentSchema, product.section('held/equipment'));
+   const launchers = await Promise.all(heldDocumentsOf(product, 'launcher').map(async file => v.parse(HeldLauncherDocumentSchema, await product.json<unknown>(file))));
+   const firearms = await Promise.all(heldDocumentsOf(product, 'firearm').map(async file => v.parse(HeldFirearmDocumentSchema, await product.json<unknown>(file))));
+   const [launcher, ...extraLaunchers] = launchers, [firearm, ...extraFirearms] = firearms.filter(isFirearmRowsDocument);
+@@ -36,5 +35,5 @@ export async function heldEquipmentRows(product: HeldProduct): Promise<HeldEquip
+ 
+ /** The ranged loadout: the `held/loadout` section, or the items' `loadout.ranged`. */
+ export function rangedLoadout(product: Pick<ShardFolder, 'has' | 'section' | 'shardfile'>): LoadoutRows | undefined {
+-  return product.has('held/loadout') ? product.section('held/loadout') : product.shardfile.items.loadout.ranged;
++  return product.shardfile.items.loadout.ranged;
+ }
+diff --git a/test/ha14-2-held-items.test.ts b/test/ha14-2-held-items.test.ts
+index 9de7d600bd497d5eb5ffb5a4d3a35bc69492b9c0..90c7b0974464efb6f4882ae27f0ca83721715f3f 100644
+--- a/test/ha14-2-held-items.test.ts
++++ b/test/ha14-2-held-items.test.ts
+@@ -4,7 +4,8 @@
+ // readers give the same rows from either, and the documents pass their class contracts.
+ import { expect, test } from 'vitest';
+ import { validateRegisteredJson } from '@wildshard/format/registeredJson';
+-import type { HeldEquipmentRows } from '@wildshard/format/heldEquipment';
++import { HeldEquipmentSchema, type HeldEquipmentRows } from '@wildshard/format/heldEquipment';
++import * as v from 'valibot';
+ import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
+ import { hasHeldEquipment, heldEquipmentRows, rangedLoadout } from '../src/shared/game/shardfile/heldItems';
+ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
+@@ -12,13 +13,16 @@ import { builtFolder } from '../src/test/game/builtFolder';
+ 
+ const LAUNCHER = 'items/held/launcher/crossbow.json', FIREARM = 'items/held/firearm/lever.json';
+ const MOVED = new Set(['held/equipment', 'held/loadout']);
++/** The pins this reads ship the held sections the format has deleted (HA14's delete): read them by name. */
++const loose = (product: unknown): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
++  product as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
+ 
+ /** The pinned product as Pine's `items` switch writes it: no held sections, the rows' documents in their place. */
+ function moved(product: ShardFolder, equipment: HeldEquipmentRows): { product: ShardFolder; documents: Map<string, unknown> } {
+   const { launcher, launcherTuning, firearm, firearmTuning, ...rig } = equipment;
+   const documents = new Map<string, unknown>([[LAUNCHER, { launcher, tuning: launcherTuning, rig }], [FIREARM, { firearm, tuning: firearmTuning }]]);
+   const held: Readonly<Record<string, string>> = { 'weapon.crossbow': LAUNCHER, 'weapon.lever': FIREARM };
+-  const items = product.shardfile.items, ranged = product.section('held/loadout');
++  const items = product.shardfile.items, ranged = loose(product).section('held/loadout') as NonNullable<NonNullable<typeof items.loadout>['ranged']>;
+   const shardfile = { ...product.shardfile, items: { ...items, rows: items.rows.map(row => { const file = held[row.id]; return file === undefined ? row : { ...row, held: file }; }),
+     loadout: { ...items.loadout, ranged } } };
+   const json = (async (name: string) => documents.has(name) ? structuredClone(documents.get(name)) : await product.json(name)) as ShardFolder['json'];
+@@ -27,17 +31,19 @@ function moved(product: ShardFolder, equipment: HeldEquipmentRows): { product: S
+ 
+ test('Pine’s held equipment and loadout read the same from its item rows', async () => {
+   const product = await loadHeadlessFolder(builtFolder('pine-hollow'));
+-  expect(product.has('held/equipment') && product.has('held/loadout'), 'the pin ships the sections').toBe(true);
+-  const before = await heldEquipmentRows(product), split = moved(product, before);
++  expect(loose(product).has('held/equipment') && loose(product).has('held/loadout'), 'the pin ships the sections').toBe(true);
++  const before = v.parse(HeldEquipmentSchema, loose(product).section('held/equipment')), split = moved(product, before);
++  expect(hasHeldEquipment(product), 'the delete reads no held/equipment section').toBe(false);
+   for (const [name, document] of split.documents) expect(() => { validateRegisteredJson(name, document); }, name).not.toThrow();
+   expect(hasHeldEquipment(split.product)).toBe(true);
+   expect(await heldEquipmentRows(split.product)).toEqual(before);
+-  expect(rangedLoadout(split.product)).toEqual(rangedLoadout(product));
++  expect(rangedLoadout(split.product)).toEqual(loose(product).section('held/loadout'));
++  expect(rangedLoadout(product), 'the delete reads no held/loadout section').toBeUndefined();
+   expect(rangedLoadout(split.product)?.launcher.slot).toBe('declared.weapon.crossbow');
+ });
+ 
+ test('a shard with neither the section nor a launcher row has no held equipment', async () => {
+-  const product = await loadHeadlessFolder(builtFolder('pine-hollow')), split = moved(product, await heldEquipmentRows(product));
++  const product = await loadHeadlessFolder(builtFolder('pine-hollow')), split = moved(product, v.parse(HeldEquipmentSchema, loose(product).section('held/equipment')));
+   const bare = { ...split.product, shardfile: { ...split.product.shardfile, items: { ...split.product.shardfile.items,
+     rows: split.product.shardfile.items.rows.map(({ held: _held, ...row }) => row) } } } as ShardFolder;
+   expect(hasHeldEquipment(bare)).toBe(false);
+diff --git a/test/ha14-3-items-switch-product.test.ts b/test/ha14-3-items-switch-product.test.ts
+index 12b95b4efa0382be41f94e9433aac3030e684349..7f2571a2fa93f25d52ae40c99b252c53d7e15d50 100644
+--- a/test/ha14-3-items-switch-product.test.ts
++++ b/test/ha14-3-items-switch-product.test.ts
+@@ -9,10 +9,13 @@ import { heldEquipmentRows, rangedLoadout } from '../src/shared/game/shardfile/h
+ 
+ const { WS_HA14_PINE_OFF: OFF, WS_HA14_PINE_ON: ON } = process.env;
+ const MOVED = ['held/equipment', 'held/gear', 'held/loadout'] as const;
++/** The pins this reads ship the held sections the format has deleted (HA14's delete): read them by name. */
++const loose = (product: unknown): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
++  product as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
+ 
+ test.skipIf(OFF === undefined || ON === undefined)('Pine with items on reads the held rows, loadout and gear of items off', async () => {
+   const off = await loadHeadlessFolder(OFF ?? ''), on = await loadHeadlessFolder(ON ?? '');
+-  for (const name of MOVED) expect([off.has(name), on.has(name)], name).toEqual([true, false]);
++  for (const name of MOVED) expect([loose(off).has(name), loose(on).has(name)], name).toEqual([true, false]);
+   const held = Object.fromEntries(on.shardfile.items.rows.flatMap(row => row.held === undefined ? [] : [[row.id, row.held]]));
+   expect(held).toEqual({ 'weapon.crossbow': 'items/held/launcher/crossbow.json', 'weapon.lever': 'items/held/firearm/lever.json' });
+   for (const file of Object.values(held)) {
+@@ -22,5 +25,5 @@ test.skipIf(OFF === undefined || ON === undefined)('Pine with items on reads the
+   expect(await heldEquipmentRows(on)).toEqual(await heldEquipmentRows(off));
+   expect(rangedLoadout(on)).toEqual(rangedLoadout(off));
+   const equipment = on.section('explore/catalogue').entries.find(row => row.kind === 'equipment');
+-  expect(equipment !== undefined && 'gear' in equipment ? equipment.gear : undefined).toEqual(off.section('held/gear'));
++  expect(equipment !== undefined && 'gear' in equipment ? equipment.gear : undefined).toEqual(loose(off).section('held/gear'));
+ });
+diff --git a/test/ha14-arms-prepare.test.ts b/test/ha14-arms-prepare.test.ts
+index 47bb410fa2548e8a183dd5a5a2568d61d575b738..d1f57224184c05737987ec03155bbb6da371bf37 100644
+--- a/test/ha14-arms-prepare.test.ts
++++ b/test/ha14-arms-prepare.test.ts
+@@ -24,8 +24,9 @@ test('declared arms stand in for the slots file the claims row still names', ()
+   expect(() => admitClientPlan(plan, product(true, [LIBRARY]))).not.toThrow();
+ });
+ 
+-test('with no arms the slots file is still required, and the library always', () => {
++test('with no arms the plan is refused, slots file or not, and the library is always required', () => {
+   expect(() => admitClientPlan(plan, product(false, [LIBRARY]))).toThrow('Held slot preparation requires its declared world sources');
+   expect(() => admitClientPlan(plan, product(true, []))).toThrow('Held slot preparation requires its declared world sources');
+-  expect(() => admitClientPlan(plan, product(false, [SLOTS, LIBRARY]))).not.toThrow();
++  // HA14 delete: the slots file alone no longer stands an arsenal
++  expect(() => admitClientPlan(plan, product(false, [SLOTS, LIBRARY]))).toThrow('Held slot preparation requires its declared world sources');
+ });
+diff --git a/test/held-loadout-platform.test.ts b/test/held-loadout-platform.test.ts
+index d6448ca4dc89ee07946d8d453cd18ba41fd4680b..de3e6723eb8d36db04a7f7142aeed218637b2008 100644
+--- a/test/held-loadout-platform.test.ts
++++ b/test/held-loadout-platform.test.ts
+@@ -13,11 +13,14 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
+ import { SaveStore } from '../src/shared/engine/saves/store';
+ import { loadoutLegacySlot } from '../src/shared/game/loadout/persistence';
+ import { pinePin } from './fixtures/engine-lift/pins';
++/** The pins this reads ship the held sections the format has deleted (HA14's delete): read them by name. */
++const loose = (product: unknown): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
++  product as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
+ 
+ // GR8: called, not read from a scheduler job's output
+ const itemRows = pinePin.product.section('combat/items').items;
+ // J507: Pine's loadout as its live pin ships it, never a stored copy (r17 names its weapons `declared.<item>`, FP22)
+-const pineRows = v.parse(LoadoutSchema, pinePin.product.section('held/loadout'));
++const pineRows = v.parse(LoadoutSchema, loose(pinePin.product).section('held/loadout'));
+ 
+ test('existing v1 Pine loadout saves continue with the exact ABI and owned flags', () => {
+   const rows = v.parse(LoadoutSchema, pineRows), documents = new Map<string, string>();

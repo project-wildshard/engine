@@ -1,0 +1,345 @@
+diff --git a/project/journal/2026-12-15-ha12-3-forest-page-delete.md b/project/journal/2026-12-15-ha12-3-forest-page-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd091c16d620740eb87e63515a447a076b280d61
+--- /dev/null
++++ b/project/journal/2026-12-15-ha12-3-forest-page-delete.md
+@@ -0,0 +1,12 @@
++# ha12-3: the engine's `world.forest-page` goes (delete, not applied)
++
++The forest-page installer entry leaves `CLIENT_FEATURES`; the kind joins
++`RETIRED_KINDS`, so a plan that still names it is refused by name. The
++scene-page row (engine-typed `ScenePageRow`, its interior now its own
++`PageInterior` type) is the only way to install the page. Tests and
++fixtures move to the new row and its `interior` key.
++
++Apply after the format's delete (shard-format plan/ha12-3-delete) is
++pinned and no served head names the kind (Pine uploaded with `scenes`
++on). On the 0.116 pin it typechecks and lints; the tests whose fixtures
++parse a plan with `world.scene-page` need the format with the row.
+diff --git a/src/client/game/grid/regional-declared-species.test.ts b/src/client/game/grid/regional-declared-species.test.ts
+index 59e3ec4ee521e79610237e66416ec5107631d8c6..ff89b7de42f9dbe4c9c60c2718ea8d06831e6013 100644
+--- a/src/client/game/grid/regional-declared-species.test.ts
++++ b/src/client/game/grid/regional-declared-species.test.ts
+@@ -88,13 +88,13 @@ test('the entered kit stage runs the resident kit hook before the plan kit featu
+ // "unknown animal kind 'deer' (registered: boar, bear)".
+ test('a native page with declared species and no species owner declares its own', () => {
+   const spawn = [{species: 's0', variant: 0}];
+-  expect(nativeDeclaresOwnSpecies(product(['world.forest-page'], spawn, {}, {page: false, species: 1}))).toBe(true);
++  expect(nativeDeclaresOwnSpecies(product(['world.scene-page'], spawn, {}, {page: false, species: 1}))).toBe(true);
+   expect(nativeDeclaresOwnSpecies(product([], [], {}, {page: false, species: 1}))).toBe(false);
+   expect(nativeDeclaresOwnSpecies(product([], spawn, null, {species: 1}))).toBe(false); // a data page: pageDeclaresOwnSpecies
+ });
+ 
+ test('the grid entered kit declares a native page\'s own species with its loaded bodies', async () => {
+-  const folder = product(['world.forest-page'], [{species: 's0', variant: 0}], {}, {page: false, species: 1}), context = entered(folder);
++  const folder = product(['world.scene-page'], [{species: 's0', variant: 0}], {}, {page: false, species: 1}), context = entered(folder);
+   const models = {materials: new Map()} as unknown as DeclaredCreatureModels;
+   const load = vi.fn((_given: unknown) => Promise.resolve(models));
+   const declare = vi.fn<typeof declarePageSpecies>(), native = vi.fn<typeof declareNativePage>(() => Promise.resolve());
+diff --git a/src/client/game/shardfile/clientForestPage.ts b/src/client/game/shardfile/clientForestPage.ts
+index 28f8aa8abf0c52d3b3040723d1383593cc226aba..bf97b3f1646b61286e9ecb715bcabf048bbeaa16 100644
+--- a/src/client/game/shardfile/clientForestPage.ts
++++ b/src/client/game/shardfile/clientForestPage.ts
+@@ -12,7 +12,7 @@ import type { AmbientFlockDraw } from '../ambient/ambientFlock';
+ /**
+  * G571 client features over a shard's declared forest page (one zone first; client-only):
+  *
+- * - `world.forest-page` (world): the page's looks, water, posed wildlife looks, the page itself, its optional cave
++ * - `world.scene-page` (world): the page's looks, water, posed wildlife looks, the page itself, its optional cave
+  *   (interior at the page-mode texture cap, fx, shell colliders, the cave's cut through the page terrain), the page's
+  *   landmarks and props, and both updates on the world update. Lends `forest` and `cave` under the page's own id.
+  *   Its play stage adds the cave's ambience spots to the ranged page before weather and life build (their old order).
+@@ -44,12 +44,12 @@ import { preloadWaterRipples } from '@wildshard/engine/world/water/ripples';
+ import { runtimeLookMaterials } from './runtimeFolder';
+ import { timeClientPreparation } from './preparationTiming';
+ 
+-// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row names the same page and calls its cave its `interior`
++// HOST-AUDIT HA12 (ha12-3): the page's row is the generic `world.scene-page`, its cave named `interior`
+ /** The generic page row (format 0.118's `world.scene-page`). */
+ export type ScenePageRow = Extract<ClientFeatureRow, { kind: 'world.scene-page' }>;
+-type ForestPageRow = Extract<ClientFeatureRow, { kind: 'world.forest-page' }> | ScenePageRow;
+-/** The page's interior (a cave shell), by either row's word for it. */
+-const interiorOf = (row: ForestPageRow): ScenePageRow['interior'] => row.kind === 'world.scene-page' ? row.interior : row.cave;
++type ForestPageRow = ScenePageRow;
++/** The page's interior (a cave shell). */
++const interiorOf = (row: ForestPageRow): ScenePageRow['interior'] => row.interior;
+ type PageLifeRow = Extract<ClientFeatureRow, { kind: 'page.life' }>;
+ 
+ /** The platform owners the installers drive (tests pass fakes in; E422: no module mocks). */
+diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
+index c41e4cd3bf504adbdea9914e0b71f3508e4545dc..37cb38f104e6db953232317a878228a346b9338d 100644
+--- a/src/client/game/shardfile/clientPlan.ts
++++ b/src/client/game/shardfile/clientPlan.ts
+@@ -122,20 +122,8 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
+     const { installClientMoverOwners } = await import('./clientMoverOwners');
+     await installClientMoverOwners(ctx, row);
+   } },
+-  // G571: the declared forest page (world 30, after world.scenes; its play stage puts the cave's spots on the ranged page
+-  // before the weather (40) and the page's life (65) build, their order when a shard's plugin built them)
+-  'world.forest-page': { phase: 'world', rank: 30, lifetime: 'entered', sections: [],
+-    install: async (ctx, row) => {
+-      if (row.kind !== 'world.forest-page') throw new Error('Invalid forest page feature');
+-      const { installClientForestPage } = await import('./clientForestPage');
+-      await installClientForestPage(ctx, row);
+-    },
+-    play: { rank: 35, install: async (ctx, row) => {
+-      if (row.kind !== 'world.forest-page') throw new Error('Invalid forest page feature');
+-      const { enterClientForestPage } = await import('./clientForestPage');
+-      await enterClientForestPage(ctx, row);
+-    } } },
+-  // HOST-AUDIT HA12 (ha12-3): the generic page row; the same installers, where the forest-page row ran
++  // G571 / HOST-AUDIT HA12 (ha12-3): the declared page (world 30, after world.scenes; its play stage puts the interior's
++  // spots on the ranged page before the weather (40) and the page's life (65) build)
+   'world.scene-page': { phase: 'world', rank: 30, lifetime: 'entered', sections: [],
+     install: async (ctx, row) => {
+       if (row.kind !== 'world.scene-page') throw new Error('Invalid scene page feature');
+@@ -321,7 +309,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
+         // LD4 / CO6: a scene's tiled parts (T3) draw nothing until a tile driver attaches their tiles. The world.assembly and
+         // forest-page hosts drive their own scenes; a plan with neither left these hidden: its trees, decorative
+         // isles and islet bodies drew no instances. Drive them here as those hosts do (spawn ring first, then the player).
+-        if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.forest-page' || row.kind === 'world.scene-page')) return;
++        if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.scene-page')) return;
+         const source = ctx.product.shardfile, world = ctx.game.runtime?.world;
+         if (value.tiled().length === 0) return;
+         if (world === undefined || world === null) throw new Error('Tiled world scenes require a world');
+@@ -404,6 +392,7 @@ export interface PageHomesRow {
+ const RETIRED_KINDS = {
+   'population.homes': "retired (FORMAT-PRUNE FP43): the engine stands a quest page's population from its declared files",
+   'weather.fields': "deleted (HOST-AUDIT HA9): a world/weather row's climate channel writes the field",
++  'world.forest-page': "deleted (HOST-AUDIT HA12): the page's row is world.scene-page, its cave named interior",
+ } as const;
+ /** An admitted format row: every kind but the retired ones (the page population is the plan's `pageHomes`). FORMAT-PRUNE
+  *  FP20: the species-program family's kinds are deleted from the format, so its parser refuses them. */
+@@ -529,8 +518,8 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
+     for (const row of plan.features) if (row.kind === 'held.ranged-page' && !product.hasFile(row.file)) throw new Error('Ranged page requires its admitted data file');
+     // G571: a forest page, its cave, weather and life name admitted files; a cave's spots and the life name a declared ranged page
+     for (const row of plan.features) {
+-      if ((row.kind === 'world.forest-page' || row.kind === 'world.scene-page' || row.kind === 'weather.forest' || row.kind === 'page.life') && !product.hasFile(row.file)) throw new Error('Forest page features require their admitted data files');
+-      const shell = row.kind === 'world.forest-page' ? row.cave : row.kind === 'world.scene-page' ? row.interior : undefined;
++      if ((row.kind === 'world.scene-page' || row.kind === 'weather.forest' || row.kind === 'page.life') && !product.hasFile(row.file)) throw new Error('Forest page features require their admitted data files');
++      const shell = row.kind === 'world.scene-page' ? row.interior : undefined;
+       if (shell !== undefined && !product.hasFile(shell.file)) throw new Error('Forest page cave requires its admitted data file');
+       const ranged = row.kind === 'page.life' ? row.ranged : shell?.spots?.ranged;
+       if (ranged !== undefined && !plan.features.some(feature => feature.kind === 'held.ranged-page')) throw new Error('Forest page ambience requires a ranged page');
+diff --git a/src/client/game/shardfile/forest-page-retirement.test.ts b/src/client/game/shardfile/forest-page-retirement.test.ts
+index 98f003e7c7b578e09e7830e2ea5578f692963258..59967cedff0c03ae01d89c2827bfc2b40828df5f 100644
+--- a/src/client/game/shardfile/forest-page-retirement.test.ts
++++ b/src/client/game/shardfile/forest-page-retirement.test.ts
+@@ -55,7 +55,7 @@ function retire(f: Fixture, ancestor: boolean): Generator | undefined {
+   return steps;
+ }
+ const drain = (f: Fixture, steps: Generator | undefined): void => { if (steps !== undefined) for (const _step of steps) { /* drain */ } f.parent.dispose(); };
+-const row = { kind: 'world.forest-page', file: 'world/forest-page.json', cave: { file: 'world/cave-interior.json', cap: { shard: null, grid: null }, spots: { ranged: 'pine.ranged', zone: 'cave', fade: 3, max: 4 } } } as const;
++const row = { kind: 'world.scene-page', file: 'world/forest-page.json', interior: { file: 'world/cave-interior.json', cap: { shard: null, grid: null }, spots: { ranged: 'pine.ranged', zone: 'cave', fade: 3, max: 4 } } } as const;
+ const life = { kind: 'page.life', file: 'actors/page-life.json', ranged: 'pine.ranged', object: 'pineLife' } as const;
+ 
+ test.each([false, true])('leaving during the page read builds nothing (ancestor %s)', async ancestor => {
+@@ -66,7 +66,7 @@ test.each([false, true])('leaving during the page read builds nothing (ancestor
+ });
+ 
+ test.each([false, true])('leaving during the cave read loads no cave and registers nothing (ancestor %s)', async ancestor => {
+-  const f = fixture(file => file === row.cave.file), run = installClientForestPage(f.ctx, row, f.ports);
++  const f = fixture(file => file === row.interior.file), run = installClientForestPage(f.ctx, row, f.ports);
+   await vi.waitFor(() => { expect(f.calls.page).toBe(1); });
+   const steps = retire(f, ancestor); f.release(); await run;
+   expect([f.calls.cave, f.calls.registered]).toEqual([0, 0]); expect(f.runtime.hooks).toEqual({});
+diff --git a/src/client/game/shardfile/scene-page-row.test.ts b/src/client/game/shardfile/scene-page-row.test.ts
+index 75b843fcf2dc95d139207602b3f20d7b044d62c6..8e1b9914de79844ccdc49dbfb2ed451a9931320e 100644
+--- a/src/client/game/shardfile/scene-page-row.test.ts
++++ b/src/client/game/shardfile/scene-page-row.test.ts
+@@ -1,22 +1,20 @@
+ import { beforeAll, expect, test } from 'vitest';
+ import { Scope } from '@wildshard/engine/app/scope';
+ import { installAssetTables } from '@wildshard/engine/boot/tables';
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+ import type { ShardContext } from '../shard/context';
+ import type { ForestPage } from './forestPage';
+ import type { CaveInterior } from './caveInterior';
+ import { CLIENT_FEATURES } from './clientPlan';
+ import { FOREST_PAGE_PORTS, enterClientForestPage, installClientForestPage, type ForestPagePorts, type ScenePageRow } from './clientForestPage';
+ 
+-// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row draws what `world.forest-page` drew. Pixel diffs are noisy
+-// (the dev camera drifts, ha7), so this compares the inputs every drawing port receives, from either row, call by call.
++// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row draws what the deleted `world.forest-page` drew (the
++// comparison ran on plan/ha12-3 before the delete); here, the inputs its drawing ports receive.
+ beforeAll(() => { installAssetTables({ bytes: {}, versions: {}, music: {}, sfx: {}, packs: {} }); });
+ 
+ const interior = { file: 'world/interiors/one.json', cap: { shard: null, grid: { through: 4096, max: 1024 } }, spots: { ranged: 'one.ranged', zone: 'inside', fade: 3, max: 2 } };
+-const forest = { kind: 'world.forest-page', file: 'world/biome-pages/one.json', cave: interior } as const satisfies ClientFeatureRow;
+ const scene = { kind: 'world.scene-page', file: 'world/biome-pages/one.json', interior } as const satisfies ScenePageRow;
+ 
+-async function drawn(row: typeof forest | typeof scene): Promise<unknown[]> {
++async function drawn(row: typeof scene): Promise<unknown[]> {
+   const scope = new Scope('page.entered'), log: unknown[] = [];
+   const page = {} as ForestPage, cave = {} as CaveInterior, rows = {} as ForestPage['rows'];
+   Object.assign(rows, { id: 'one.page' });
+@@ -48,17 +46,15 @@ async function drawn(row: typeof forest | typeof scene): Promise<unknown[]> {
+   return log;
+ }
+ 
+-test('the scene-page row draws the same inputs as the forest-page row', async () => {
+-  const before = await drawn(forest), after = await drawn(scene);
++test('the scene-page row draws its page and interior', async () => {
++  const before = await drawn(scene), after = await drawn(scene);
+   expect(before.length).toBeGreaterThan(20);
+   expect(before.filter(entry => (entry as unknown[])[0] === 'cave').map(entry => ((entry as unknown[])[1] as { file: string }).file)).toEqual([interior.file]);
+   expect(before.filter(entry => (entry as unknown[])[0] === 'spot')).toHaveLength(2);
+   expect(after).toEqual(before);
+ });
+ 
+-test('the scene-page row installs where the forest-page row did', () => {
+-  const { install: _a, play: forestPlay, ...forestStep } = CLIENT_FEATURES['world.forest-page'];
+-  const { install: _b, play: scenePlay, ...sceneStep } = CLIENT_FEATURES['world.scene-page'];
+-  expect(sceneStep).toEqual(forestStep);
+-  expect(scenePlay?.rank).toBe(forestPlay?.rank);
++test('the scene-page row installs where the forest-page row did; that row is retired', () => {
++  expect(CLIENT_FEATURES['world.scene-page']).toMatchObject({ phase: 'world', rank: 30, lifetime: 'entered', play: { rank: 35 } });
++  expect(Object.keys(CLIENT_FEATURES)).not.toContain('world.forest-page');
+ });
+diff --git a/test/fixtures/host-ruler/closure-b/sections/client/plan.json b/test/fixtures/host-ruler/closure-b/sections/client/plan.json
+index bc2b782be136554819f5a157d39596ca17db6c67..d3f2253596517a4d959918d0b174797718d5f1ed 100644
+--- a/test/fixtures/host-ruler/closure-b/sections/client/plan.json
++++ b/test/fixtures/host-ruler/closure-b/sections/client/plan.json
+@@ -2,7 +2,7 @@
+  "version": 1,
+  "features": [
+   {
+-   "kind": "world.forest-page"
++   "kind": "world.scene-page"
+   }
+  ]
+ }
+diff --git a/test/fixtures/host-ruler/fixture-product/sections/client/plan.json b/test/fixtures/host-ruler/fixture-product/sections/client/plan.json
+index 18a0441cacc04dbb6348399886eae50a8708ea38..0e07e3313cc49d4a7540452b8d37606f5eeacd17 100644
+--- a/test/fixtures/host-ruler/fixture-product/sections/client/plan.json
++++ b/test/fixtures/host-ruler/fixture-product/sections/client/plan.json
+@@ -5,7 +5,7 @@
+    "kind": "world.meadow"
+   },
+   {
+-   "kind": "world.forest-page"
++   "kind": "world.scene-page"
+   },
+   {
+    "kind": "world.scenes"
+diff --git a/test/fixtures/quest-page/zone-plan.json b/test/fixtures/quest-page/zone-plan.json
+index aca491506094f9f920d4aa0bc2b130ff73531c32..4a7a60704a0fd5fd9d00a1d2608cfcf15ad002f3 100644
+--- a/test/fixtures/quest-page/zone-plan.json
++++ b/test/fixtures/quest-page/zone-plan.json
+@@ -60,9 +60,9 @@
+    "spawn": "night"
+   },
+   {
+-   "kind": "world.forest-page",
++   "kind": "world.scene-page",
+    "file": "world/forest-page.json",
+-   "cave": {
++   "interior": {
+     "file": "world/cave-interior.json",
+     "cap": {
+      "shard": null,
+@@ -137,9 +137,9 @@
+    ]
+   },
+   {
+-   "kind": "world.forest-page",
++   "kind": "world.scene-page",
+    "file": "world/forest-page.json",
+-   "cave": {
++   "interior": {
+     "file": "world/cave-interior.json",
+     "cap": {
+      "shard": null,
+diff --git a/test/host-ruler-roots.test.ts b/test/host-ruler-roots.test.ts
+index ecffe6b4325666f21a35e62a2d0d4495bced144c..a0f9c19c8b8c85e2f336bc14c50c46c3a541f99c 100644
+--- a/test/host-ruler-roots.test.ts
++++ b/test/host-ruler-roots.test.ts
+@@ -32,7 +32,7 @@ describe('clientPlan.ts read statically', () => {
+       .toMatchObject({ bindings: ['readClientPlan'], typeOnly: false });
+   });
+   test('a kind roots only its own entry: hooks sharing a target merge, other kinds keep their bindings', () => {
+-    expect(plan.kinds.get('world.forest-page')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['enterClientForestPage', 'installClientForestPage'] }]);
++    expect(plan.kinds.get('world.scene-page')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['enterClientForestPage', 'installClientForestPage'] }]);
+     expect(plan.kinds.get('page.life')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['installClientPageLife'] }]);
+     expect(plan.kinds.get('strings.register')).toEqual([]);
+   });
+@@ -66,7 +66,7 @@ describe('product roots', () => {
+       ['section:held/arms', 'src/client/game/loadout/claims.ts', ['HeldClaims']],
+       ['section:held/arms', 'src/client/game/systems/viewmodel/heldView.ts', ['HeldView']],
+       ['kind:world.meadow', 'src/client/game/shardfile/clientMeadow.ts', ['installClientMeadow']],
+-      ['kind:world.forest-page', 'src/client/game/shardfile/clientForestPage.ts', ['enterClientForestPage', 'installClientForestPage']],
++      ['kind:world.scene-page', 'src/client/game/shardfile/clientForestPage.ts', ['enterClientForestPage', 'installClientForestPage']],
+       ['kind:world.scenes', 'src/client/game/shardfile/streamingView.ts', ['StreamingCamera']],
+       ['kind:world.scenes', 'src/client/game/shardfile/tileDriver.ts', ['cameraCone', 'folderTileRing', 'followResidentTiles', 'noteTileBytes', 'residentTiles']],
+       ['kind:world.scenes', 'src/client/game/shardfile/worldScenes.ts', ['installWorldScenes']],
+@@ -74,8 +74,8 @@ describe('product roots', () => {
+     ]);
+     expect(roots.roots.filter(root => root.from === '@client-plan').map(({ module, bindings }) => ({ module, bindings })))
+       .toEqual(plan.shared.filter(root => !root.typeOnly).map(({ module, bindings }) => ({ module, bindings })));
+-    // world.meadow is the loadFeature member shape, world.forest-page inline destructuring, world.scenes Promise.all.
+-    expect(['world.meadow', 'world.forest-page', 'world.scenes', 'world.dressing'].map(kind => plan.kindShapes.get(kind)))
++    // world.meadow is the loadFeature member shape, world.scene-page inline destructuring, world.scenes Promise.all.
++    expect(['world.meadow', 'world.scene-page', 'world.scenes', 'world.dressing'].map(kind => plan.kindShapes.get(kind)))
+       .toEqual([['member'], ['destructure'], ['all'], ['destructure']]);
+     expect(unresolvedRoots(roots.modules)).toEqual([]);
+   });
+diff --git a/test/host-ruler.test.ts b/test/host-ruler.test.ts
+index dac13d9f31449513dce7c9d02f31da433abd2e17..64dec6d99fac001c481b900f447f0f9bb07d92cb 100644
+--- a/test/host-ruler.test.ts
++++ b/test/host-ruler.test.ts
+@@ -29,7 +29,7 @@ describe('tables are not users (HA0 a, b)', () => {
+   test('entering a dispatch table follows none of its held-back imports', () => {
+     const fromPlan = reach([CLIENT_PLAN], reader);
+     // CLIENT_FEATURES' import() targets: no kind's own module is reached through the table.
+-    for (const kind of ['world.meadow', 'world.forest-page', 'fx.trail']) for (const module of kindModules(kind)) expect(fromPlan.has(module), `${kind} ${module}`).toBe(false);
++    for (const kind of ['world.meadow', 'world.scene-page', 'fx.trail']) for (const module of kindModules(kind)) expect(fromPlan.has(module), `${kind} ${module}`).toBe(false);
+     expect([...reach([NATIVE_HOSTS], reader)]).toEqual([NATIVE_HOSTS]);
+     expect([...reach([NATIVE_ASSEMBLY], reader)]).toEqual([NATIVE_ASSEMBLY]);
+     // Without the table rule the same walk takes in every kind: the fan-in HA0 (b) removes.
+@@ -47,7 +47,7 @@ describe('a product is charged exactly its declared kind', () => {
+   const modules = measure([a, b], reader);
+   const only = (slug: string) => [...modules].filter(([, row]) => row.users.length === 1 && row.users[0] === slug).map(([module]) => module).sort();
+ 
+-  test('two made-up products: one declaring world.meadow, one world.forest-page', () => {
++  test('two made-up products: one declaring world.meadow, one world.scene-page', () => {
+     expect([a.slug, b.slug]).toEqual(['closure-a', 'closure-b']);
+     expect(a.roots).toContain(CLIENT_PLAN);
+     expect(a.roots).toContain('src/client/game/shardfile/clientMeadow.ts');
+@@ -58,7 +58,7 @@ describe('a product is charged exactly its declared kind', () => {
+     const kindOnly = (kind: string, other: Set<string>) => [...reach(kindModules(kind), reader)].filter(module => !shared.has(module) && !other.has(module)).sort();
+     const reachA = reach(a.roots, reader), reachB = reach(b.roots, reader);
+     expect(only('closure-a')).toEqual(kindOnly('world.meadow', reachB));
+-    expect(only('closure-b')).toEqual(kindOnly('world.forest-page', reachA));
++    expect(only('closure-b')).toEqual(kindOnly('world.scene-page', reachA));
+     expect(only('closure-a')).toContain('src/client/game/shardfile/clientMeadow.ts');
+     expect(only('closure-b')).toContain('src/client/game/shardfile/clientForestPage.ts');
+     // A kind neither declares is charged to nobody.
+diff --git a/test/world-scenes-hostless-tiles.test.ts b/test/world-scenes-hostless-tiles.test.ts
+index cd194faf6bc5964f9b60a0924a7e9ef3beee1958..7a604953daed31ee48e9069145efb8e68ad4f3c9 100644
+--- a/test/world-scenes-hostless-tiles.test.ts
++++ b/test/world-scenes-hostless-tiles.test.ts
+@@ -21,13 +21,13 @@ const download = jsonSlot(LEVEL_DOWNLOAD_SLOT, 'device'), previous = download.re
+ beforeAll(() => { download.write('shardfile'); expect(runtimePacksOn()).toBe(false); });
+ afterAll(() => { download.write(previous); });
+ 
+-function fixture(slug: string, host?: 'world.assembly' | 'world.forest-page') {
++function fixture(slug: string, host?: 'world.assembly' | 'world.scene-page') {
+   const scope = new Scope(`hostless:${slug}`), handles = new SceneHandles();
+   const source = emptyShardfile({ slug, name: 'Hostless scenes', author: 'Fixture', revision: 1, seed: 7 });
+   source.spawn.x = 0; source.spawn.z = 0;
+   const features: ClientFeatureRow[] = [{ kind: 'world.scenes' }];
+   if (host === 'world.assembly') features.push({ kind: host, library: 'fixture', catalogue: 'models.json', rows: { stages: [{ kind: 'fixed-draws', id: 'fixture.draws' }] } });
+-  if (host === 'world.forest-page') features.push({ kind: host, file: 'forest.json' });
++  if (host === 'world.scene-page') features.push({ kind: host, file: 'forest.json' });
+   const plan = parseClientPlan({ version: 1, features });
+   const sections = new Map<string, unknown>([['client/plan', plan], ['world/scenes', { version: 1, libraries: [], materials: [], steps: [] }]]);
+   const product = createShardFolder({ slug, revision: 1, shardfile: source, sections, files: new Map(),
+@@ -86,7 +86,7 @@ test.each(['far-reach', 'driftwood-isle', 'sunscar-dunes'])(
+   },
+ );
+ 
+-test.each(['world.assembly', 'world.forest-page'] as const)(
++test.each(['world.assembly', 'world.scene-page'] as const)(
+   '%s remains the only driver when a scenes plan already has a host', async host => {
+     const f = fixture('fixture-hosted', host);
+     try {

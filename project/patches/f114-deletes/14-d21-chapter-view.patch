@@ -1,0 +1,141 @@
+diff --git a/project/journal/2026-12-15-nal-quests.md b/project/journal/2026-12-15-nal-quests.md
+index 8d3091f2d6d55962b6555d027cd050e5d89df8e0..6e2d2049e4b48008f4b0562d50a6be84d36ee86a 100644
+--- a/project/journal/2026-12-15-nal-quests.md
++++ b/project/journal/2026-12-15-nal-quests.md
+@@ -38,3 +38,14 @@ does for every leg; no trust, bond or round is granted.
+ On the served r24 pin the chapter completes in 5,118 ticks: talk elder,
+ tame, kokpar, talk elder. The test is gated (WS_PLAINS_CHAIN): CI has no
+ product for it, and it runs about 10 s.
++
++## The delete (plan/nal-quests-delete, not applied)
++
++A chapter view reads only its quest table rows: `chapterViewParts`
++refuses a row with no `table`, the server's chapters key only on the
++table's view row, and admission wants `quests/quests`. The server's
++places keep `quests/content.json` in their list (a no-op once no head
++ships it; it goes with the quest-kinds delete's place list). The plains
++fixtures (test/fixtures/plains-*) read the three files of the r24 pin by
++name: they move to `chapterViewParts` when the pin moves to a head built
++with `quests` on, before this applies.
+diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
+index 530413aeefb003c0f48142f58b6a02459cb8bc41..7c390da69820a40fc8a99ebc8cec6aab1bee08a6 100644
+--- a/src/client/game/shardfile/clientPlan.ts
++++ b/src/client/game/shardfile/clientPlan.ts
+@@ -539,7 +539,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
+     if(plan.features.some(row=>row.kind==='world.dressing')){const rows=product.section('world/scenes').dressing;if(rows===undefined||!product.hasFile(rows.phone)||!product.hasFile(rows.desktop))throw new Error('Dressing requires both declared tier files');}
+     for(const row of plan.features)if(row.kind==='bag.finds'&&(!product.hasFile(row.file)||!product.shardfile.quests.quests.some(quest=>quest.id===row.quest)))throw new Error('Finds require their admitted file and quest');
+     for (const row of plan.features) {
+-      if (row.kind === 'quest.chapter-view' && (row.table === undefined ? row.chapterView === undefined || row.story === undefined || !product.hasFile(row.chapterView) || !product.hasFile(row.story) : !product.has('quests/quests'))) throw new Error('Chapter view requires its admitted content and story files');
++      if (row.kind === 'quest.chapter-view' && (row.table === undefined || !product.has('quests/quests'))) throw new Error('Chapter view requires its admitted content and story files');
+       // HOST-AUDIT HA19 (lane dw-quests, 0.118): a page entry names its file or the quest table's `pages` row
+       if (row.kind === 'quest.continuation' && !pageEntryAdmitted(product, row)) throw new Error('Quest continuation requires its admitted data file');
+       if ((row.kind === 'quest.world' && !pageEntryAdmitted(product, row)) || (row.kind === 'held.ranged-page' && !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
+diff --git a/src/client/game/shardfile/clientQuestComposition.ts b/src/client/game/shardfile/clientQuestComposition.ts
+index 9794f37a3770b9873330759f15f28de6c827fbec..38a19a4a76790758d00ebb5f1a82e34ea15734e2 100644
+--- a/src/client/game/shardfile/clientQuestComposition.ts
++++ b/src/client/game/shardfile/clientQuestComposition.ts
+@@ -89,5 +89,5 @@ export async function installEntryQuestViews(ctx: ShardContext, row: Extract<Cli
+ export async function installEntryChapterView(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'quest.chapter-view' }>): Promise<void> {
+   const arena = entryOwner(ctx.scope, 'arena-room', row.arena), fight = entryOwner(ctx.scope, 'arena-room', row.fight);
+   const taming = row.taming === undefined ? null : entryOwner(ctx.scope, 'taming', row.taming);
+-  await installQuestPageComposition(ctx, { chapterView: row.chapterView, story: row.story, table: row.table }, { arena, fight, taming });
++  await installQuestPageComposition(ctx, { chapterView: undefined, story: undefined, table: row.table }, { arena, fight, taming }); // HA19 delete: the table row only
+ }
+diff --git a/src/shared/game/quest/tablePageParts.ts b/src/shared/game/quest/tablePageParts.ts
+index ae34ca314b355798233c10431bb37070760a5399..599bfa7631af7c47df6882322138002df5c51b44 100644
+--- a/src/shared/game/quest/tablePageParts.ts
++++ b/src/shared/game/quest/tablePageParts.ts
+@@ -97,29 +97,19 @@ const viewOf = (content: unknown): ChapterViewRows => {
+ };
+ /** HOST-AUDIT HA19 (lane nal-quests, format 0.118): a chapter view's view, presentation and carried prop: its two files
+  *  and the carried file its view names, or the quest table's `chapterViews` row and the two rows its view names. */
+-export async function chapterViewParts(product: Pick<ShardFolder, 'section' | 'json'>, row: { readonly chapterView?: string | undefined; readonly story?: string | undefined; readonly table?: string | undefined }): Promise<ChapterViewParts> {
+-  if (row.table !== undefined) {
++export function chapterViewParts(product: Pick<ShardFolder, 'section'>, row: { readonly chapterView?: string | undefined; readonly story?: string | undefined; readonly table?: string | undefined }): Promise<ChapterViewParts> {
++  // HOST-AUDIT HA19 (lane nal-quests, delete): only the table's rows; the chapter view's files are gone
++  return new Promise(resolve => {
++    if (row.table === undefined) throw new Error('Chapter view names no quest table row');
+     const content = viewOf(productPagePart(product, 'chapterViews', row.table)), names = content.view;
+-    return { content, story: productPagePart(product, 'chapterStories', names.story), carried: productPagePart(product, 'carriedProps', names.carried) };
+-  }
+-  if (row.chapterView === undefined || row.story === undefined) throw new Error('Chapter view names neither its files nor a quest table row');
+-  const [read, story] = await Promise.all([product.json<unknown>(row.chapterView), product.json<unknown>(row.story)]);
+-  const content = viewOf(read), names = content.view;
+-  if (names.story !== row.story) throw new Error('Chapter view story differs from its admitted entry');
+-  return { content, story, carried: await product.json<unknown>(names.carried) };
++    resolve({ content, story: productPagePart(product, 'chapterStories', names.story), carried: productPagePart(product, 'carriedProps', names.carried) });
++  });
+ }
+-/** The file a shard's chapter view stood in before the quest table held it. */
+-export const CHAPTER_CONTENT = 'quests/content.json';
+-/** A product's chapter view, for its server: the content file and what it names, else the quest table's first
+- *  `chapterViews` row; undefined where it has neither. */
+-export async function productChapterView(product: Pick<ShardFolder, 'section' | 'json' | 'hasFile'> & Partial<Pick<ShardFolder, 'has'>>): Promise<ChapterViewParts | undefined> {
+-  if (product.hasFile(CHAPTER_CONTENT)) {
+-    const content = viewOf(await product.json<unknown>(CHAPTER_CONTENT)), names = content.view;
+-    return { content, story: await product.json<unknown>(names.story), carried: await product.json<unknown>(names.carried) };
+-  }
+-  if (product.has?.('quests/quests') !== true) return undefined;
++/** A product's chapter view, for its server: the quest table's first `chapterViews` row; undefined where it has none. */
++export function productChapterView(product: Pick<ShardFolder, 'section' | 'json' | 'hasFile'> & Partial<Pick<ShardFolder, 'has'>>): Promise<ChapterViewParts | undefined> {
++  if (product.has?.('quests/quests') !== true) return Promise.resolve(undefined);
+   const id = (product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly { readonly id: string }[] } } | undefined)?.quests?.chapterViews?.[0]?.id;
+-  return id === undefined ? undefined : chapterViewParts(product, { table: id });
++  return id === undefined ? Promise.resolve(undefined) : chapterViewParts(product, { table: id });
+ }
+ 
+ /** HOST-AUDIT HA19 (lane dw-quests, 0.118): an entry row that reads a page (`quest.continuation`, `quest.world`) names its
+diff --git a/src/test/game/questChain.ts b/src/test/game/questChain.ts
+index bb43ed1e8271d228583aaf63df44551d124ae7d5..b9fd2d2560d1ddde6df2b9c2e06677c5dac319d4 100644
+--- a/src/test/game/questChain.ts
++++ b/src/test/game/questChain.ts
+@@ -34,7 +34,7 @@ import { readAssemblyInput } from '../../server/game/shardfile/nativeAssemblyInp
+ import { tableQuestHosts } from '../../shared/game/quest/tableServer';
+ import { nativeGroundBossObservation } from '../../server/game/boss/native';
+ import { prepareServerChapters } from '../../server/game/quest/serverChapters';
+-import { CHAPTER_CONTENT, productChapterView } from '../../shared/game/quest/tablePageParts';
++import { productChapterView } from '../../shared/game/quest/tablePageParts';
+ import type { HeadlessCommand } from '../../shared/host/tickProtocol';
+ import type { NpcDialogueRow } from '@wildshard/format/npcs';
+ 
+@@ -209,7 +209,7 @@ function questProgress(host: SimHost, product: ShardFolder, flags: { has(flag: s
+ }
+ /** Whether a product's story is a chapter view (its content file or the table's view row). */
+ function productChapterViewSync(product: ShardFolder): boolean {
+-  return product.hasFile(CHAPTER_CONTENT) || (product.has('quests/quests') && ((product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly unknown[] } }).quests?.chapterViews?.length ?? 0) > 0);
++  return (product.has('quests/quests') && ((product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly unknown[] } }).quests?.chapterViews?.length ?? 0) > 0);
+ }
+ 
+ const EYE = 1.68, NIGHT = 0.95;
+diff --git a/test/quest-table-chapter-view.test.ts b/test/quest-table-chapter-view.test.ts
+index a851f3443c32708b2ec64b033481da028c046ffe..bcbd6b3a5dc4d70157216fae7136bbd56b1f0e4f 100644
+--- a/test/quest-table-chapter-view.test.ts
++++ b/test/quest-table-chapter-view.test.ts
+@@ -17,17 +17,16 @@ const product = (files: Record<string, unknown>, section?: unknown): Product =>
+ 
+ test('nal-quests: a chapter view reads its table rows as its files', async () => {
+   const table = await chapterViewParts(product({}, SECTION), { table: 'tulpar' });
+-  const files = await chapterViewParts(product(FILES), { chapterView: 'quests/content.json', story: 'quests/chapters.json' });
+   expect(table.story).toBe(STORY);
+   expect(table.carried).toBe(CARRIED);
+   expect(table.content).toBe(VIEW);
+-  expect(files).toEqual({ content: FILES['quests/content.json'], story: STORY, carried: CARRIED });
++  await expect(chapterViewParts(product(FILES), { chapterView: 'quests/content.json', story: 'quests/chapters.json' })).rejects.toThrow(/no quest table row/u);
+   await expect(chapterViewParts(product({}, SECTION), { table: 'other' })).rejects.toThrow(/chapterViews row other/u);
+ });
+ 
+ test('nal-quests: the server finds the view in the table where the content file stood', async () => {
+   expect((await productChapterView(product({}, SECTION)))?.content).toBe(VIEW);
+-  expect((await productChapterView(product(FILES)))?.content).toBe(FILES['quests/content.json']);
++  expect(await productChapterView(product(FILES))).toBeUndefined();
+   expect(await productChapterView(product({}, { quests: {} }))).toBeUndefined();
+   expect(await serverDiscoveries(product({}, SECTION))).toEqual([{ id: 'camp', area: { id: 'camp', label: 'Camp', r: 6, x: 4, z: 5 } }]);
+ });
+@@ -35,6 +34,6 @@ test('nal-quests: the server finds the view in the table where the content file
+ test('nal-quests: a view row\'s entry stands its plan row, which the plan may not name too', () => {
+   const rows = withTablePages([], SECTION);
+   expect(rows).toEqual([{ kind: 'quest.chapter-view', table: 'tulpar', ...ENTRY }]);
+-  const planned: ClientFeatureRow = { kind: 'quest.chapter-view', chapterView: 'c.json', story: 's.json', ...ENTRY };
++  const planned: ClientFeatureRow = { kind: 'quest.chapter-view', table: 'tulpar', ...ENTRY };
+   expect(() => withTablePages([planned], SECTION)).toThrow(/both its table entry and a plan row/u);
+ });

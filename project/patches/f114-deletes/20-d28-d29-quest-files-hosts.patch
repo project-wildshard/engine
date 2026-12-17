@@ -1,0 +1,456 @@
+diff --git a/src/server/game/quest/serverPlaces.ts b/src/server/game/quest/serverPlaces.ts
+index 8548e33f40395e266229bb85e2b0d38043eb6416..304c2b2dc5f2384ac914923021d29ec7df9cece7 100644
+--- a/src/server/game/quest/serverPlaces.ts
++++ b/src/server/game/quest/serverPlaces.ts
+@@ -3,7 +3,7 @@ import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
+ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+ 
+ /** The files a shard's named places are published in. */
+-const PLACE_FILES = ['quests/page-composition.json', 'quests/discovery.json', 'quests/content.json'];
++const PLACE_FILES = ['quests/page-composition.json', 'quests/content.json'];
+ const finite = v.pipe(v.number(), v.finite());
+ const Row = v.object({ id: v.string(), label: v.string(), r: finite, x: v.optional(finite), z: v.optional(finite),
+   at: v.optional(v.object({ poi: v.string(), x: finite, z: finite })) });
+diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
+index a321fc30b3385b608e5a6b7f5c4218e8d2acc84b..bfa0b2d712099131a00d5a359b7a15132fe1f205 100644
+--- a/src/server/game/shardfile/nativeAssembly.ts
++++ b/src/server/game/shardfile/nativeAssembly.ts
+@@ -3,7 +3,7 @@ import { eliteFeatureOf } from '@wildshard/format/eliteFeature';
+ import { clamp } from '@wildshard/format/noise';
+ import { readNavmesh } from '@wildshard/engine/physics/navmesh';
+ import { createSimHost, type SimHost, type SimLevel } from '@wildshard/engine/sim';
+-import { parseNativeAssembly, NATIVE_ASSEMBLY_FILE, type NativeAssemblyBake, type NativeAssemblyFeature, type NativeAssemblyPlan } from '@wildshard/format/nativeAssembly';
++import { parseNativeAssembly, NATIVE_ASSEMBLY_FILE, type NativeAssemblyBake, type NativeAssemblyPlan } from '@wildshard/format/nativeAssembly';
+ import { decodeTerrainTile, terrainTileHeight } from '@wildshard/format/terrainTileBytes';
+ import { nativeArenaSealSolids } from '../boss/nativeArenaSeal';
+ import type { ArenaSealDimensions } from '../../../shared/game/boss/arenaCollision';
+@@ -16,7 +16,7 @@ import { NativePopulationField } from '../population/environment';
+ import { brainEnvironmentLaw } from '../population/environmentBrain';
+ import { brainHuntTrampleLaw } from '../population/huntTrample';
+ import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
+-import { DELETED_HOSTS, deletedHost, isRosterRow, ROSTER_ROW, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredElites, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
++import { DELETED_HOSTS, deletedHost, type NativeAssemblyFeature, type StandingPlan, isRosterRow, ROSTER_ROW, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredElites, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+ import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
+ import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
+ import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
+@@ -50,7 +50,7 @@ import { declaredDay } from '../../../shared/game/shard/declaredRows';
+ import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
+ import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
+ import { standsBodyScripts } from '../quest/nativeBodyScripts';
+-import { tableQuestHosts } from '../../../shared/game/quest/tableServer';
++import { isQuestTableOwnRow, tableQuestHosts } from '../../../shared/game/quest/tableServer';
+ import { standHostRows } from '../../../shared/game/shardfile/encounterStands';
+ 
+ /** One prepared native world: identical to a typed runtime plan, built from data alone. */
+@@ -78,7 +78,7 @@ async function prepareBake(product: ShardFolder, row: NativeAssemblyBake | undef
+     : nativeArenaSealSolids(rows, read.solids, await readAssemblyInput<ArenaSealDimensions & { sealId: string; origin: { x: number; y: number; z: number } }>(product, row.seal));
+   return { ...kept, ...picked, ...read, solids };
+ }
+-async function prepareGround(product: ShardFolder, assets: ReadonlyMap<string, Uint8Array>, plan: NativeAssemblyPlan, bake: NativeCollisionBake): Promise<AssemblyGround> {
++async function prepareGround(product: ShardFolder, assets: ReadonlyMap<string, Uint8Array>, plan: StandingPlan, bake: NativeCollisionBake): Promise<AssemblyGround> {
+   const shard = product.shardfile;
+   if (plan.terrain.kind === 'flat') { const { height } = plan.level.ground; return { grid: null, samplers: null, heightAt: () => height }; }
+   if (plan.terrain.kind === 'bake-ground') {
+@@ -97,7 +97,7 @@ function fieldScalarFile(row: PopulationFieldRows['world']['pond']): string | un
+   return typeof row === 'string' || typeof row.data === 'string' ? undefined : row.data.file;
+ }
+ 
+-async function prepareField(product: ShardFolder, plan: NativeAssemblyPlan, grid: AssemblyGround['grid'], bake: NativeCollisionBake & Readonly<Record<string, unknown>>, meadow: string | null): Promise<Pick<AssemblyPrepared<never>, 'field' | 'world' | 'pond' | 'wet'>> {
++async function prepareField(product: ShardFolder, plan: StandingPlan, grid: AssemblyGround['grid'], bake: NativeCollisionBake & Readonly<Record<string, unknown>>, meadow: string | null): Promise<Pick<AssemblyPrepared<never>, 'field' | 'world' | 'pond' | 'wet'>> {
+   if (plan.field === undefined && meadow === null) return { field: null, world: null, pond: null, wet: undefined };
+   const rows = parse(PopulationFieldSchema, await readAssemblyInput(product, plan.field?.rows ?? { file: need(meadow, 'A meadow needs its field file') }));
+   const { world } = rows;
+@@ -124,7 +124,7 @@ export function assemblyKeeper(shard: Shardfile, sections: ReadonlyMap<string, u
+ }
+ /** OF23d, OF30: a ground boss's decision rides its binding: its body port binds it (a boss fight's declared body), so the
+  *  keeper keeps that row even when every actor it binds is a declared spawn (FORMAT-PRUNE FP20: no species programme). */
+-function declaredBossScripts(plan: NativeAssemblyPlan): ReadonlySet<string> {
++function declaredBossScripts(plan: StandingPlan): ReadonlySet<string> {
+   return new Set(plan.features.flatMap(row => {
+     if (row.host !== 'boss.ground') return [];
+     const binding = parse(NativeBossBindingSchema, row.binding);
+@@ -139,7 +139,7 @@ function declaredBossScripts(plan: NativeAssemblyPlan): ReadonlySet<string> {
+  * the `day.keyed-sky` host, OF23e2); the declared sea row's water
+  * (as the `water.sea` host, its swell when the row has `waves`). A plan that still names a `day.*` or `water.*` host keeps it.
+  */
+-function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: NativePopulationField | null): (host: SimHost) => DayCycleClock | null {
++function sectionWorld(product: ShardFolder, plan: StandingPlan, field: NativePopulationField | null): (host: SimHost) => DayCycleClock | null {
+   const shard = product.shardfile, families = new Set(plan.features.map(row => row.host.split('.')[0]));
+   // HOST-AUDIT HA7 (lane ha7-5): the toon look's `look/look` rows (`look.backdrop` its sky), else its section
+   const toon = families.has('day') || !hasToonLook(product) ? undefined : toonLookRow(product).sky;
+@@ -303,7 +303,7 @@ function lastRankedAtOrBefore(features: readonly NativeAssemblyFeature[], host:
+ /** HOST-AUDIT HA15/HA17 (lane ha15-6): the roster's row is its boot rows' `roster` (the herds, the bodies, the streams the
+  *  `riding.roster` host stood from the plan's `boot`, a row that read nothing else): a written world whose boot rows carry
+  *  one stands the roster in that host's place, whether or not a section names the row. */
+-async function bootRoster(product: ShardFolder, plan: NativeAssemblyPlan): Promise<boolean> {
++async function bootRoster(product: ShardFolder, plan: StandingPlan): Promise<boolean> {
+   if (plan.boot === undefined) return false;
+   const boot = await readAssemblyInput<unknown>(product, plan.boot);
+   return typeof boot === 'object' && boot !== null && 'roster' in boot;
+@@ -318,7 +318,10 @@ function productFamilies(product: ShardFolder): FamilyRows {
+   // steps the row carries, in the section's order)
+   if (any.has(QUEST_SECTION)) throw new Error(`${QUEST_SECTION} is deleted (HOST-AUDIT HA19): the quest table's servers row stands the quest family`);
+   const quest = any.has(QUEST_TABLE) ? tableQuestHosts(any.section(QUEST_TABLE)) : undefined;
+-  if (quest !== undefined) families.set(QUEST_SECTION, sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: quest }));
++  // HOST-AUDIT HA19 (lane deletes-22): the chapter and the kill steps are the engine's own rows (format 0.120 names neither
++  // host); the composition is admitted as the native plan admits it. The table stands them in this order.
++  if (quest !== undefined) families.set(QUEST_SECTION, [...quest.filter(isQuestTableOwnRow),
++    ...sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: quest.filter(row => !isQuestTableOwnRow(row)) })]);
+   // HOST-AUDIT HA18 (lane enc-home, format 0.120): an encounter row's `stand` is its fight host row; the rows stand the
+   // boss and patrol families as their sections did (the same rows, ranked in the same install order)
+   for (const [name, hosts] of standHostRows(product.shardfile.encounters)) {
+@@ -334,7 +337,7 @@ function productFamilies(product: ShardFolder): FamilyRows {
+  * FP16d; a `solids` bake stands its own solids, OF22a3); in `HOST_ORDER`. The day, the
+  * weather, taming and the arsenal stand from their own files (FP16d1, OF29, OF38).
+  */
+-function withHostSections(families: FamilyRows, plan: NativeAssemblyPlan, roster = false): NativeAssemblyFeature[] {
++function withHostSections(families: FamilyRows, plan: StandingPlan, roster = false): NativeAssemblyFeature[] {
+   const rows = [...families.values()].flat();
+   // HOST-AUDIT HA15/HA17 (lane ha15-6): boot rows that carry a roster stand it where the `riding.roster` row stood
+   // the engine's own row: no section names it (the delete refuses one), so it is the roster's place
+@@ -350,7 +353,7 @@ function withHostSections(families: FamilyRows, plan: NativeAssemblyPlan, roster
+  * step that moved it (FP21 s1 to s8, from opus-road's scan of the 20 kept originals that ship a plan, 2026-11-24). A
+  * kept-only home is a host no writer names: it stays while a kept original names it, and goes when Jake prunes them.
+  */
+-export function keptHostHome(host: string, plan: Pick<NativeAssemblyPlan, 'bake' | 'features'>): string | undefined {
++export function keptHostHome(host: string, plan: Pick<StandingPlan, 'bake' | 'features'>): string | undefined {
+   const family = HOST_SECTIONS.find(entry => entry.owns(host));
+   if (family !== undefined) return family.name;
+   if (host === 'decisions' || host === 'commands') return plan.features.some(row => row.host.startsWith('quest.')) ? 'server/quest plumbing (FP16e)' : 'kept: plumbing';
+@@ -424,6 +427,14 @@ const WORLD_SECTION = 'server/world';
+ export function hasNativeAssembly(product: ShardFolder): boolean {
+   return product.hasFile(NATIVE_ASSEMBLY_FILE) || (product as unknown as AnySectionProduct).has(WORLD_SECTION);
+ }
++/** HOST-AUDIT HA19 (lane deletes-22): a plan file names no chapter or kill steps (format 0.120 has neither host); a
++ *  product whose quest table stands them (a test's folded plan beside its quest table) adds them at their place. */
++function withTableOwnRows(product: ShardFolder, features: readonly NativeAssemblyFeature[]): NativeAssemblyFeature[] {
++  const any = product as unknown as AnySectionProduct;
++  const own = any.has(QUEST_TABLE) ? (tableQuestHosts(any.section(QUEST_TABLE)) ?? []).filter(isQuestTableOwnRow) : [];
++  const at = firstRankedAfter(features, 'quest.kill-steps');
++  return [...features.slice(0, at), ...own, ...features.slice(at)];
++}
+ /** HOST-AUDIT D steps: refuse a world that names a deleted host (`DELETED_HOSTS`), by name, before anything is read. */
+ function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): void {
+   const row = features.find(deletedHost);
+@@ -431,10 +442,10 @@ function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): void {
+ }
+ /** FORMAT-PRUNE FP21: the world a product writes: its `server/world` section with the hosts its family sections stand, or a
+  * kept original's plan file as stored (`keptPlanFile`), never both. */
+-async function writtenWorld(product: ShardFolder): Promise<NativeAssemblyPlan> {
++async function writtenWorld(product: ShardFolder): Promise<StandingPlan> {
+   const any = product as unknown as AnySectionProduct, file = product.hasFile(NATIVE_ASSEMBLY_FILE);
+   if (file && (any.has(WORLD_SECTION) || HOST_SECTIONS.some(row => any.has(row.name)))) throw new Error(`A native world ships ${NATIVE_ASSEMBLY_FILE} or the server sections, not both (FORMAT-PRUNE FP21)`);
+-  if (file) { const kept = keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE))))); refuseDeletedHosts(kept.features); return kept; }
++  if (file) { const kept = keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE))))); refuseDeletedHosts(kept.features); return { ...kept, features: withTableOwnRows(product, kept.features) }; }
+   const { version, ...world } = any.section(WORLD_SECTION) as { readonly version?: unknown } & Readonly<Record<string, unknown>>;
+   if (version !== 1) throw new Error(`${WORLD_SECTION} needs version 1`);
+   const plan = parseWrittenPlan({ kind: 'native-assembly', ...world, features: [] });
+@@ -565,9 +576,6 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
+   const counted = countedShard(ordinary), sections = outputDescriptor(shard)?.sections ?? new Map<string, unknown>(), keeper = assemblyKeeper(counted, sections, declaredBossScripts(plan));
+   admitRuntimeCreatures(counted, sections, keeper);
+   const summoned = new Set((shard.questHost?.stages ?? []).flatMap(stage => stage.row.stages.flatMap(entry => entry.do.flatMap(action => 'spawn' in action ? [action.spawn] : []))));
+-  // HOST-AUDIT HA18 (lane w4-deletes): the chapter wake row is deleted: a declared fight wakes on its own encounter `flags`
+-  for (const row of features) if (row.host === 'quest.chapter' && (row as { readonly wake?: unknown }).wake !== undefined)
+-    throw new Error('quest.chapter names a wake row, deleted (HOST-AUDIT HA18): the fight wakes on its own encounter flags');
+   const declaredLevel: SimLevel = { ...level, entities: declaredSpawnEntities(counted) };
+   const world = sectionWorld(product, plan, meadow ? prepared.field : null);
+   // OF22a3: with no collision host the bake lends its ground alone and the shard's prop solids stand beside it
+diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
+index bf940d439b8f3337b7e7e325f6ecbab2647ce775..270ad4d4c0f3b0028898d8a822a3c960ab3d8693 100644
+--- a/src/server/game/shardfile/nativeAssemblyHosts.ts
++++ b/src/server/game/shardfile/nativeAssemblyHosts.ts
+@@ -15,7 +15,7 @@ import { waveHeight } from '@wildshard/engine/world/waves';
+ import { parseAchievementCounterData } from '@wildshard/format/achievementCounters';
+ import { parseChapterDirector } from '@wildshard/format/chapterDirector';
+ import { parseBarterEconomy } from '@wildshard/format/lootEconomy';
+-import type { NativeAssemblyFeature, NativeAssemblyPlan, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
++import type { NativeAssemblyFeature as PlanFeature, NativeAssemblyPlan, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
+ import type { Shardfile } from '@wildshard/format/shardSchema';
+ import type { RuntimeEncounter } from './runtimeCreatures';
+ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+@@ -62,7 +62,7 @@ import { eliteDrops } from '../quest/eliteDrops';
+ import { installQuestKillSteps } from '../quest/killSteps';
+ import { declaredQuestBodies } from '../quest/declaredQuestBodies';
+ import { installNativeChapterDirector } from '../quest/nativeChapter';
+-import { tableServer, tableServerChapter, withServerParts } from '../../../shared/game/quest/tableServer';
++import { tableServer, tableServerChapter, withServerParts, type QuestTableOwnRow } from '../../../shared/game/quest/tableServer';
+ import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
+ import { readNativeQuestSecret } from '../quest/nativeSecret';
+ import { installNativeBootRoster, installNativePopulationHunt, type NativePopulationBootRows } from '../riding/nativePopulation';
+@@ -82,6 +82,13 @@ import { registerInstalled } from './installedSides';
+ import { hostWaterClock } from './declaredClimate';
+ import { scenePages } from '../../../shared/game/shardfile/scenePages';
+ import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
++/** HOST-AUDIT HA19 (lane deletes-22): a host row as the assembly stands it: the native plan's, or one of the quest table's
++ *  own (the chapter and the kill steps, which format 0.120 no longer names). */
++export type NativeAssemblyFeature = PlanFeature | QuestTableOwnRow;
++/** The native plan's own rows: a plan file holds only these. */
++export function isPlanFeature(row: NativeAssemblyFeature): row is PlanFeature { return row.host !== 'quest.chapter' && row.host !== 'quest.kill-steps'; }
++/** A native plan as the assembly stands it: its rows may include the quest table's own. */
++export type StandingPlan = Omit<NativeAssemblyPlan, 'features'> & { features: NativeAssemblyFeature[] };
+ 
+ /** HOST-AUDIT HA12/HA13 (HD39): the placed pieces the shard's pages leave out of the one collider set, as the page leaves them. */
+ function uncollidedPieces(product: ShardFolder): ReadonlySet<string> {
+@@ -180,7 +187,7 @@ function bindLoadout<C extends NativeAssemblyContext>(run: AssemblyRun<C>, polic
+ }
+ 
+ 
+-async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<NativeAssemblyFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
++async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<PlanFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
+   const { product } = at, shard = product.shardfile, read = <T>(input: Parameters<typeof readAssemblyInput>[1]): Promise<T> => readAssemblyInput<T>(product, input);
+   const counters = parseAchievementCounterData(await read(row.counters)), content = row.document === undefined ? undefined : parse(QuestRuntimeDocumentSchema, await read(row.document));
+   // HOST-AUDIT HA19 (0.116): `placed` spots are the quest table's rows at their `world/tags` points
+diff --git a/src/server/game/shardfile/nativeAssemblyInput.ts b/src/server/game/shardfile/nativeAssemblyInput.ts
+index dfd5b47f9288b0d78baf39c4dd7c53c2f58639d4..f535fcc39bded9a19074bf019e16a9ef36eada4b 100644
+--- a/src/server/game/shardfile/nativeAssemblyInput.ts
++++ b/src/server/game/shardfile/nativeAssemblyInput.ts
+@@ -10,7 +10,8 @@ import type { NativeEliteBindings } from '../elites/eliteRoster';
+ import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
+ import type { Wind } from '@wildshard/engine/world/worldWind';
+ import type { BakedGrid } from '@wildshard/format/bakedTerrainBytes';
+-import type { NativeAssemblyPlan, NativeAssemblyRead } from '@wildshard/format/nativeAssembly';
++import type { NativeAssemblyRead } from '@wildshard/format/nativeAssembly';
++import type { StandingPlan } from './nativeAssemblyHosts';
+ import type { NativeCombatFrame } from '../weapons/nativeItems';
+ import type { NativePopulationField } from '../population/environment';
+ import type { PastureCues } from '../../../shared/game/riding/pastureCues';
+@@ -63,7 +64,7 @@ export async function readAssemblyInput<T>(product: ShardFolder, read: NativeAss
+ export interface AssemblyGround { readonly grid: BakedGrid | null; readonly samplers: ReturnType<typeof bakedSamplers> | null; readonly heightAt: (x: number, z: number) => number }
+ /** Everything the plan's hosts share: read once, before any host is touched. */
+ export interface AssemblyPrepared<C extends NativeAssemblyContext> extends AssemblyGround {
+-  readonly product: ShardFolder; readonly assets: ReadonlyMap<string, Uint8Array>; readonly ports: NativeAssemblyPorts<C>; readonly plan: NativeAssemblyPlan;
++  readonly product: ShardFolder; readonly assets: ReadonlyMap<string, Uint8Array>; readonly ports: NativeAssemblyPorts<C>; readonly plan: StandingPlan;
+   readonly bake: NativeCollisionBake & Readonly<Record<string, unknown>>; readonly nav: ReturnType<typeof readNavmesh>;
+   readonly boot: unknown; readonly declaredRoster: ReturnType<typeof declaredBootSpawns>;
+   readonly field: NativePopulationField | null; readonly world: unknown; readonly pond: { readonly file: string; readonly bytes: Uint8Array } | null; readonly wet: { readonly file: string; readonly bytes: Uint8Array } | undefined;
+diff --git a/src/shared/game/quest/tableServer.ts b/src/shared/game/quest/tableServer.ts
+index 590323f0ea79fd9cbb0d38ed866b727ec3e28ecc..558d2637a954ef0e9defef13819d982693dd3d39 100644
+--- a/src/shared/game/quest/tableServer.ts
++++ b/src/shared/game/quest/tableServer.ts
+@@ -65,7 +65,20 @@ const COUNTERS = 'quests/achievements.json';
+ /** The quest table rows a composition reads, each under the host row's field that names it (row 0 of each). */
+ const TABLE_READS = [['table', 'interactions'], ['steps', 'stepRules'], ['deaths', 'deaths'], ['readings', 'readings'], ['lead', 'leads'],
+   ['contracts', 'contracts']] as const;
+-const tableAt = (...path: string[]): { readonly section: string; readonly path: readonly string[] } => ({ section: SECTION, path: ['quests', ...path] });
++/** A read of the quest table, as a host row names it (a native plan read's shape). */
++interface TableRead { readonly section: string; readonly path: string[] }
++const tableAt = (...path: string[]): TableRead => ({ section: SECTION, path: ['quests', ...path] });
++/** HOST-AUDIT HA19 (lane deletes-22): the reward director's chapter and the kill steps, the engine's own host rows. Only the
++ *  quest table's `servers` row stands them (format 0.120 names no `quest.chapter` or `quest.kill-steps` host), so they
++ *  are typed here, not borrowed from the native plan. */
++export interface QuestChapterHostRow { readonly host: 'quest.chapter'; readonly id: string; readonly rows: TableRead; readonly reward: unknown }
++export interface QuestKillStepsHostRow { readonly host: 'quest.kill-steps'; readonly rows: TableRead; readonly counters: { readonly file: string } }
++export type QuestTableOwnRow = QuestChapterHostRow | QuestKillStepsHostRow;
++/** The quest family's rows the table stands: the engine's own two, and the composition, which the native plan admits. */
++type QuestCompositionHostRow = { readonly host: 'quest.composition' } & Readonly<Record<string, unknown>>;
++export type QuestTableHostRow = QuestTableOwnRow | QuestCompositionHostRow;
++/** Whether a table row is one of the engine's own (not a native plan row). */
++export function isQuestTableOwnRow(row: QuestTableHostRow): row is QuestTableOwnRow { return row.host === 'quest.chapter' || row.host === 'quest.kill-steps'; }
+ 
+ /**
+  * HOST-AUDIT HA19 (lane quest-wasm-3, format 0.118): the quest family's host row, from the quest table alone, when its
+@@ -75,7 +88,7 @@ const tableAt = (...path: string[]): { readonly section: string; readonly path:
+  * section plays as before.
+  */
+ export function tableQuestHost(section: unknown): Record<string, unknown> | undefined {
+-  return tableQuestHosts(section)?.find(row => row['host'] === 'quest.composition');
++  return tableQuestHosts(section)?.find((row): row is QuestCompositionHostRow => row.host === 'quest.composition');
+ }
+ 
+ /** The interaction source's interactables, which a composition reads when the table has no `interactions` row. */
+@@ -92,17 +105,17 @@ interface FrameReward { readonly director: string; readonly channels: unknown }
+  * placed `spots`, the row's props, the interaction source's interactables where the table has no `interactions` row,
+  * and the row's `nativeFeats` and `restoring` switches. Undefined without a frame.
+  */
+-export function tableQuestHosts(section: unknown): readonly Record<string, unknown>[] | undefined {
++export function tableQuestHosts(section: unknown): readonly QuestTableHostRow[] | undefined {
+   const parts = tableServer(section);
+   if (parts?.frame === undefined) return undefined;
+   const quests = (section as TableRows)?.quests ?? {}, has = (key: string): boolean => (quests[key]?.length ?? 0) > 0;
+   if (has('spots') && parts.spots !== undefined) throw new Error('Quest table declares both placed spots and its server row\'s spot table');
+   const reward = (parts.frame as { readonly reward?: FrameReward }).reward;
+-  const chapter = reward === undefined || !has('directors') ? [] : [{ host: 'quest.chapter', id: reward.director, rows: tableAt('directors', '0', 'director'), reward: reward.channels }];
+-  const kills = parts.kills === undefined ? [] : [{ host: 'quest.kill-steps', rows: serverAt('kills'), counters: { file: COUNTERS } }];
++  const chapter: QuestChapterHostRow[] = reward === undefined || !has('directors') ? [] : [{ host: 'quest.chapter', id: reward.director, rows: tableAt('directors', '0', 'director'), reward: reward.channels }];
++  const kills: QuestKillStepsHostRow[] = parts.kills === undefined ? [] : [{ host: 'quest.kill-steps', rows: serverAt('kills'), counters: { file: COUNTERS } }];
+   const spots = has('spots') ? { spots: tableAt('spots'), placed: true } : parts.spots === undefined ? {} : { spots: serverAt('spots'), readSpots: true };
+   const source = !has('interactions') && has('interactionSources') ? { table: tableAt(...SOURCE_INTERACT) } : {};
+-  const composition = { host: 'quest.composition', rows: serverAt('frame'), ...spots, counters: { file: COUNTERS },
++  const composition = { host: 'quest.composition' as const, rows: serverAt('frame'), ...spots, counters: { file: COUNTERS },
+     ...Object.fromEntries(TABLE_READS.filter(([, key]) => has(key)).map(([field, key]) => [field, tableAt(key, '0')])), ...source,
+     ...parts.props === undefined ? {} : { props: serverAt('props') }, ...parts.nativeFeats === true ? { nativeFeats: true } : {},
+     ...parts.restoring === true ? { restoring: true } : {},
+diff --git a/src/test/game/questChain.ts b/src/test/game/questChain.ts
+index b9fd2d2560d1ddde6df2b9c2e06677c5dac319d4..0d2d89bb535c71e6fe45c692d495442614b55e8e 100644
+--- a/src/test/game/questChain.ts
++++ b/src/test/game/questChain.ts
+@@ -113,10 +113,9 @@ const KitRow = v.object({ id: v.string(), kind: v.string(), opensWhen: v.optiona
+ const HostRows = v.object({ interactions: v.object({ rows: v.array(v.object({ id: v.string(), sets: v.array(v.string()), needs: v.optional(v.array(Cond)) })) }),
+   observations: v.optional(v.array(v.object({ kind: v.string(), cable: v.optional(v.string()) })), []) });
+ 
+-/** The kit's door rows: the quest table's interactables (format 0.117), else the runtime document's. */
+-async function kitGates(product: ShardFolder, table: v.InferOutput<typeof TableQuests>): Promise<ChainSources['gates']> {
+-  const rows = table.quests.interactions?.[0]?.rows ?? (product.hasFile('quests/runtime.json')
+-    ? v.parse(v.object({ table: v.object({ rows: v.array(v.unknown()) }) }), JSON.parse(new TextDecoder().decode(await product.file('quests/runtime.json')))).table.rows : []);
++/** The kit's door rows: the quest table's interactables (format 0.117; 0.120 deletes the runtime document). */
++function kitGates(table: v.InferOutput<typeof TableQuests>): ChainSources['gates'] {
++  const rows = table.quests.interactions?.[0]?.rows ?? [];
+   return rows.flatMap(raw => { const row = v.parse(KitRow, raw); return row.kind === 'door' && row.opensWhen !== undefined ? [{ flag: `open:${row.id}`, needs: row.opensWhen.all ?? [] }] : []; });
+ }
+ 
+@@ -179,7 +178,7 @@ export async function chainSources(product: ShardFolder, host: SimHost): Promise
+   const table = v.parse(TableQuests, product.section('quests/quests')), quest = table.quests.quests[0];
+   if (quest === undefined) throw new Error('The quest table has no quest');
+   const hosted = v.parse(HostRows, product.shardfile.questHost ?? NO_HOST), own = await compositionSources(product), chapters = await chapterSources(product);
+-  const kit = await kitGates(product, table), gates = [...kit, ...own.gates.filter(g => !kit.some(k => k.flag === g.flag))];
++  const kit = kitGates(table), gates = [...kit, ...own.gates.filter(g => !kit.some(k => k.flag === g.flag))];
+   return { quest, rows: hosted.interactions.rows.map(r => ({ ...r, sets: [...r.sets, ...own.contents.get(r.id) ?? []] })),
+     acquisition: own.acquisition, places: own.places, barrel: own.barrel, finale: own.finale, bonds: chapters.bonds, carried: chapters.carried,
+     speakers: [...questSpeakers(host).map(s => ({ kind: s.kind, sets: s.npc.dialogue.flatMap(line => line.sets ?? []) })), ...chapters.speakers],
+diff --git a/src/test/game/shippedPlan.ts b/src/test/game/shippedPlan.ts
+index 6ef4f5b71a46fd8dc4323a2fdbf8f4a34550cf4d..f0336bda565a1d4f6ae5abc92bd8bcb924b9d2b9 100644
+--- a/src/test/game/shippedPlan.ts
++++ b/src/test/game/shippedPlan.ts
+@@ -3,6 +3,7 @@
+ // here, so a pin with no plan file reads as the plan the engine builds for it (`writtenPlan`, `standingHosts`).
+ import { NATIVE_ASSEMBLY_FILE, type NativeAssemblyPlan } from '@wildshard/format/nativeAssembly';
+ import { standingHosts } from '../../server/game/shardfile/nativeAssembly';
++import { isPlanFeature } from '../../server/game/shardfile/nativeAssemblyHosts';
+ import type { ShardFolder } from '../../shared/game/shardfile/shardFolder';
+ 
+ const WORLD = 'server/world';
+@@ -41,6 +42,8 @@ export function withPlanFile(product: ShardFolder, plan: NativeAssemblyPlan): Sh
+ export async function foldedPlan(product: ShardFolder): Promise<{ readonly product: ShardFolder; readonly plan: NativeAssemblyPlan }> {
+   const folds = [...FAMILIES].some(name => sections(product).has(name));
+   if (shipsPlanFile(product) && !folds) return { product, plan: await shippedPlan(product) };
+-  const plan: NativeAssemblyPlan = { ...await shippedPlan(product), features: [...await standingHosts(product)] };
++  // HOST-AUDIT HA19 (lane deletes-22): the quest table's own rows stay out of the plan file; the folded product keeps its
++  // quest table, which stands them again
++  const plan: NativeAssemblyPlan = { ...await shippedPlan(product), features: (await standingHosts(product)).filter(isPlanFeature) };
+   return { plan, product: withPlanFile(product, plan) };
+ }
+diff --git a/test/approved-quest-complete.test.ts b/test/approved-quest-complete.test.ts
+index d95a8cf4ad133995b1d5cfff448ae51f43713d3e..c271c761bb47aaab43bf4605d591d9acaed81dff 100644
+--- a/test/approved-quest-complete.test.ts
++++ b/test/approved-quest-complete.test.ts
+@@ -4,10 +4,9 @@ import runtimeFixture from './fixtures/quest-runtime.json' with { type: 'json' }
+ import roots from './fixtures/approved-quest-complete.json' with { type: 'json' };
+ import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
+ import { ChapterViewSchema } from '@wildshard/format/questPageComposition';
+-import { platformFileFamily, validatePlatformFile } from '@wildshard/format/platformFileFamilies';
++import { platformFileFamily } from '@wildshard/format/platformFileFamilies';
+ import { registeredJsonSchema } from '../src/shared/host/formatJsonSchema';
+ import { encodeCanonicalJson, hashImmutableBytes } from '../src/shared/host/immutable';
+-import { validateNamedJsonSchema } from '../src/shared/game/shardfile/customSchema';
+ 
+ const encode = (value: unknown): Uint8Array => new TextEncoder().encode(encodeCanonicalJson(value));
+ const json = (text: string): unknown => JSON.parse(text);
+@@ -19,21 +18,16 @@ const cases = [
+     hash: roots['quests/content.json'].sha256, length: 20_411 },
+ ] as const;
+ 
+-for (const row of cases) test(`${row.name} keeps the complete original wire and exact defining provenance`, () => {
+-  const input: unknown = row.input, before = JSON.stringify(input), schema = registeredJsonSchema(row.name);
+-  const source = schema?.['$comment'];
+-  if (schema === undefined || typeof source !== 'string') throw new Error('Missing complete quest contract');
++// HOST-AUDIT HA19 (lanes f114-deletes D21, deletes-22): format 0.120 deletes both names; each schema still reads its
++// original wire whole (the quest table rows carry the same values), and neither name is registered any more.
++for (const row of cases) test(`${row.name} keeps the complete original wire under its schema, and is no registered name`, () => {
++  const input: unknown = row.input, before = JSON.stringify(input);
+   expect(row.bytes.byteLength).toBe(row.length);
+   expect(hashImmutableBytes(row.bytes)).toBe(row.hash);
+-  expect(platformFileFamily(row.name, source)?.schema).toBe(row.schema);
+   expect(v.parse(row.schema, input)).toEqual(input);
+   expect(encode(v.parse(row.schema, input))).toEqual(encode(input));
+-  expect(validateNamedJsonSchema(schema, row.bytes)).toEqual(input);
+-  expect(validatePlatformFile(row.name, source, input)?.schema).toBe(row.schema);
++  expect(registeredJsonSchema(row.name)).toBeUndefined();
+   expect(platformFileFamily(row.name, undefined)).toBeUndefined();
+-  expect(platformFileFamily(row.name, `${source}Other`)).toBeUndefined();
+-  expect(platformFileFamily(`private/${row.name}`, source)).toBeUndefined();
+-  expect(() => validatePlatformFile(row.name, source, { ...v.parse(v.record(v.string(), v.unknown()), input), foreign: true })).toThrow();
+   expect(JSON.stringify(input)).toBe(before);
+ });
+ 
+diff --git a/test/contract-offers-product.test.ts b/test/contract-offers-product.test.ts
+index c6cd36aae1b2c56a1df51d7df55a9640e22216e3..22baea8112e14d48a09ca7f4d9c6fccd6e3d92af 100644
+--- a/test/contract-offers-product.test.ts
++++ b/test/contract-offers-product.test.ts
+@@ -9,6 +9,7 @@ import * as v from 'valibot';
+ import { Scope } from '../src/shared/engine/app/scope';
+ import { ContractBoard, CONTRACT_ACTION } from '../src/shared/game/quest/contractBoard';
+ import { parseContractCatalogue, type ContractCatalogue } from '@wildshard/format/contracts';
++import { tableContracts } from '../src/shared/game/quest/tableContracts';
+ 
+ // Captured from the original play-read authoring and actual page board save API.
+ const oldPageSave = "{\"next\":17,\"slots\":[{\"serial\":16,\"kind\":\"rarity\",\"target\":\"uncommon\",\"have\":0},{\"serial\":14,\"kind\":\"elite\",\"target\":\"imperial-bull\",\"have\":0},{\"serial\":15,\"kind\":\"species\",\"target\":\"boar\",\"have\":0}],\"claimed\":9,\"streak\":0,\"best\":2}";
+@@ -16,8 +17,9 @@ const oldPageSave = "{\"next\":17,\"slots\":[{\"serial\":16,\"kind\":\"rarity\",
+ let admitted: ContractCatalogue | undefined;
+ beforeAll(async () => {
+   const loaded = await loadHeadlessFolder(builtFolder('pine-hollow'));
+-  const bytes = await loaded.file('quests/contracts.json');
+-  const parsed = parseContractCatalogue(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
++  // HOST-AUDIT HA19 (lane deletes-22): format 0.120 deletes `quests/contracts.json`; the board is the quest table's
++  // contracts row, the very catalogue the file held (quest-table-pieces-product.test.ts)
++  const parsed = parseContractCatalogue(tableContracts(loaded.section('quests/quests')));
+   // GR8 (B5): the file carries the guest's row with no bytes; the board borrows the pin's own loan, its lent return rows
+   // (`actors/return-scripts`: the ABI 1 row, or since sdk 0.9.19 the witness-free v2 projection row, WASM-HOST H13).
+   const row = parseDecisionScripts([parsed.program?.script])[0];
+diff --git a/test/fixtures/liveContracts.ts b/test/fixtures/liveContracts.ts
+index 721c666cae9426c579a146776ed3178620b095ac..ccecdc11f99bf6b2cf80cc6ef2eccf46004091af 100644
+--- a/test/fixtures/liveContracts.ts
++++ b/test/fixtures/liveContracts.ts
+@@ -1,10 +1,12 @@
+-// ZONE-SNAPSHOTS ZS9 (J507): Pine Hollow's live contract catalogue (quests/contracts.json) with its guest inline.
++// ZONE-SNAPSHOTS ZS9 (J507): Pine Hollow's live contract catalogue with its guest inline. HOST-AUDIT HA19 (lane
++// deletes-22): format 0.120 deletes `quests/contracts.json`; the catalogue is the quest table's contracts row.
+ import { parseContractCatalogue } from '@wildshard/format/contracts';
+ import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
+ import { ReturnModulesSchema } from '@wildshard/format/scriptContract';
+ import { parse } from 'valibot';
+-import { liveJson, livePath, liveSection } from './livePin';
+-const rows = parseContractCatalogue(liveJson('pine-hollow', 'quests/contracts.json'));
++import { tableContracts } from '../../src/shared/game/quest/tableContracts';
++import { livePath, liveSection } from './livePin';
++const rows = parseContractCatalogue(tableContracts(liveSection('pine-hollow', 'quests/quests')));
+ const script = parseDecisionScripts([rows.program?.script])[0];
+ if (rows.program === undefined || script === undefined) throw new Error('Pine declares no contract guest');
+ const inline = Buffer.from(livePath('pine-hollow', script.module)).toString('base64'), {program} = rows;
+diff --git a/test/native-chapter-declared-captain.test.ts b/test/native-chapter-declared-captain.test.ts
+index c2de8c2cc0d5dca0d71a31213aa34c8491f381cd..5380c985d69f8e9d65ad3225e2d5504d137f36e5 100644
+--- a/test/native-chapter-declared-captain.test.ts
++++ b/test/native-chapter-declared-captain.test.ts
+@@ -66,12 +66,12 @@ function run(live: NativeHeadlessResident, pool: Shipped['pool'], ticks: number)
+ 
+ test('Driftwood\'s chapter wakes the declared Captain: the fight waits for the altar, his fall files its flag, no reserved body stands', async () => {
+   const fixture = await shipped(), shard = declaring(fixture);
+-  // HOST-AUDIT HA18 (lane w4-deletes): the chapter wake row is deleted. A pinned Driftwood that still names one (r20, built
+-  // before its `unwake` switch) is refused: that is the delete's gate. Its build with `panel` and `unwake` wakes the
+-  // Captain on his encounter's own `wake` flag and files `won`, and plays the rest of this proof unchanged.
+-  const quest = legacyServerQuest(fixture.product) as { readonly hosts: readonly { readonly host: string; readonly wake?: unknown }[] } | undefined;
+-  if (quest?.hosts.some(row => row.host === 'quest.chapter' && row.wake !== undefined) === true) {
+-    await expect(resident(fixture, shard)).rejects.toThrow('deleted (HOST-AUDIT HA18)');
++  // HOST-AUDIT HA18/HA19 (lanes w4-deletes, deletes-22): the chapter wake row and the `server/quest` section are deleted. A
++  // pinned Driftwood that still writes the section (built before `quests`) is refused: that is the delete's gate. Its
++  // build with `quests` on stands the chapter from the quest table, wakes the Captain on his encounter's own `wake` flag
++  // and files `won`, and plays the rest of this proof unchanged.
++  if (legacyServerQuest(fixture.product) !== undefined) {
++    await expect(resident(fixture, shard)).rejects.toThrow('is deleted (HOST-AUDIT HA19)');
+     return;
+   }
+   const live = await resident(fixture, shard);
+diff --git a/test/quest-table-page-sources.test.ts b/test/quest-table-page-sources.test.ts
+index a661e3bb16c2d8681cbfcbabdfe5582960e25e1a..2c6bf936fe885ff3f30def790117fba4829677e3 100644
+--- a/test/quest-table-page-sources.test.ts
++++ b/test/quest-table-page-sources.test.ts
+@@ -39,8 +39,9 @@ test('dw-quests page sources: the page reads take the table rows where the files
+ 
+ test('dw-quests page sources: the server\'s places read the table discovery where its file stood', async () => {
+   expect(await serverDiscoveries(product())).toEqual([{ id: 'cove', area: { id: 'cove', label: 'Cove', r: 6, x: 4, z: 5 } }]);
++  // HOST-AUDIT HA19 (lane deletes-22): `quests/discovery.json` is deleted (format 0.120), so the server reads no such file
+   const file = { 'quests/discovery.json': { places: [{ id: 'file', label: 'File', x: 0, z: 0, r: 1 }] } };
+-  expect((await serverDiscoveries(product(file))).map(row => row.id)).toEqual(['file']);
++  expect((await serverDiscoveries(product(file))).map(row => row.id)).toEqual(['cove']);
+ });
+ 
+ test('dw-quests page sources: only a read of the table\'s interactions row is the interactables kit', () => {

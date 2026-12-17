@@ -1,0 +1,114 @@
+diff --git a/project/journal/2026-12-16-ha13-meadow-delete.md b/project/journal/2026-12-16-ha13-deletes.md
+similarity index 66%
+rename from project/journal/2026-12-16-ha13-meadow-delete.md
+rename to project/journal/2026-12-16-ha13-deletes.md
+index 8ec1bc0565455e650b4e4efd2120864ee50af5c7..58bb8bc8d1f585fe12a42dae9c22229936076e94 100644
+--- a/project/journal/2026-12-16-ha13-meadow-delete.md
++++ b/project/journal/2026-12-16-ha13-deletes.md
+@@ -5,3 +5,9 @@ on), the engine drops the meadow registry entry and lists the kind in
+ `RETIRED_KINDS`, as ha12-3 did with the forest page. The server reads
+ the population field only through the `world.grass-field` row's `file`;
+ the fallback to the exact name `world/meadow.json` goes with it.
++
++## The dressing kind
++
++The format deletes the fieldless `world.dressing` kind (S12). The engine
++keeps the row as its own `DressingRow`, which it stands from
++`world/scenes`' declared dressing tiers.
+diff --git a/src/client/game/shardfile/scene-dressing-row.test.ts b/src/client/game/shardfile/scene-dressing-row.test.ts
+index c2fa598afce6c477e96b9b402b6297f7de6ef65e..c893122c6b4744c9e20b1ccb765000159443febc 100644
+--- a/src/client/game/shardfile/scene-dressing-row.test.ts
++++ b/src/client/game/shardfile/scene-dressing-row.test.ts
+@@ -1,5 +1,5 @@
+ import { expect, test } from 'vitest';
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++import type { EngineFeatureRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ import type { ShardContext } from '../shard/context';
+ import { dressingInstaller } from './clientPlan';
+ import { withSceneDressing } from './sceneDressingRow';
+@@ -9,8 +9,8 @@ import { withSceneDressing } from './sceneDressingRow';
+ // compares the installed rows and what the dressing step reads and draws from either plan, call by call.
+ const tiers = { phone: 'world/dressings/one-phone.json', desktop: 'world/dressings/one-desktop.json' };
+ const product = (dressing: typeof tiers | undefined) => ({ has: (name: string) => name === 'world/scenes', section: () => ({ version: 1, steps: [], dressing }) });
+-const scenes = { kind: 'world.scenes' } as const satisfies ClientFeatureRow;
+-const named = { kind: 'world.dressing' } as const satisfies ClientFeatureRow;
++const scenes = { kind: 'world.scenes' } as const satisfies EngineFeatureRow;
++const named = { kind: 'world.dressing' } as const satisfies EngineFeatureRow;
+ 
+ test('declared dressing tiers stand the dressing row; a named row stays the only one', () => {
+   expect(withSceneDressing([scenes], product(tiers))).toEqual([scenes, named]);
+@@ -19,7 +19,7 @@ test('declared dressing tiers stand the dressing row; a named row stays the only
+   expect(withSceneDressing([scenes], { has: () => false, section: () => { throw new Error('no section'); } })).toEqual([scenes]);
+ });
+ 
+-async function drawn(rows: readonly ClientFeatureRow[]): Promise<unknown[]> {
++async function drawn(rows: readonly EngineFeatureRow[]): Promise<unknown[]> {
+   const log: unknown[] = [], ctx = {} as ShardContext;
+   Object.assign(ctx, { product: { section: () => ({ dressing: tiers }), json: (file: string) => { log.push(['read', file]); return Promise.resolve({ file }); } },
+     debug: { expose: (name: string, value: unknown) => { log.push(['expose', name, value]); } } });
+diff --git a/src/client/game/shardfile/sceneDressingRow.ts b/src/client/game/shardfile/sceneDressingRow.ts
+index 8784c32745d7b38019564cad1b6ce6b9bdcc9e33..e8c5fe3a8e06c15701ee5b66aec53c81ab3aa249 100644
+--- a/src/client/game/shardfile/sceneDressingRow.ts
++++ b/src/client/game/shardfile/sceneDressingRow.ts
+@@ -1,13 +1,13 @@
+ // HOST-AUDIT HA13 (lane ha13, S12): a shard's dressing is `world/scenes`' declared `dressing` tiers. They install as the
+-// dressing feature with no `world.dressing` plan row, as mover views install the movers (`withMoverViews`); a plan that
+-// still names the row keeps its own. The row is the engine's from here on: the format's kind can go.
+-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
++// dressing feature with no plan row, as mover views install the movers (`withMoverViews`). The format's `world.dressing`
++// kind is deleted (lane ha13's delete); the row is the engine's own (`DressingRow`).
++import type { DressingRow } from '../../../shared/game/shardfile/engineFeatureRow';
+ 
+ /** A product as far as this reads it. */
+ interface ScenesSource { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown }
+ 
+ /** The plan's rows, with the dressing row its declared scene tiers stand. */
+-export function withSceneDressing<Row extends { readonly kind: string }>(features: readonly Row[], product: ScenesSource): readonly (Row | Extract<ClientFeatureRow, { kind: 'world.dressing' }>)[] {
++export function withSceneDressing<Row extends { readonly kind: string }>(features: readonly Row[], product: ScenesSource): readonly (Row | DressingRow)[] {
+   if (features.some(row => row.kind === 'world.dressing') || !product.has('world/scenes')) return features;
+   const scenes = product.section('world/scenes') as { readonly dressing?: unknown };
+   return scenes.dressing === undefined ? features : [...features, { kind: 'world.dressing' }];
+diff --git a/src/shared/game/quest/savedRecords.ts b/src/shared/game/quest/savedRecords.ts
+index 78e27deb88ae800c0097781e21f91faa89885617..ed85f0819989f42a64f7e6254059054cbaad43da 100644
+--- a/src/shared/game/quest/savedRecords.ts
++++ b/src/shared/game/quest/savedRecords.ts
+@@ -8,12 +8,12 @@ export const SAVED_RECORDS_FILE = 'quests/persistence.json';
+ export type SavedRecordsRow = Extract<ClientFeatureRow, { kind: 'state.adventure' | 'state.records' }>;
+ 
+ /** Whether `row` declares saved records. */
+-export function isSavedRecordsRow(row: ClientFeatureRow): row is SavedRecordsRow {
++export function isSavedRecordsRow(row: { readonly kind: string }): row is SavedRecordsRow {
+   return row.kind === 'state.adventure' || row.kind === 'state.records';
+ }
+ 
+ /** The one saved-record row of a plan, or none; a plan naming both rows (or either twice) is refused. */
+-export function savedRecordsRow(features: readonly ClientFeatureRow[]): SavedRecordsRow | undefined {
++export function savedRecordsRow(features: readonly { readonly kind: string }[]): SavedRecordsRow | undefined {
+   const rows = features.filter(isSavedRecordsRow);
+   if (rows.length > 1) throw new Error('A plan declares one saved-record row (state.records or state.adventure)');
+   return rows[0];
+diff --git a/src/shared/game/shardfile/engineFeatureRow.ts b/src/shared/game/shardfile/engineFeatureRow.ts
+index 14b63b740ac97d406fdbfb1d218e711954762202..634b6c030ceb43e72857091a33309b18ed025748 100644
+--- a/src/shared/game/shardfile/engineFeatureRow.ts
++++ b/src/shared/game/shardfile/engineFeatureRow.ts
+@@ -15,13 +15,16 @@ export interface PageEntry {
+ export interface DerivedCompositionRow extends Omit<PageEntry, 'spawns' | 'continuation' | 'world' | 'referenceOwner'> { readonly kind: 'quest.composition'; readonly id: string; readonly table: string }
+ export interface DerivedSpawnsRow { readonly kind: 'quest.spawns'; readonly id: string; readonly spawn: string; readonly quest: string; readonly animals: string; readonly sounds: string }
+ export type DerivedPageRow = DerivedCompositionRow | DerivedSpawnsRow;
++/** HOST-AUDIT HA13 (lane ha13, S12): the dressing, which the engine stands from `world/scenes`' declared tiers; the format's
++ *  fieldless `world.dressing` kind is deleted, so the row is the engine's own. */
++export interface DressingRow { readonly kind: 'world.dressing' }
+ /** A plan row as the engine reads it: every plan kind but the two derived ones, which only a table page stands. */
+-export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] }>;
+-/** The rows the engine installs: the plan's and the derived page rows. */
+-export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow;
++export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] }>;
++/** The rows the engine installs: the plan's, the derived page rows and the dressing. */
++export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow;
+ /** A row as an installer takes it: any parsed plan row or a derived page row. At the format's quest-kinds delete it is
+  *  `EngineFeatureRow`; before it, a plan's own page rows still parse, and the plan's admission refuses them. */
+-export type FeatureRowInput = ClientFeatureRow | DerivedPageRow;
++export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow;
+ const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns']);
+ /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
+ export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }

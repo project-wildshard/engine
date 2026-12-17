@@ -1,0 +1,302 @@
+diff --git a/project/journal/2026-12-15-gaps-2-debug-delete.md b/project/journal/2026-12-15-gaps-2-debug-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c8950c35166cb7d9d209772fb207faf10ab5a65
+--- /dev/null
++++ b/project/journal/2026-12-15-gaps-2-debug-delete.md
+@@ -0,0 +1,12 @@
++# gaps-2: the engine's debug.expose delete (not applied)
++
++Lane gaps-2. With the engine's own harness handles standing, the
++`debug.expose` installer, its phase key, the production refusal
++(productionDebug.ts, the format refuses the kind outright now) and the
++probe's `harness.shard.<level>` merge go; tests and fixtures drop
++their rows. It typechecks only on a format without the kind: format
++plan/gaps-2-debug-delete e8ffd22f, at the engine's pin bump (proven
++with that delete folded into the engine's format patch; the lockfile
++change is left out because the gate copy builds the served pins,
++which still carry the rows). Apply after Nalati's upload
++with `debug` on.
+diff --git a/src/client/engine/debug/probe.ts b/src/client/engine/debug/probe.ts
+index 58f0387e040f2fa8350755a130d13f4ab3699feb..9aee5ef0e9b7be33b9bd814b282d735c32adf3be 100644
+--- a/src/client/engine/debug/probe.ts
++++ b/src/client/engine/debug/probe.ts
+@@ -445,9 +445,8 @@ export function installProbe<W extends ProbeWorld>(world: W, deps: ProbeDeps): E
+     await new Promise<void>((resolve) => { app.engineScope.raf(() => { resolve(); }); });
+   };
+   const handles: EngineProbe['shard'] = { slug: world.game.level.id };
+-  // HOST-AUDIT S52 (lane gaps-2): a zone's `harness.shard.<level>` row while one is served; else the engine's own
+-  // `harness.objects` (the runtime's objects)
+-  const exposed = app.debug.snapshot(), authored: unknown = exposed[`harness.shard.${world.game.level.id}`] ?? exposed['harness.objects'];
++  // HOST-AUDIT S52 (lane gaps-2): the engine's own `harness.objects` (the runtime's objects); no zone row names a handle
++  const authored: unknown = app.debug.snapshot()['harness.objects'];
+   if (authored !== null && typeof authored === 'object') Object.assign(handles, authored);
+   // Harness parity captures the actual boot. Ordinary boots pay no scene/HUD/shader walk
+   // unless a diagnostic consumer explicitly asks for the snapshot.
+diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
+index 1517e1320bff80318612777a48a1fa953b6fd686..b57b78427da42c05f93dbc629c2444ace382805b 100644
+--- a/src/client/game/shardfile/clientPlan.ts
++++ b/src/client/game/shardfile/clientPlan.ts
+@@ -11,7 +11,6 @@ import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
+ import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
+ import { pageEntryAdmitted, withTablePages } from '../../../shared/game/quest/tablePageParts';
+ import { checkClientPlanModules } from './clientModules';
+-import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
+ import { prepareClientReturnModules } from './clientReturnModules';
+ import { preflightWorldAssembly } from './worldAssemblyPreflight';
+ import { withSceneDressing } from './sceneDressingRow';
+@@ -27,8 +26,6 @@ import { syncPainterlySun,updatePainterly,setPainterlyLook,painterlyUniforms } f
+ import { wind } from '@wildshard/engine/world/worldWind';
+ import { withStylePainterly } from '../looks/stylePainterly';
+ import { windUniforms } from '@wildshard/engine/world/TreeFactory';
+-import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
+-import { clientNativeBook } from './clientNativeBook';
+ import type { PlatformSectionName } from '@wildshard/format/sections';
+ import { constructionCheckpoint } from './constructionCheckpoint';
+ import type { Scope } from '@wildshard/engine/app/scope';
+@@ -377,25 +374,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
+       return (ctx, row) => { if (row.kind === 'audio.cues' && row.stage !== 'world') installClientCues(ctx, row); };
+     }) } },
+   'fx.trail': { phase: 'play', rank: 90, lifetime: 'entered', sections: ['world/scenes'], install: loadFeature(async () => (await import('./clientTrails')).installClientTrails) },
+-  'debug.expose': { phase: 'play', phaseFor: row => row.kind === 'debug.expose' && row.source?.kind !== 'world-weather' && (row.objects !== undefined || row.source !== undefined) ? 'world-bindings' : 'play', rank: 100, lifetime: 'entered', sections: [], install: (ctx, row, resident) => {
+-    if (row.kind !== 'debug.expose' || ctx.scope.disposed || ctx.scope.disposing || ctx.game.runtime === undefined) throw new Error('Client debug feature requires its runtime');
+-    if (row.source !== undefined) {
+-      const source=row.source;
+-      if(source.kind==='dressing')return loadFeature(async()=>{
+-        const {SceneDressing}=await import('./sceneDressing');
+-        return context=>{context.debug.expose(row.name,SceneDressing.current(context));};
+-      })(ctx,row,resident);
+-      const value=source.kind==='runtime-object'?ctx.game.runtime.objects[source.id]:source.kind==='timed-riders'?declaredOwner(ctx.scope,'timed-encounters',source.owner).riders:source.kind==='arena-room'?declaredOwner(ctx.scope,'arena-room',source.owner):declaredOwner(ctx.scope,'world-weather',source.owner);
+-      if(value===undefined)throw new Error('Missing declared debug source');ctx.debug.expose(row.name,value);
+-    } else if (row.objects !== undefined) {
+-      const runtime = ctx.game.runtime, objects = runtime.objects;
+-      ctx.debug.expose(row.name, Object.defineProperties({}, Object.fromEntries(row.objects.map(key => [key, {enumerable: true, get: () => {
+-        if (ctx.game.runtime !== runtime || runtime.objects !== objects) throw new Error('Debug object owner changed'); return objects[key];
+-      }}]))));
+-    } else if (hasDeclaredClientPage(ctx.product.shardfile)) {
+-      const book = clientNativeBook(ctx); ctx.debug.expose(row.name, Object.assign(book, { stage: book.capture }));
+-    } else ctx.debug.expose(row.name, ctx.game.runtime);
+-  } },
+ };
+ /** HOST-AUDIT S52 (lane gaps-2): the runtime's objects as the engine's own harness handle (the fight harness and the
+  *  probe read `ride` here), in place of a zone's `harness.shard.<level>` debug row. */
+@@ -626,7 +604,7 @@ export function admittedFolderClientPlan(product: ShardFolder): AdmittedClientPl
+ /** One install step of a phase: a format row's or the engine's page population (OF29e8). */
+ interface Step { readonly row: AdmittedFeatureRow | PageHomesRow; readonly rank: number; readonly looks: boolean; readonly run: () => Promise<void> | void }
+ // Open arenas bind before rooms, independent of the product's feature order.
+-const phaseKey=(row:AdmittedFeatureRow|PageHomesRow):string=>row.kind==='debug.expose'?row.name:row.kind==='arena-room.entry'?`${row.kind}:${row.equipment===undefined?1:0}:${row.owner}`:row.kind;
++const phaseKey=(row:AdmittedFeatureRow|PageHomesRow):string=>row.kind==='arena-room.entry'?`${row.kind}:${row.equipment===undefined?1:0}:${row.owner}`:row.kind;
+ /** Run a platform-ordered phase with bounded frame-budget pauses. Resident scene construction is cached by its host. */
+ export async function installClientPhase(ctx: ShardContext, plan: AdmittedClientPlan, phase: ClientPhase, resident: Scope, lifetime?: 'resident' | 'entered'): Promise<void> {
+   if(lifetime!=='resident'&&(phase==='world'||phase==='kit'))await prepareClientReturnModules(ctx);
+diff --git a/src/client/game/shardfile/declared-weather-debug-phase.test.ts b/src/client/game/shardfile/declared-weather-debug-phase.test.ts
+deleted file mode 100644
+index db7c67d753e29956a2660809ba51427150575f7b..0000000000000000000000000000000000000000
+--- a/src/client/game/shardfile/declared-weather-debug-phase.test.ts
++++ /dev/null
+@@ -1,28 +0,0 @@
+-// @vitest-environment happy-dom
+-import {expect,test,vi} from 'vitest';
+-import {Scope} from '@wildshard/engine/app/scope';
+-import {parseClientPlan} from '@wildshard/format/clientPlan';
+-import {CLIENT_FEATURES,installClientPhase,pageHomes} from './clientPlan';
+-import {publishEntryOwner} from '../../../shared/game/shardfile/entryOwners';
+-import type {ShardContext} from '../shard/context';
+-import type {ForestWeatherRig} from '../weather/forest';
+-import {legacyDouble} from '@wildshard/engine/test/FakeGame';
+-
+-test('weather diagnostics wait for the original play-phase weather publication',async()=>{
+- const scope=new Scope('late-weather-debug'),expose=vi.fn<ShardContext['debug']['expose']>();
+- const ctx=legacyDouble<ShardContext>({scope,game:legacyDouble<ShardContext['game']>({runtime:legacyDouble<NonNullable<ShardContext['game']['runtime']>>({})}),
+-  // installClientPhase paces rows at the product's tier (f1daaa0c), so the product carries a shardfile.
+-  product:legacyDouble<ShardContext['product']>({slug:'orchard',shardfile:legacyDouble<ShardContext['product']['shardfile']>({runtime:null,budgets:legacyDouble<ShardContext['product']['shardfile']['budgets']>({tier:'small'})})}),debug:{expose}});
+- const plan=pageHomes(parseClientPlan({version:1,features:[{kind:'debug.expose',name:'weather',source:{kind:'world-weather',owner:'orchard.weather'}}]}).features);
+- try{
+-  // World bindings run before weather.forest constructs and publishes at play/40.
+-  await installClientPhase(ctx,plan,'world-bindings',scope);
+-  expect(expose).not.toHaveBeenCalled();
+-  expect(CLIENT_FEATURES['weather.forest']).toMatchObject({phase:'play',rank:40});
+-  expect(CLIENT_FEATURES['debug.expose'].rank).toBeGreaterThan(CLIENT_FEATURES['weather.forest'].rank);
+-  const weather=legacyDouble<ForestWeatherRig>({});publishEntryOwner(scope,'world-weather','orchard.weather',weather);
+-  await installClientPhase(ctx,plan,'play',scope);
+-  expect(expose).toHaveBeenCalledOnce();
+-  expect(expose.mock.calls[0]?.[0]).toBe('weather');expect(expose.mock.calls[0]?.[1]).toBe(weather);
+- }finally{scope.dispose();}
+-});
+diff --git a/src/scripts/host-ruler.mjs b/src/scripts/host-ruler.mjs
+index 0ef87d4be70630190c6eae68ccb5fd10d8a2526c..200cd0ba31f6d077089e4d3c2c93bd2f752d77b2 100644
+--- a/src/scripts/host-ruler.mjs
++++ b/src/scripts/host-ruler.mjs
+@@ -247,8 +247,6 @@ export function reach(roots, reader, tables = TABLES, held = new Set()) {
+  * unmeasured, never as free. `when` narrows an option to some values. Each binding here is used only by its option
+  * (the test checks it). */
+ export const OPTIONS = Object.freeze([
+-  // clientPlan.ts: debug.expose imports sceneDressing only for `source.kind === 'dressing'` (HR1's open note).
+-  { kind: 'debug.expose', option: 'source', when: (/** @type {any} */ value) => value?.kind === 'dressing', bindings: ['src/client/game/shardfile/sceneDressing.ts#SceneDressing'] },
+   // clientQuestComposition.ts: a composition's figures (Pine's and Driftwood's people) load only when `figures` is set.
+   { kind: 'quest.composition', option: 'figures', from: 'src/client/game/shardfile/clientQuestComposition.ts', bindings: [
+     'src/client/game/quest/figures.ts#installQuestFigures', 'src/client/game/models/figureCatalogue.ts#FolderFigureCatalogue',
+diff --git a/src/server/host/dedicated/uploadActivation.ts b/src/server/host/dedicated/uploadActivation.ts
+index 5cf203341410734802e27bc456e050d1b3f3a3b4..8d224795efe69384a4960053b91b50e192d3ad60 100644
+--- a/src/server/host/dedicated/uploadActivation.ts
++++ b/src/server/host/dedicated/uploadActivation.ts
+@@ -6,7 +6,6 @@ import type {IncomingMessage, ServerResponse} from 'node:http';
+ import * as v from 'valibot';
+ import {UploadActivationSchema, type UploadActivation, type UploadActivationAck} from '@wildshard/engine/game/shardfile/uploadActivation';
+ import type {PlacementFile} from '@wildshard/engine/game/grid/placementRows';
+-import {refuseProductionDebug} from '@wildshard/engine/game/shardfile/productionDebug';
+ import type {PlacedCell} from './gridCells';
+ 
+ export interface UploadActivationPorts {
+@@ -40,7 +39,6 @@ export function uploadActivator(ports: UploadActivationPorts): (notice: UploadAc
+     const shardVersion = rows[0]?.shardVersion;
+     const loaded = shardVersion === undefined ? await ports.preload(notice.slug, notice.hash)
+       : await ports.preload(notice.slug, notice.hash, shardVersion);
+-    if (ports.channel === 'production') refuseProductionDebug(loaded?.clientPlan);
+     for (const row of rows) ports.place(loaded?.shardVersion === undefined ? row : {...row, shardVersion: loaded.shardVersion}, placement.cells);
+     const instances = rows.map(row => row.instance);
+     await ports.open(instances);
+diff --git a/src/shared/game/shardfile/productionDebug.ts b/src/shared/game/shardfile/productionDebug.ts
+deleted file mode 100644
+index e27f0cbbffbe9367331e4077e408003c136bb83d..0000000000000000000000000000000000000000
+--- a/src/shared/game/shardfile/productionDebug.ts
++++ /dev/null
+@@ -1,11 +0,0 @@
+-/** ONE-FORMAT OF18c (J365 (4), Q-S13): `debug.expose` hands a page's runtime objects to the window for tests and tools.
+- * A plain upload to production may not carry it: the activation refuses the upload by name before it is placed. Staging
+- * and preview keep it. (The built-in pins that still expose debug handles on production lose them as M8 moves each
+- * shard onto the plain upload path.) */
+-export function refuseProductionDebug(plan: unknown): void {
+-  const features: unknown = typeof plan === 'object' && plan !== null ? Reflect.get(plan, 'features') : undefined;
+-  if (!Array.isArray(features)) return;
+-  const names = features.flatMap((row: unknown) => typeof row === 'object' && row !== null && Reflect.get(row, 'kind') === 'debug.expose'
+-    ? [String(Reflect.get(row, 'name'))] : []);
+-  if (names.length > 0) throw new Error(`debug.expose is refused on production: ${names.join(', ')}`);
+-}
+diff --git a/test/boot-product-totals.test.ts b/test/boot-product-totals.test.ts
+index 9016ad5a2318e26c1c5c5d46666ab0d00f0b7d9f..0f9a8dcdb4619f99e03a633a90de3f63778ffdce 100644
+--- a/test/boot-product-totals.test.ts
++++ b/test/boot-product-totals.test.ts
+@@ -92,7 +92,7 @@ test('home code facts match measured selected rows and refuse changed section by
+   try {
+     const product = resolve(root, 'out/total-test'); mkdirSync(product, { recursive: true });
+     const values = new Map<string, unknown>([
+-      ['client/plan', {version:1,features:[{kind:'world.scenes'},{kind:'debug.expose',name:'weather',source:{kind:'world-weather',owner:'weather'}}]}],
++      ['client/plan', {version:1,features:[{kind:'world.scenes'}]}],
+       ['look/materials', {rows:{looks:[{recipe:'platform.skin'}]}}],
+       ['combat/items', {items:{rows:[]}}], ['explore/catalogue', {version:1,entries:[]}],
+     ]);
+diff --git a/test/declared-entry-targets-debug.test.ts b/test/declared-entry-targets-debug.test.ts
+index 440e4754e56790befdaf4710a771632428854678..ecfb9573ef1f46678549c283a35a23500d1e101a 100644
+--- a/test/declared-entry-targets-debug.test.ts
++++ b/test/declared-entry-targets-debug.test.ts
+@@ -57,18 +57,3 @@ test('readiness borrows the original mutable population book before invoking tar
+   f.events.ask('combat.targets.ray',{origin:new Vector3(),dir:new Vector3(0,0,1),maxDist:20,hit:null});expect(f.calls).toEqual([]);expect(borrow).toHaveBeenCalledOnce();expect(borrow.mock.calls[0]?.[0]).toBe(f.ctx);
+  }finally{borrow.mockRestore();f.scope.dispose();}
+ });
+-
+-test('declared debug sources expose the original native owners without a facade or another resource owner',async()=>{
+- const f=fixture(),dressing=legacyDouble<SceneDressing>({}),weather=legacyDouble<ForestWeatherRig>({}),current=vi.spyOn(SceneDressing,'current').mockReturnValue(dressing),state={ready:true};
+- f.objects['state']=state;publishEntryOwner(f.scope,'world-weather','orchard.weather',weather);
+- const cases=[{source:{kind:'arena-room',owner:'orchard.arena'},value:f.arena},{source:{kind:'runtime-object',id:'state'},value:state},{source:{kind:'timed-riders',owner:'orchard.night'},value:f.riders},{source:{kind:'dressing'},value:dressing},{source:{kind:'world-weather',owner:'orchard.weather'},value:weather}];
+- try{for(const entry of cases){
+-  const row=parseClientPlan({version:1,features:[{kind:'debug.expose',name:'fixture',source:entry.source}]}).features[0];if(row?.kind!=='debug.expose')throw new Error('Missing debug row');
+-  expect(CLIENT_FEATURES['debug.expose'].phaseFor?.(row)).toBe(entry.source.kind==='world-weather'?'play':'world-bindings');
+-  await CLIENT_FEATURES['debug.expose'].install(f.ctx,row,f.scope);expect(f.expose.mock.calls.at(-1)?.[1]).toBe(entry.value);
+- }
+- expect(()=>parseClientPlan({version:1,features:[{kind:'debug.expose',name:'invalid',objects:['state'],source:{kind:'dressing'}}]})).toThrow('one concrete source');
+- f.scope.dispose();const row=parseClientPlan({version:1,features:[{kind:'debug.expose',name:'retired',source:{kind:'dressing'}}]}).features[0];if(row===undefined)throw new Error('Missing row');
+- expect(()=>CLIENT_FEATURES['debug.expose'].install(f.ctx,row,f.scope)).toThrow('requires its runtime');
+- }finally{current.mockRestore();f.scope.dispose();}
+-});
+diff --git a/test/fixtures/client-plan.json b/test/fixtures/client-plan.json
+index 5c492f4fce2e498a9a796f24dce0bbb3f8e09177..6df8ecab6f2ed4b24445b59a368c2f7a376f794f 100644
+--- a/test/fixtures/client-plan.json
++++ b/test/fixtures/client-plan.json
+@@ -1,7 +1,6 @@
+ {
+   "version": 1,
+   "features": [
+-    { "kind": "debug.expose", "name": "fixtureHarbour" },
+     { "kind": "world.scenes" },
+     { "kind": "strings.register" }
+   ]
+diff --git a/test/fixtures/host-ruler/option-c/sections/client/plan.json b/test/fixtures/host-ruler/option-c/sections/client/plan.json
+index a5f5861e4a22222c8e75c1540092f9b801319dab..bef4a5576d036ff4e03b1f8e2a85fa277eb45a6c 100644
+--- a/test/fixtures/host-ruler/option-c/sections/client/plan.json
++++ b/test/fixtures/host-ruler/option-c/sections/client/plan.json
+@@ -9,14 +9,6 @@
+     "draws": "d",
+     "file": "f.json"
+    }
+-  },
+-  {
+-   "kind": "debug.expose",
+-   "name": "x",
+-   "source": {
+-    "kind": "dressing",
+-    "id": "a"
+-   }
+   }
+  ]
+ }
+diff --git a/test/fixtures/host-ruler/option-d/sections/client/plan.json b/test/fixtures/host-ruler/option-d/sections/client/plan.json
+index 92d6165ecc0f3ae132e92ac8c3f7e657c2ee14d5..be1062f2d728e1e4420a26549647a22512cf4978 100644
+--- a/test/fixtures/host-ruler/option-d/sections/client/plan.json
++++ b/test/fixtures/host-ruler/option-d/sections/client/plan.json
+@@ -5,14 +5,6 @@
+    "kind": "quest.composition",
+    "file": "q.json",
+    "id": "q"
+-  },
+-  {
+-   "kind": "debug.expose",
+-   "name": "x",
+-   "source": {
+-    "kind": "runtime-object",
+-    "id": "a"
+-   }
+   }
+  ]
+ }
+diff --git a/test/fixtures/quest-page/zone-plan.json b/test/fixtures/quest-page/zone-plan.json
+index fcc4597f96d9a704cd178fa078087b6fa33893bc..aca491506094f9f920d4aa0bc2b130ff73531c32 100644
+--- a/test/fixtures/quest-page/zone-plan.json
++++ b/test/fixtures/quest-page/zone-plan.json
+@@ -14,10 +14,6 @@
+   {
+    "kind": "held.ranged-feel"
+   },
+-  {
+-   "kind": "debug.expose",
+-   "name": "harness.shard.pine-hollow"
+-  },
+   {
+    "kind": "content.catalogue",
+    "quests": true,
+@@ -113,10 +109,6 @@
+   {
+    "kind": "held.ranged-feel"
+   },
+-  {
+-   "kind": "debug.expose",
+-   "name": "harness.shard.pine-hollow"
+-  },
+   {
+    "kind": "content.catalogue",
+    "quests": true,
+diff --git a/test/quest-continuation-entry.test.ts b/test/quest-continuation-entry.test.ts
+index 9ba72ae4e4ff37dc36fa81870e0b3ee2631764d8..cddafe81771559cdfdfad567101662c5432903b1 100644
+--- a/test/quest-continuation-entry.test.ts
++++ b/test/quest-continuation-entry.test.ts
+@@ -29,9 +29,9 @@ test('the finite continuation delegates its exact file before ordinary declared
+   const install = vi.spyOn(continuation, 'installQuestContinuationFile').mockImplementation((ctx, entry) => {
+     expect(ctx).toBe(f.ctx); expect(entry).toEqual({ kind: 'quest.continuation', file: 'continuation.json' }); order.push('continuation'); return Promise.resolve();
+   });
+-  const tail = vi.spyOn(CLIENT_FEATURES['debug.expose'], 'install').mockImplementation(() => { order.push('tail'); });
++  const tail = vi.spyOn(CLIENT_FEATURES['practice.course'], 'install').mockImplementation(() => { order.push('tail'); });
+   try {
+-    const plan = admitClientPlan({ version: 1, features: [{ kind: 'debug.expose', name: 'fixture' }, { kind: 'quest.continuation', file: 'continuation.json' }] }, f.product);
++    const plan = admitClientPlan({ version: 1, features: [{ kind: 'practice.course', course: 'horse', title: 'T', blurb: 'B', icon: '<svg/>', art: 'practice/card.webp', file: 'continuation.json' }, { kind: 'quest.continuation', file: 'continuation.json' }] }, f.product);
+     await installClientPhase(f.ctx, plan, 'play', f.scope);
+     expect(order).toEqual(['continuation', 'tail']);
+   } finally { f.scope.dispose(); install.mockRestore(); tail.mockRestore(); }

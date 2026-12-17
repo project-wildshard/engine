@@ -1,0 +1,46 @@
+diff --git a/project/journal/2026-12-16-ha7-4-post-delete.md b/project/journal/2026-12-16-ha7-4-post-delete.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..81c522bf933e34623093641be23e35fea4089a27
+--- /dev/null
++++ b/project/journal/2026-12-16-ha7-4-post-delete.md
+@@ -0,0 +1,7 @@
++# ha7-4 delete: no look/post.json reader
++
++Lane ha7-4 (Claude). Built, not applied. The post-graph look no longer picks
++the registered look/post.json schema for a cooked read: a level's post-graph
++look is `look/look`'s rows (format plan/ha7-4-delete drops the file). The
++jian row's held post look keeps its path. The ha7-post test still reads the
++pin's file directly.
+diff --git a/src/client/game/looks/postGraphLook.ts b/src/client/game/looks/postGraphLook.ts
+index ff2897f6ddb55b683774ee8c90fff8d09ffb0d0a..c414f082f0e61c7e59dec5b6d26d4354dff453c6 100644
+--- a/src/client/game/looks/postGraphLook.ts
++++ b/src/client/game/looks/postGraphLook.ts
+@@ -231,11 +231,10 @@ function lookRowsOf(shardfile: Shardfile | undefined): { readonly value: unknown
+ export async function postGraphLook(product: { readonly slug: string; readonly shardfile?: Shardfile; readonly json: (name: string) => Promise<unknown>; readonly file?: (name:string)=>Promise<Uint8Array> }, source: { readonly file: string; readonly field: readonly string[] }): Promise<LookStrategy> {
+   const json=product.json,readFile=product.file,tier=TIER;
+   const live=():void=>{if(product.json!==json||product.file!==readFile)throw new Error('Painted world product reader changed');};
+-  // The format's registered checks admit these two complete post-graph rows.
+-  const schema = source.file === 'look/post.json' && source.field.length === 0
+-    ? '@wildshard/format/postGraphLook#PostGraphLookSchema'
+-    : source.file === 'weapons/jian-row.json' && source.field.length === 2 && source.field[0] === 'look' && source.field[1] === 'post'
+-      ? '@wildshard/format/heldJianDocument#HeldJianDocumentSchema' : undefined;
++  // The format's registered checks admit this complete post-graph row (HA7's delete, lane ha7-4: look/post.json is gone;
++  // a level's post-graph look is `look/look`'s rows).
++  const schema = source.file === 'weapons/jian-row.json' && source.field.length === 2 && source.field[0] === 'look' && source.field[1] === 'post'
++    ? '@wildshard/format/heldJianDocument#HeldJianDocumentSchema' : undefined;
+   // HA7 (lane ha7-4): the look's own rows (`declaredRender` LOOK_ROWS) join into the row a look/post.json file held
+   const rows = source.file === LOOK_ROWS_FILE ? lookRowsOf(product.shardfile) : undefined;
+   const cooked = rows !== undefined || schema === undefined || product.shardfile === undefined || readFile === undefined ? undefined
+diff --git a/src/client/game/shardfile/declaredRender.ts b/src/client/game/shardfile/declaredRender.ts
+index eb5bc2debbf854f8d498e40dc8b82d955ce92764..5c872da3ba1fd1aa6dea4daa3d7caafec232776c 100644
+--- a/src/client/game/shardfile/declaredRender.ts
++++ b/src/client/game/shardfile/declaredRender.ts
+@@ -21,7 +21,7 @@ export interface DeclaredPost { readonly file: string; readonly field: readonly
+ export const LOOK_ROWS: DeclaredPost = Object.freeze({ file: 'look/look', field: Object.freeze(['look']) });
+ 
+ /** The data zone's declared post look, or null when it declares none: the look's own rows when present, else the
+- *  manifest's render binding (a `look/post.json` file, before HA7's rows). */
++ *  manifest's render binding (a held row's file, as the jian row's). */
+ export function declaredPost(source: Pick<Shardfile, 'manifest'> & { readonly look?: Shardfile['look'] }): DeclaredPost | null {
+   if (source.look !== undefined && postLookOf(source.look) !== undefined) return LOOK_ROWS;
+   const row: unknown = source.manifest?.bindings.render;
