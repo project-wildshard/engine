@@ -66,18 +66,19 @@ for(const name of ["server/game/elites/eliteRoster","shared/ai/stalker","shared/
 
 test('elite, pack and cable saves retain complete scalar and tuple laws',()=>{
  const consumer=resolve('src/test/engine/t4-isolated-engine-pack-cable-declarations-consumer.ts');
- let source="import type {NativeEliteProjection,NativeEliteRosterRows} from '../../server/game/elites/eliteRoster';\nimport type {HowlerSpec,PouncerSpec} from '../../shared/engine/ai/stalker';\nimport type {CableLayout,ZiplineDriver} from '../../shared/engine/sim/cableTraversal';\nimport type {Vector3} from 'three';\ndeclare const projection:NativeEliteProjection; const saved=projection.snapshot();\nexport const from:[number,number,number]=saved.laneFrom; export const elapsed:number=saved.elapsed;\ndeclare const rows:NativeEliteRosterRows; export const version:number=rows.version;\ndeclare const howler:HowlerSpec; export const speed:number=howler.speeds.hunt;\ndeclare const pouncer:PouncerSpec; export const field:string=pouncer.fields.leap;\ndeclare const layout:CableLayout; export const point:Vector3=layout.a; point.set(0,1,0);\ndeclare const driver:ZiplineDriver; const riding=driver.snapshot(); export const velocity:number=riding.v;\n";
+ let source="import type {NativeEliteRosterRows} from '../../server/game/elites/eliteRoster';\nimport type {HowlerSpec,PouncerSpec} from '../../shared/engine/ai/stalker';\nimport type {CableLayout,ZiplineDriver} from '../../shared/engine/sim/cableTraversal';\nimport type {Vector3} from 'three';\ndeclare const rows:NativeEliteRosterRows; export const version:number=rows.version;\ndeclare const howler:HowlerSpec; export const speed:number=howler.speeds.hunt;\ndeclare const pouncer:PouncerSpec; export const field:string=pouncer.fields.leap;\ndeclare const layout:CableLayout; export const point:Vector3=layout.a; point.set(0,1,0);\ndeclare const driver:ZiplineDriver; const riding=driver.snapshot(); export const velocity:number=riding.v;\n";
  const options:ts.CompilerOptions={strict:true,exactOptionalPropertyTypes:true,noUncheckedIndexedAccess:true,
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,
   types:[],skipLibCheck:true,noEmit:true};
  const diagnostics=():readonly ts.Diagnostic[]=>consumerDiagnostics(consumer,source,options);
  expect(diagnostics()).toEqual([]);
- source+="howler.speeds.hunt='speed';\npouncer.fields.leap=0;\nsaved.laneFrom=[0,0];\nsaved.elapsed='time';\nriding.v='velocity';\nlayout.a=point;\nexport const missing=saved.undeclared;\n";
+ source+="howler.speeds.hunt='speed';\npouncer.fields.leap=0;\nriding.v='velocity';\nlayout.a=point;\nexport const missing=rows.undeclared;\n";
  const refused=diagnostics().map(diagnostic=>diagnostic.code);
- expect(refused.filter(code=>code===2322)).toHaveLength(5);
+ // HA18's delete: the herd projection (and its save) is gone; the roster rows keep the undeclared-field refusal
+ expect(refused.filter(code=>code===2322)).toHaveLength(3);
  expect(refused.filter(code=>code===2339)).toHaveLength(1);
  expect(refused.filter(code=>code===2540)).toHaveLength(1);
- expect(refused).toHaveLength(7);
+ expect(refused).toHaveLength(5);
 });
 });
 

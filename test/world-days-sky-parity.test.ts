@@ -218,7 +218,8 @@ test('a pin cooked before the leftovers repair gets it in memory, while its look
       for (const name of READS) { const path = join(folder, 'sections', `${name}.json`); if (existsSync(path)) all.set(name, read(path)); }
     return { slug: pin.slug, all };
   });
-  for (const pin of [...products, { slug: FROZEN, all: frozenLook() }, { slug: FROZEN_TOON, all: frozenToonLook() }]) {
+  // HA7's delete (lane ha7-5): the repair reads no look/toon, so the frozen toon look stands no row here
+  for (const pin of [...products, { slug: FROZEN, all: frozenLook() }]) {
     const all = pin.all;
     if (!all.has('look/keyed-sky') && !all.has('look/toon')) continue;
     const shard = { index: {}, sections: all, mounts: new Map<string, unknown>() };
@@ -231,7 +232,7 @@ test('a pin cooked before the leftovers repair gets it in memory, while its look
     // the product's own section is never edited
     expect(all.get('world/days'), pin.slug).toEqual(before);
   }
-  expect(drawn).toBeGreaterThanOrEqual(2);
+  expect(drawn).toBeGreaterThanOrEqual(1); // the photo look; the toon one went with look/toon
 });
 
 test('Pine\'s pinned world/days sky comes back from the repair of the look it draws, photo for photo (HA6, lane pine-r2)', () => {

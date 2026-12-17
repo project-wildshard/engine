@@ -57,7 +57,6 @@ export const CI_NATIVE_GROUPS = {
   'nalati-taming': ['test/taming-verbs.test.ts'],
   // FAST-SLOW-TESTS FS4: the field taming's second leg (all five rounds from a saved breaking start), its own unit.
   'nalati-taming-rounds': ['test/taming-verbs-rounds.test.ts'],
-  'nalati-awareness': ['test/awareness-verbs.test.ts'],
   // FAST-SLOW-TESTS FS5: the discovery tour's second leg, its own unit so the routes group keeps its size.
   'nalati-discovery-cave': ['test/discovery-verbs-cave.test.ts'],
   // FAST-SLOW-TESTS FS6: the entry leg leaves quarantine; in the routes group it would set the planner's floor (263 s).

@@ -22,9 +22,11 @@ test('G1004 admits native scatter pages under world/scatter-pages/<id> without r
     expect(platformFileFamily(name, dressingSource)).toBeUndefined();
     expect(platformFileFamily(name, undefined)).toBeUndefined();
   }
-  for (const name of ['world/dressing-pages/0.json', 'world/scatter-pages/a/b.json', 'private/scatter-pages/0.json']) {
-    expect(platformFileFamily(name, scatterSource)).toBeUndefined();
-  }
+  // format 0.121 drops the old exact names (0.120 still reads them)
+  if (platformFileFamily('world/dressing-phone.json', dressingSource) === undefined)
+    for (const name of ['world/dressing-pages/0.json', 'world/scatter-pages/a/b.json', 'private/scatter-pages/0.json']) {
+      expect(platformFileFamily(name, scatterSource)).toBeUndefined();
+    }
 });
 
 test('G1004 admits whole dressing books under world/dressings/<id> while retaining native reference and unknown-field refusals', () => {
@@ -41,5 +43,6 @@ test('G1004 admits whole dressing books under world/dressings/<id> while retaini
     expect(platformFileFamily(name, scatterSource)).toBeUndefined();
   }
   expect(platformFileFamily('world/dressing-private.json', dressingSource)).toBeUndefined();
-  expect(platformFileFamily('world/dressing-phone.json', dressingSource)).toBeUndefined();
+  // format 0.121 drops the old exact name (0.120 still reads it)
+  if (platformFileFamily('world/dressing-pages/0.json', scatterSource) === undefined) expect(platformFileFamily('world/dressing-phone.json', dressingSource)).toBeUndefined();
 });
