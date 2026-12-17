@@ -55,7 +55,7 @@ test('FS30: every full-game build that restores spawn parts tries ci\'s full-led
     }
   }
   expect(offenders).toEqual([]);
-  // nightly heads and head-diagnostic, release-preflight, hover-contract, engine-boundaries catalogue, ci memory-client-build
+  // nightly heads and head-diagnostic, release-preflight, engine-boundaries catalogue, ci memory-client-build
   expect(guarded).toBeGreaterThanOrEqual(6);
 });
 

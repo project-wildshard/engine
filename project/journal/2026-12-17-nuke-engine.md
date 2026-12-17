@@ -23,3 +23,22 @@ listed dead weight; this lane re-checked each row on main and deleted it.
   is superseded by `src/scripts/memory/iphone/`. Kept: `ha24-zone-walks.mjs`
   (live), `cook-worker.service` (a pointer), `agent_marker.py` and
   `colour_shift.py` (Python imports name them).
+- Fixtures: `test/fixtures/animal-pose/` and seven loose fixtures nothing
+  names, the three `test/*.proof.*` no runner names, and five
+  `test/fixtures/dedicated/*Entry.ts` builds no workflow or script
+  names. Kept: `test/manual/*.proof.mjs`, deliberate hand-run proofs
+  with their run line in the header.
+- Workflows: local-link, server-tape, hover-contract and server-herd,
+  with the two entry fixtures only server-tape and server-herd built,
+  and the macos-smoke-probe workflow, script and test (its one probe
+  passed on 11-18 and nothing has run it since). box-probe stays: two
+  workflows and box-ops point at it for the Tailscale setup.
+- Orphan modules nothing imports, with their export keys and the empty
+  port-shares generator row; `decision-legacy-lines.mjs` was a copy of
+  sdk's.
+- Inventories: entries naming files that are gone, in test-folders,
+  check-paths.allow (entries whose file no longer holds the path),
+  the generated-import and generated-source debt lists, engine-sides,
+  no-binary-json and runtime-performance (now an empty sites map; the
+  platform ratchet refuses a removed file, so the file stays). Paths
+  ignored and generated at build time (`*.generated.*`) were kept.
