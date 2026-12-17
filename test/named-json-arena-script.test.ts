@@ -4,6 +4,9 @@ import { validateNamedJsonSchema } from '../src/shared/game/shardfile/customSche
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { nalatiPin } from './fixtures/engine-lift/pins';
 import { fightFile, liveFights } from './fixtures/fightRows';
+import type { ArenaScriptFightFile } from '@wildshard/format/arenaScriptRows';
+import type { TimedEncountersSchema } from '@wildshard/format/encounterRows';
+import type * as v from 'valibot';
 // HOST-AUDIT HA18 (lane f114-pins2): the Titan's files as his fight row names them (Nalati r29 renames them and stands the
 // row from his encounter)
 const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 'nalati.titan', 'fight'), TITAN_GEOMETRY = fightFile(FIGHTS, 'nalati.titan', 'geometry');
@@ -12,8 +15,7 @@ test('the admitted arena file binds its real host and refuses corrupt health, fi
   const product = nalatiPin.product, name = TITAN_FIGHT;
   const file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === name);
   if (file?.jsonSchema === undefined) throw new Error('Missing defining arena schema');
-  // typed by the file's registered name: the renamed file holds the same document
-  const fight = await product.json(name as 'combat/titan-fight.json');
+  const fight = await product.json<ArenaScriptFightFile>(name);
   const data = await readArenaScriptData(product, { fight: name, geometry: TITAN_GEOMETRY });
   expect(data.place.heartHp).toBeGreaterThan(0);
   for (const arenaScript of [
@@ -30,7 +32,7 @@ test('the published timed encounter refuses excess patrols and malformed motion 
   const product = nalatiPin.product, name = fightFile(FIGHTS, 'nalati.patrol', 'rows');
   const file = outputDescriptor(product.shardfile)?.index.files.find(row => row.name === name);
   if (file?.jsonSchema === undefined) throw new Error('Missing timed-encounter schema');
-  const rows = await product.json(name as 'combat/timed-encounters.json');
+  const rows = await product.json<v.InferOutput<typeof TimedEncountersSchema>>(name);
   for (const bad of [
     { ...rows, patrol: { ...rows.patrol, actors: { ...rows.patrol.actors, count: 9 } } },
     { ...rows, motion: { ...rows.motion, parameters: { bad: 'not numeric' } } },

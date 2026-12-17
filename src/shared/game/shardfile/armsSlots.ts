@@ -51,10 +51,11 @@ export function armsSlots(items: ArmsItems): HeldSlotsRows | undefined {
   });
 }
 
-/** A product's held slots: its declared `items.arms` when it has them, else the slots document `file` names (a shard
- *  written before 0.101). The arms win over a file, so a port can keep the old plan row naming the file it dropped. */
-export async function readHeldSlots(product: { readonly shardfile: { readonly items: ArmsItems }; readonly json: <T = unknown>(name: string) => Promise<T> }, file: string): Promise<HeldSlotsRows> {
-  return armsSlots(product.shardfile.items) ?? parseHeldSlots(await product.json(file));
+/** A product's held slots: its declared `items.arms` (HOST-AUDIT HA14 delete: `held/slots.json` is no longer read). A
+ *  plan row may still name the file it dropped; the arms stand for it. */
+export function readHeldSlots(product: { readonly shardfile: { readonly items: ArmsItems } }, file: string): Promise<HeldSlotsRows> {
+  const slots = armsSlots(product.shardfile.items);
+  return slots === undefined ? Promise.reject(new Error(`Held slots require declared items.arms (${file} is no longer read)`)) : Promise.resolve(slots);
 }
 
 /** HOST-AUDIT HA14 (lane ha14-3): the page's held arms, the `held/arms` section or, without it, the declared primary the

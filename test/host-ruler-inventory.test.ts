@@ -20,7 +20,7 @@ describe('optional sub-rows (HR7, HA0 c)', () => {
 
   test('two products reach one module; the one setting the option alone is charged its binding', () => {
     expect(modules.get('src/client/game/shardfile/clientQuestComposition.ts')?.users).toEqual(['option-c', 'option-d']);
-    expect(c.options).toEqual(['debug.expose.source', 'quest.composition.figures']);
+    expect(c.options).toEqual(['quest.composition.figures']);
     expect(optionCharges(modules, [c, d], reader)).toEqual([]);
     expect(charges).toEqual([{ key: 'src/client/game/shardfile/clientQuestComposition.ts#installEntryRangedPage', user: 'option-c', option: 'quest.composition.figures', lines: expect.any(Number) }]);
     expect(charges[0]!.lines).toBeGreaterThan(2);
@@ -37,11 +37,11 @@ describe('optional sub-rows (HR7, HA0 c)', () => {
     expect(reach(['src/client/game/feature/a.ts'], tree, TABLES, edge).has('src/client/game/session/hudExtra.ts')).toBe(false);
     expect(reach(['src/client/game/feature/a.ts'], tree, TABLES).has('src/client/game/session/hudExtra.ts')).toBe(true);
   });
-  test('an option row\'s kind binding roots nothing without its option: debug.expose without a dressing source', () => {
+  test('an option row\'s kind binding roots nothing without its option: no dressing source without one', () => {
     expect(d.roots).not.toContain('src/client/game/shardfile/sceneDressing.ts');
   });
   test('every option the table does not name prints as unmeasured, never free', () => {
-    expect(d.unmeasuredOptions).toEqual(['debug.expose.name', 'quest.composition.file', 'quest.composition.id']);
+    expect(d.unmeasuredOptions).toEqual(['quest.composition.file', 'quest.composition.id']);
     const report = rule(['test/fixtures/host-ruler/option-c', 'test/fixtures/host-ruler/option-d'], { today: '2026-11-13', register: [] });
     const out = formatTable(report);
     expect(out).toContain('unmeasured option: quest.composition.file (option-c, option-d)');
@@ -75,7 +75,7 @@ describe('the inventory (HR8, HA1)', () => {
     for (const [module, use] of report.modules) if (/\.tsx?$/u.test(module)) expect(byModule.get(module)?.users, module).toEqual(use.users);
   });
   test('it names the entry table, the register row and the users', () => {
-    expect(byModule.get('src/client/game/shardfile/clientMeadow.ts')).toMatchObject({ users: ['closure-a'], entry: 'kind world.grass-field, kind world.meadow' });
+    expect(byModule.get('src/client/game/shardfile/clientMeadow.ts')).toMatchObject({ users: ['closure-a'], entry: 'kind world.grass-field' });
     expect(byModule.get('src/client/game/shardfile/worldScenes.ts')?.entry).toContain('section world/scenes');
     expect(byModule.get('src/client/game/shardfile/clientForestPage.ts')?.register).toBe('silly G571');
     expect(byModule.get('src/server/game/shardfile/nativeAssemblyHosts.ts')?.entry).toBe('section held/melee');

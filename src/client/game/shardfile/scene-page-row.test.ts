@@ -1,22 +1,20 @@
 import { beforeAll, expect, test } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
 import { installAssetTables } from '@wildshard/engine/boot/tables';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { ShardContext } from '../shard/context';
 import type { ForestPage } from './forestPage';
 import type { CaveInterior } from './caveInterior';
 import { CLIENT_FEATURES } from './clientPlan';
 import { FOREST_PAGE_PORTS, enterClientForestPage, installClientForestPage, type ForestPagePorts, type ScenePageRow } from './clientForestPage';
 
-// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row draws what `world.forest-page` drew. Pixel diffs are noisy
-// (the dev camera drifts, ha7), so this compares the inputs every drawing port receives, from either row, call by call.
+// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row draws what the deleted `world.forest-page` drew (the
+// comparison ran on plan/ha12-3 before the delete); here, the inputs its drawing ports receive.
 beforeAll(() => { installAssetTables({ bytes: {}, versions: {}, music: {}, sfx: {}, packs: {} }); });
 
 const interior = { file: 'world/interiors/one.json', cap: { shard: null, grid: { through: 4096, max: 1024 } }, spots: { ranged: 'one.ranged', zone: 'inside', fade: 3, max: 2 } };
-const forest = { kind: 'world.forest-page', file: 'world/biome-pages/one.json', cave: interior } as const satisfies ClientFeatureRow;
 const scene = { kind: 'world.scene-page', file: 'world/biome-pages/one.json', interior } as const satisfies ScenePageRow;
 
-async function drawn(row: typeof forest | typeof scene): Promise<unknown[]> {
+async function drawn(row: typeof scene): Promise<unknown[]> {
   const scope = new Scope('page.entered'), log: unknown[] = [];
   const page = {} as ForestPage, cave = {} as CaveInterior, rows = {} as ForestPage['rows'];
   Object.assign(rows, { id: 'one.page' });
@@ -48,17 +46,15 @@ async function drawn(row: typeof forest | typeof scene): Promise<unknown[]> {
   return log;
 }
 
-test('the scene-page row draws the same inputs as the forest-page row', async () => {
-  const before = await drawn(forest), after = await drawn(scene);
+test('the scene-page row draws its page and interior', async () => {
+  const before = await drawn(scene), after = await drawn(scene);
   expect(before.length).toBeGreaterThan(20);
   expect(before.filter(entry => (entry as unknown[])[0] === 'cave').map(entry => ((entry as unknown[])[1] as { file: string }).file)).toEqual([interior.file]);
   expect(before.filter(entry => (entry as unknown[])[0] === 'spot')).toHaveLength(2);
   expect(after).toEqual(before);
 });
 
-test('the scene-page row installs where the forest-page row did', () => {
-  const { install: _a, play: forestPlay, ...forestStep } = CLIENT_FEATURES['world.forest-page'];
-  const { install: _b, play: scenePlay, ...sceneStep } = CLIENT_FEATURES['world.scene-page'];
-  expect(sceneStep).toEqual(forestStep);
-  expect(scenePlay?.rank).toBe(forestPlay?.rank);
+test('the scene-page row installs where the forest-page row did; that row is retired', () => {
+  expect(CLIENT_FEATURES['world.scene-page']).toMatchObject({ phase: 'world', rank: 30, lifetime: 'entered', play: { rank: 35 } });
+  expect(Object.keys(CLIENT_FEATURES)).not.toContain('world.forest-page');
 });

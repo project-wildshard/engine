@@ -1,4 +1,4 @@
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { PainterlyRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { LookStyle } from '@wildshard/format/lookStyle';
 
 /*
@@ -7,7 +7,6 @@ import type { LookStyle } from '@wildshard/format/lookStyle';
  * there as `shade` and `rim`). The preset installs as the row did. A plan that still names the row reads as before.
  */
 type Lighting = NonNullable<LookStyle['lighting']>;
-type PainterlyRow = Extract<ClientFeatureRow, { kind: 'look.painterly' }>;
 type Rgb = PainterlyRow['shadeTint'];
 
 /** What the preset leaves to the engine. A colour it leaves out lights nothing (as the toon preset's). The wind is
@@ -33,9 +32,10 @@ export function stylePainterlyRow(lighting: Lighting | undefined): PainterlyRow 
   return { kind: 'look.painterly', shadeTint: rgbOf(params['shade']), rimColor: rgbOf(params['rim']), wind: { ...STILL } };
 }
 
-/** A plan with the style's painterly light: its own row when it names one, else the preset's. */
-export function withStylePainterly(features: readonly ClientFeatureRow[], lighting: Lighting | undefined): readonly ClientFeatureRow[] {
-  if (features.some(row => row.kind === 'look.painterly')) return features;
+/** A plan with the style's painterly light. HA7's delete: the `look.painterly` page row is refused by name (the format
+ *  mends an old copy into the style), so the preset is the light's one home. */
+export function withStylePainterly<Row extends { readonly kind: string }>(features: readonly Row[], lighting: Lighting | undefined): readonly (Row | PainterlyRow)[] {
+  if (features.some(row => row.kind === 'look.painterly')) throw new Error('The look.painterly page row is deleted (HA7): name look/look style.lighting preset painterly');
   const row = stylePainterlyRow(lighting);
   return row === undefined ? features : [...features, row];
 }

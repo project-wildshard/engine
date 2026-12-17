@@ -38,3 +38,14 @@ does for every leg; no trust, bond or round is granted.
 On the served r24 pin the chapter completes in 5,118 ticks: talk elder,
 tame, kokpar, talk elder. The test is gated (WS_PLAINS_CHAIN): CI has no
 product for it, and it runs about 10 s.
+
+## The delete (plan/nal-quests-delete, not applied)
+
+A chapter view reads only its quest table rows: `chapterViewParts`
+refuses a row with no `table`, the server's chapters key only on the
+table's view row, and admission wants `quests/quests`. The server's
+places keep `quests/content.json` in their list (a no-op once no head
+ships it; it goes with the quest-kinds delete's place list). The plains
+fixtures (test/fixtures/plains-*) read the three files of the r24 pin by
+name: they move to `chapterViewParts` when the pin moves to a head built
+with `quests` on, before this applies.

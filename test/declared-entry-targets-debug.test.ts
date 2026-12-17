@@ -57,18 +57,3 @@ test('readiness borrows the original mutable population book before invoking tar
   f.events.ask('combat.targets.ray',{origin:new Vector3(),dir:new Vector3(0,0,1),maxDist:20,hit:null});expect(f.calls).toEqual([]);expect(borrow).toHaveBeenCalledOnce();expect(borrow.mock.calls[0]?.[0]).toBe(f.ctx);
  }finally{borrow.mockRestore();f.scope.dispose();}
 });
-
-test('declared debug sources expose the original native owners without a facade or another resource owner',async()=>{
- const f=fixture(),dressing=legacyDouble<SceneDressing>({}),weather=legacyDouble<ForestWeatherRig>({}),current=vi.spyOn(SceneDressing,'current').mockReturnValue(dressing),state={ready:true};
- f.objects['state']=state;publishEntryOwner(f.scope,'world-weather','orchard.weather',weather);
- const cases=[{source:{kind:'arena-room',owner:'orchard.arena'},value:f.arena},{source:{kind:'runtime-object',id:'state'},value:state},{source:{kind:'timed-riders',owner:'orchard.night'},value:f.riders},{source:{kind:'dressing'},value:dressing},{source:{kind:'world-weather',owner:'orchard.weather'},value:weather}];
- try{for(const entry of cases){
-  const row=parseClientPlan({version:1,features:[{kind:'debug.expose',name:'fixture',source:entry.source}]}).features[0];if(row?.kind!=='debug.expose')throw new Error('Missing debug row');
-  expect(CLIENT_FEATURES['debug.expose'].phaseFor?.(row)).toBe(entry.source.kind==='world-weather'?'play':'world-bindings');
-  await CLIENT_FEATURES['debug.expose'].install(f.ctx,row,f.scope);expect(f.expose.mock.calls.at(-1)?.[1]).toBe(entry.value);
- }
- expect(()=>parseClientPlan({version:1,features:[{kind:'debug.expose',name:'invalid',objects:['state'],source:{kind:'dressing'}}]})).toThrow('one concrete source');
- f.scope.dispose();const row=parseClientPlan({version:1,features:[{kind:'debug.expose',name:'retired',source:{kind:'dressing'}}]}).features[0];if(row===undefined)throw new Error('Missing row');
- expect(()=>CLIENT_FEATURES['debug.expose'].install(f.ctx,row,f.scope)).toThrow('requires its runtime');
- }finally{current.mockRestore();f.scope.dispose();}
-});

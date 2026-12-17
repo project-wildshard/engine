@@ -2,7 +2,7 @@ import { macrotask } from '@wildshard/engine/boot/plan';
 import { buildYield } from '@wildshard/engine/core/workSlice';
 import { wind } from '@wildshard/engine/world/worldWind';
 import { installPopulationSignals } from './signals';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { RayTargets } from '@wildshard/engine/combat/targets';
 import type { CrowdBodyRows } from '@wildshard/format/speciesActorsFile';
 import { WildlifePopulationSchema } from '@wildshard/format/wildlifePopulation';
@@ -124,7 +124,7 @@ export class PageWildlifeView<T extends CrowdTargets = CrowdDraw> {
 
 /** Client-only lifecycle adapter for the existing population host. Admitted
  * files select geometry and population rows; native owners retain all clocks. */
-export async function installClientWildlife(ctx: ShardContext, feature: ClientFeatureRow): Promise<void> {
+export async function installClientWildlife(ctx: ShardContext, feature: FeatureRowInput): Promise<void> {
   if (feature.kind !== 'population.wildlife' || ctx.scope.disposed || clientWildlifeLent(ctx.scope)) throw new Error('Invalid wildlife feature owner');
   const runtime = ctx.game.runtime, world = runtime?.world;
   if (runtime === undefined || world === undefined || world === null || runtime.hooks.animalsBuilt !== undefined) throw new Error('Wildlife requires its unbound world animal stage');

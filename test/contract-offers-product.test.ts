@@ -9,6 +9,7 @@ import * as v from 'valibot';
 import { Scope } from '../src/shared/engine/app/scope';
 import { ContractBoard, CONTRACT_ACTION } from '../src/shared/game/quest/contractBoard';
 import { parseContractCatalogue, type ContractCatalogue } from '@wildshard/format/contracts';
+import { tableContracts } from '../src/shared/game/quest/tableContracts';
 
 // Captured from the original play-read authoring and actual page board save API.
 const oldPageSave = "{\"next\":17,\"slots\":[{\"serial\":16,\"kind\":\"rarity\",\"target\":\"uncommon\",\"have\":0},{\"serial\":14,\"kind\":\"elite\",\"target\":\"imperial-bull\",\"have\":0},{\"serial\":15,\"kind\":\"species\",\"target\":\"boar\",\"have\":0}],\"claimed\":9,\"streak\":0,\"best\":2}";
@@ -16,10 +17,10 @@ const oldPageSave = "{\"next\":17,\"slots\":[{\"serial\":16,\"kind\":\"rarity\",
 let admitted: ContractCatalogue | undefined;
 beforeAll(async () => {
   const loaded = await loadHeadlessFolder(builtFolder('pine-hollow'));
-  // Pine r39 (`quests` on, HOST-AUDIT HA19): the catalogue is the quest table's one `contracts` row
-  const table = v.parse(v.object({ quests: v.object({ contracts: v.tuple([v.unknown()]) }) }), loaded.section('quests/quests'));
-  const parsed = parseContractCatalogue(table.quests.contracts[0]);
-  // GR8 (B5): the row carries the guest's row with no bytes; the board borrows the pin's own loan, its lent return rows
+  // HOST-AUDIT HA19 (lane deletes-22): format 0.120 deletes `quests/contracts.json`; the board is the quest table's
+  // contracts row, the very catalogue the file held (quest-table-pieces-product.test.ts)
+  const parsed = parseContractCatalogue(tableContracts(loaded.section('quests/quests')));
+  // GR8 (B5): the file carries the guest's row with no bytes; the board borrows the pin's own loan, its lent return rows
   // (`actors/return-scripts`: the ABI 1 row, or since sdk 0.9.19 the witness-free v2 projection row, WASM-HOST H13).
   const row = parseDecisionScripts([parsed.program?.script])[0];
   if (row === undefined || parsed.program?.bytes !== '') throw new Error('The contract file names its guest without bytes');

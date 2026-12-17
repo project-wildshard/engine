@@ -14,8 +14,11 @@ export type MountSessionRows = NonNullable<MountRow['session']>;
 export type RideSessionRows = Omit<ClientRidingSessionRows, 'profile' | 'roads'> & {
   readonly profile: NonNullable<ClientRidingSessionRows['profile']>; readonly roads: NonNullable<ClientRidingSessionRows['roads']>;
 };
-/** The file a `riding.session` plan row stood for by a mount session names: there is none, its rows are the species'. */
-export const MOUNT_SESSION_FILE = 'species/mount.session';
+/** HA17 (ha17-4 delete): the page rows a mount session stands in. They are the engine's own: the format has no
+ *  `riding.session` or `taming.entry` plan kind, so a plan cannot name them. */
+export interface MountRidingRow { readonly kind: 'riding.session'; readonly owner?: string }
+export interface MountTamingRow { readonly kind: 'taming.entry'; readonly riding: string; readonly publish: string; readonly object?: string }
+export type MountPlanRow = MountRidingRow | MountTamingRow;
 
 /** HA17: the road lines a `world/tags` tag's links draw, in declared order: a link from the last one's end extends it. */
 export function taggedRoads(section: unknown, tag: string): RoadXZ[][] {
@@ -53,20 +56,21 @@ export function mountRideProfile(mount: MountRow, tags: unknown): Pick<RideSessi
   return { profile: { speeds: { walk, trot, canter, gallop }, thrownDamage: thrown.damage, thrownLabel: thrown.label }, roads };
 }
 
-/** The page's session rows: a mount session's (`file` null), or a session file's, whose speeds, thrown hit and roads,
- *  where it leaves them out, are the shard's first mount's. */
-export function pageRidingRows(shard: Pick<Shardfile, 'rows'>, tags: unknown, file: ClientRidingSessionRows | null): RideSessionRows {
-  if (file === null) {
-    const at = mountSessionOf(shard);
-    if (at === null) throw new Error('A riding session needs its file or a mount session');
-    const { session } = at, ride = mountRideProfile(at.mount, tags);
-    return { preset: session.preset, programs: session.programs, profile: ride.profile, roads: ride.roads, rest: session.rest,
-      taming: { binding: session.taming.binding, rail: session.taming.rail }, naming: session.naming };
-  }
-  const { profile, roads, ...rest } = file;
-  if (profile !== undefined && roads !== undefined) return { ...rest, profile, roads };
-  const mount = shard.rows.species.find(row => row.mount !== undefined)?.mount;
-  if (mount === undefined) throw new Error('A riding session without its speeds needs a mount');
-  const ride = mountRideProfile(mount, tags);
-  return { ...rest, profile: profile ?? ride.profile, roads: roads ?? ride.roads };
+/** The page's session rows: the shard's mount session, with the mount's speeds, thrown hit and roads. */
+export function pageRidingRows(shard: Pick<Shardfile, 'rows'>, tags: unknown): RideSessionRows {
+  const at = mountSessionOf(shard);
+  if (at === null) throw new Error('A riding session needs a mount session');
+  const { session } = at, ride = mountRideProfile(at.mount, tags);
+  return { preset: session.preset, programs: session.programs, profile: ride.profile, roads: ride.roads, rest: session.rest,
+    taming: { binding: session.taming.binding, rail: session.taming.rail }, naming: session.naming };
+}
+
+/** HOST-AUDIT HA17: the rows a species mount's page session rides as: the riding session under its owner, and its taming
+ *  published as the old `taming.entry` row did. */
+export function mountPlanRows(shard: Pick<Shardfile, 'rows'>): readonly MountPlanRow[] {
+  const at = mountSessionOf(shard); if (at === null) return [];
+  const { owner, taming } = at.session;
+  const riding: MountRidingRow = owner === undefined ? { kind: 'riding.session' } : { kind: 'riding.session', owner };
+  if (owner === undefined || taming.publish === undefined) return [riding];
+  return [riding, { kind: 'taming.entry', riding: owner, publish: taming.publish, ...taming.object === undefined ? {} : { object: taming.object } }];
 }

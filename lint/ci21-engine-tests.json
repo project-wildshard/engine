@@ -6,7 +6,6 @@
   "test/build-validation-receipts.test.ts",
   "test/creature-refill.test.ts",
   "test/creature-spawner.test.ts",
-  "test/elite-native-kernels.test.ts",
   "test/encounter-room.test.ts",
   "test/fixed-draws.test.ts",
   "test/graph-budget.test.ts",

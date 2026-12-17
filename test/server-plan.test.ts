@@ -3,8 +3,8 @@ import { hasServerPlan, planProduct, rawServerPlan, sectionsPlan, serverPlan, se
 
 /** SHARD-COMPAT HS6c: the server reads its own `server/plan` (format HS6b) and the page's `client/plan` only for a file
  *  written before the SDK wrote one. */
-const pagePlan = { version: 1, features: [{ kind: 'debug.expose', name: 'page' }] };
-const ownPlan = { version: 1, features: [{ kind: 'debug.expose', name: 'server' }] };
+const pagePlan = { version: 1, features: [{ kind: 'world.grass-field', file: 'page.json' }] };
+const ownPlan = { version: 1, features: [{ kind: 'world.grass-field', file: 'server.json' }] };
 const product = (sections: Record<string, unknown>) => ({
   has: (name: string) => Object.hasOwn(sections, name),
   section: ((name: string) => { if (!Object.hasOwn(sections, name)) throw new Error(`no ${name}`); return sections[name]; }) as never,

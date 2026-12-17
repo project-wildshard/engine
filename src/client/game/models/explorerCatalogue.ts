@@ -31,7 +31,6 @@ import { HeldFinishes } from '../loadout/finishes';
 import { resourceScope } from '@wildshard/engine/app/resources';
 import { cloudBodySpecimen } from '../boss/encounterView';
 import { defineMountedSpecimen } from './mountedSpecimen';
-import { HeldGraphCardsSchema } from '@wildshard/format/heldArms';
 
 /** Resolve declarations before registering any card, so an invalid reference
  * refuses the complete catalogue instead of publishing a partial roster. */
@@ -76,8 +75,8 @@ async function resolveExplorerRoster(product: ShardFolder, native: readonly Rost
       for (const model of sceneModelSource(product, row.library).models(specimens)) entries.push({ ...present(model, row), prepare });
     } else if (row.kind === 'held') {
       if (!product.shardfile.items.rows.some(item => item.id === row.item)) throw refusal(product, row, 'Unknown held item');
-      // HA14 (ha14-3): the row's own card book, or the cards file it names
-      const book = row.book ?? (row.cards === undefined ? undefined : parse(HeldGraphCardsSchema, await product.json<unknown>(row.cards)));
+      // HA14 delete (ha14-3): the row's own card book; no zone names a cards file
+      const book = row.book;
       if (book !== undefined) {
         const cards = book;
         const arms = heldArmsOf(product); // HA14 (ha14-3): the section, or the arms' declared primary
@@ -136,7 +135,8 @@ async function resolveExplorerRoster(product: ShardFolder, native: readonly Rost
       const scope = resourceScope().child('held-finish-roster'), source = product.section('held/finishes').source;
       if (source === undefined) throw refusal(product, row, 'Held finishes require their declared geometry source');
       await Promise.all([HeldFinishes.prepare(product, scope), HeldEquipment.prepare(product)]);
-      entries.push(...heldGear(row.gear ?? product.section('held/gear'))); // HA14: the row's gear, or the old section
+      if (row.gear === undefined) throw refusal(product, row, 'Held gear requires the equipment row\'s gear'); // HA14 delete: no held/gear section
+      entries.push(...heldGear(row.gear));
     } else if (row.kind === 'posed' && row.source === 'product') {
       entries.push(...(await PosedDraw.library(product, row.file)).models);
     } else if (row.kind === 'posed') {

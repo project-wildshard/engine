@@ -1,10 +1,9 @@
 // HOST-AUDIT HA13 (lane ha13-3): a shard's baked tiles are `world/scenes`' declared `bakedTiles` rows (format 0.118). They
 // install as the baked feature with no `world.baked` plan row, as the scene's dressing tiers install the dressing
-// (`withSceneDressing`). Read loosely: the engine pins a format whose scenes have no `bakedTiles`. Once the format deletes
-// the kind, the row is the engine's own.
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+// (`withSceneDressing`). The format's `world.baked` kind is deleted (lane ha13-3's delete); the row is the engine's own
+// (`BakedRow`).
+import type { BakedRow } from '../../../shared/game/shardfile/engineFeatureRow';
 
-type BakedRow = Extract<ClientFeatureRow, { kind: 'world.baked' }>;
 /** A product as far as this reads it. */
 interface ScenesSource { readonly has: (name: 'world/scenes') => boolean; readonly section: (name: 'world/scenes') => unknown }
 
@@ -15,7 +14,7 @@ export function sceneBakedRows(product: ScenesSource): BakedRow['rows'] | undefi
 }
 
 /** The plan's rows, with the baked row its scene's declared rows stand; scene rows beside a plan row are refused. */
-export function withSceneBaked<Row extends ClientFeatureRow>(features: readonly Row[], product: ScenesSource): readonly (Row | BakedRow)[] {
+export function withSceneBaked<Row extends { readonly kind: string }>(features: readonly Row[], product: ScenesSource): readonly (Row | BakedRow)[] {
   const rows = sceneBakedRows(product);
   if (rows === undefined) return features;
   if (features.some(row => row.kind === 'world.baked')) throw new Error('Scene baked tiles and a baked plan row both draw the tiles');

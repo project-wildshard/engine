@@ -69,10 +69,10 @@ test('retirement and method replacement refuse before another native frame',()=>
 });
 
 
-test('non-toon update rows need no toon section while toon rows still require it',()=>{
+test('non-toon update rows need no toon look while toon rows still require one (HA7 delete: the look/look rows)',()=>{
  const source=emptyShardfile({slug:'orchard',name:'Orchard',author:'Fixture',revision:1,seed:1});
  const product=createShardFolder({slug:'orchard',revision:1,shardfile:source,sections:new Map(),files:new Map(),read:()=>Promise.reject(new Error('No reads'))});
  const plain={version:1,features:[{kind:'world.updates',rows:[{kind:'wind',system:'orchard.wind',before:[]}]}]};
  expect(admitClientPlan(plain,product).features).toEqual(plain.features);
- expect(()=>admitClientPlan({version:1,features:[{kind:'world.updates',rows:[{kind:'toon-look',system:'orchard.toon',look:'missing',before:[]}]}]},product)).toThrow('look/toon');
+ expect(()=>admitClientPlan({version:1,features:[{kind:'world.updates',rows:[{kind:'toon-look',system:'orchard.toon',look:'missing',before:[]}]}]},product)).toThrow('A toon-look world update needs the look/look toon rows');
 });

@@ -1,13 +1,13 @@
 // HOST-AUDIT HA13 (lane ha13-3): a shard's named-place binding is its `world.sets` row's optional `bind` (format 0.118).
 // It installs as the binding feature with no `world.bind-sets` plan row, as mover views install the movers
-// (`withMoverViews`); a plan that still names the row keeps its own. Read loosely: the engine pins a format whose sets
-// row has no `bind`. Once the format deletes the kind, the row is the engine's own.
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+// (`withMoverViews`); a plan that still names the row keeps its own. The format's `world.bind-sets` kind is deleted
+// (lane ha13-3's delete); the row is the engine's own (`BindSetsRow`).
+import type { BindSetsRow } from '../../../shared/game/shardfile/engineFeatureRow';
 
-type BindRow = Extract<ClientFeatureRow, { kind: 'world.bind-sets' }>;
+type BindRow = BindSetsRow;
 
 /** The plan's rows, with the binding row its sets' `bind` stands; a bind beside a binding row, or two, is refused. */
-export function withSetBindings<Row extends ClientFeatureRow>(features: readonly Row[]): readonly (Row | BindRow)[] {
+export function withSetBindings<Row extends { readonly kind: string }>(features: readonly Row[]): readonly (Row | BindRow)[] {
   const binds = features.flatMap(row => {
     const bind = row.kind === 'world.sets' ? (row as { readonly bind?: Omit<BindRow, 'kind'> }).bind : undefined;
     return bind === undefined ? [] : [bind];

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { EngineFeatureRow } from '../src/shared/game/shardfile/engineFeatureRow';
 import { withTablePages } from '../src/shared/game/quest/tablePageParts';
 
 // HOST-AUDIT HA19 (lane quest-page, format 0.118): a quest table page row that carries its `entry` installs as the
@@ -10,7 +11,7 @@ const SPAWN = { id: 'night', quest: 'q', script: 'night.as', channel: 1, limit: 
 const section = (entry?: unknown): unknown => ({ quests: { spawns: [SPAWN], pages: [{ id: 'gate.page', rows: { id: 'gate.page' }, ...entry === undefined ? {} : { entry } }] } });
 const OTHER = { kind: 'quest.views', file: 'quests/views.json' } as const;
 /** The plan rows a shard wrote before its page row carried them (Pine's `quests` build). */
-const PLAN: readonly ClientFeatureRow[] = [OTHER, { kind: 'quest.composition', id: 'gate.page', table: 'gate.page', equipment: EQUIPMENT },
+const PLAN: readonly EngineFeatureRow[] = [OTHER, { kind: 'quest.composition', id: 'gate.page', table: 'gate.page', equipment: EQUIPMENT },
   { kind: 'quest.spawns', id: 'gate.spawns', spawn: 'night', quest: 'gate.page', animals: EQUIPMENT.animals, sounds: EQUIPMENT.sounds }];
 const ENTRY = { equipment: EQUIPMENT, spawns: [{ id: 'gate.spawns', spawn: 'night' }] };
 
@@ -21,13 +22,18 @@ test('quest-page: a page row\'s entry is the plan rows it replaces, row for row'
 });
 
 test('quest-page: a page row without an entry, or no table, leaves the plan as written', () => {
-  expect(withTablePages(PLAN, section())).toBe(PLAN);
-  expect(withTablePages(PLAN, undefined)).toBe(PLAN);
+  const plan: readonly ClientFeatureRow[] = [OTHER];
+  expect(withTablePages(plan, section())).toBe(plan);
+  expect(withTablePages(plan, undefined)).toBe(plan);
 });
 
-test('quest-page: the entry and a plan row never both install one page', () => {
-  expect(() => withTablePages(PLAN, section(ENTRY))).toThrow(/both/);
-  expect(() => withTablePages([PLAN[2] as ClientFeatureRow], section(ENTRY))).toThrow(/both/);
+// HOST-AUDIT HA19 (lane gaps): the delete. A plan naming a page row itself is refused, entry or not; the rows are the
+// engine's own (`EngineFeatureRow`), which the format's plan no longer carries.
+test('quest-page: a plan row never installs a page, with or without the entry', () => {
+  for (const row of PLAN.slice(1)) {
+    expect(() => withTablePages([row as unknown as ClientFeatureRow], section(ENTRY))).toThrow(/not a plan row/);
+    expect(() => withTablePages([row as unknown as ClientFeatureRow], section())).toThrow(/not a plan row/);
+  }
 });
 
 test('quest-page: an entry spawn names a declared table spawn', () => {
@@ -45,9 +51,9 @@ test('dw-quest-rows: the entry stands the continuation, world and reference rows
   expect(withTablePages([], section({ world: {} }))).toEqual([{ kind: 'quest.composition', id: 'gate.page', table: 'gate.page' }, { kind: 'quest.world', table: 'gate.page' }]);
 });
 
-test('dw-quest-rows: the entry and a plan row never both stand one of the three', () => {
-  expect(() => withTablePages([{ kind: 'quest.continuation', table: 'gate.page' }], section({ continuation: true }))).toThrow(/both/);
-  expect(() => withTablePages([{ kind: 'quest.world', file: 'quests/page.json' }], section({ world: {} }))).toThrow(/both/);
-  expect(() => withTablePages([{ kind: 'quest.reference', id: 'gate.places' }], section({ reference: 'gate.places', referenceOwner: true }))).toThrow(/both/);
+test('dw-quest-rows: a plan names none of the three (D30), and a page owns only the reference it publishes to', () => {
+  expect(() => withTablePages([{ kind: 'quest.continuation', table: 'gate.page' }] as never, section({ continuation: true }))).toThrow(/not a plan row/);
+  expect(() => withTablePages([{ kind: 'quest.world', table: 'gate.page' }] as never, section({ world: {} }))).toThrow(/not a plan row/);
+  expect(() => withTablePages([{ kind: 'quest.reference', id: 'gate.places' }] as never, section({ reference: 'gate.places', referenceOwner: true }))).toThrow(/not a plan row/);
   expect(() => withTablePages([], section({ referenceOwner: true }))).toThrow(/reference/);
 });

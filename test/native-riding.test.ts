@@ -1,5 +1,6 @@
 import { admission,admissionNative,lendNalatiAdmission,lendNalatiPasture } from './fixtures/engine-lift/pins';
 
+import { huntTrampleReference } from './helpers/huntTrampleReference';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
 import { PackBrain as FixturePack,type PackPrey } from '@wildshard/engine/ai/pack';
 import { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
@@ -318,7 +319,7 @@ test('orchard wildlife frame continues real foragers and tramples through numeri
   const author = admissionNative(host);
   const frame = new NativeWildlifeFrame(host, author, [actor], [], wolves, [], [], [], population, trample,
     { speed: 'speed', alert: 'whistle', range: 'scare', packRadius: 20, scareSeconds: 6, scareRadius: 60, foragerRunSpeed: 5,
-      trample: { kinds: { boar: .5 }, minSpeed: .6, range: 80, fullSpeed: 6 }, knockdown: { speed: 7, min: .4, max: 1.5, seconds: .28 } });
+      trample: { kinds: { boar: .5 }, minSpeed: .6, range: 80, fullSpeed: 6 }, knockdown: { speed: 7, min: .4, max: 1.5, seconds: .28 } }, huntTrampleReference());
   const field = new GrassField({ seed: 9, half: 16, heightAt: () => 0, normalAt: () => [0, 1, 0], splatAt: () => [1, 0, 0, 0], trailDistance: () => Infinity, cabinMask: () => 0, pondMask: () => 0, waterLevel: () => -100, paint: () => false, layout: null });
   const environment = new NativeWildEnvironment(field, trample, { wind: { x: 1, z: 0, strength: .3 }, flatten: .5 }, admissionNative(host));
   expect(() => environment.onEvent('scare', 0, 0)).toThrow('Unbound'); environment.bind(host, frame);
@@ -371,7 +372,7 @@ test('orchard fixture installs the complete native population through data rows'
   const foragers = new ForagerPopulation(v.parse(ForagerPopulationSchema, { ...foragerRow, id: 'orchard.foragers', count: 4, place: { ...foragerRow.place, size: [2, 2] } }), 41); foragers.colonies([{ x: 5, z: 5 }]);
   const checkpoint = random.snapshot(); random.next(); random.next(); random.next(); const stream = random.snapshot(); random.restore(checkpoint);
   lendNalatiPasture(host.scope);
-  const owner = installNativePopulation(host, hunt, random, { boot: { admission, pasture, streamSeed: 71, species: { boar: { kind: BOAR.kind, variants: BOAR.variants } }, recipes: [sample.spec] },
+  const owner = installNativePopulation(host, hunt, random, { trample: () => huntTrampleReference(), boot: { admission, pasture, streamSeed: 71, species: { boar: { kind: BOAR.kind, variants: BOAR.variants } }, recipes: [sample.spec] },
     config: { step: 'orchard.population', raidStep: 'orchard.raid', groups: 'orchard.groups', herds: 'orchard.herds', tokens: 'orchard.tokens', preyPrefix: 'orchard:',
       packKind: 'boar', dogKind: 'collie', eliteKinds: ['silver-boar',sample.spec.kind], motorKinds: ['boar'], retiredY: -9999, variants: [], flocks: [], forager: { row: foragers.row, seed: 41 },
       frame: { speed: 'speed', alert: 'whistle', range: 'scare', packRadius: 20, scareSeconds: 6, scareRadius: 60, foragerRunSpeed: 5,

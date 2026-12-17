@@ -19,7 +19,7 @@ test('unused rows install nothing and ancestor retirement during import prevents
   try{
     await installClientPhase(f.ctx,{features:[]},'world',f.resident);
     expect(install).not.toHaveBeenCalled();
-    const pending=CLIENT_FEATURES['world.meadow'].install(f.ctx,{kind:'world.meadow',file:'meadow.json'},f.resident);
+    const pending=CLIENT_FEATURES['world.grass-field'].install(f.ctx,{kind:'world.grass-field',file:'meadow.json'},f.resident);
     f.root.disposeSteps().next();
     await expect(pending).rejects.toThrow('Client feature owner is disposed');
     expect(install).not.toHaveBeenCalled();
@@ -30,9 +30,9 @@ test('loaded features retain phase order, actual owners and one installation per
   const strings=vi.spyOn(CLIENT_FEATURES['strings.register'],'install').mockImplementation(()=>{order.push('strings');});
   const install=vi.spyOn(meadow,'installClientMeadow').mockImplementation(()=>{order.push('meadow');return Promise.resolve();});
   try{
-    await installClientPhase(f.ctx,{features:[{kind:'world.meadow',file:'meadow.json'},{kind:'strings.register'}]},'world',f.resident);
+    await installClientPhase(f.ctx,{features:[{kind:'world.grass-field',file:'meadow.json'},{kind:'strings.register'}]},'world',f.resident);
     expect(order).toEqual(['strings','meadow']);
-    expect(install).toHaveBeenCalledExactlyOnceWith(f.ctx,{kind:'world.meadow',file:'meadow.json'},f.resident);
+    expect(install).toHaveBeenCalledExactlyOnceWith(f.ctx,{kind:'world.grass-field',file:'meadow.json'},f.resident);
   }finally{strings.mockRestore();install.mockRestore();f.root.dispose();f.resident.dispose();}
 });
 
@@ -40,7 +40,7 @@ for(const change of ['resident','product'] as const){
   test(`${change} replacement during import refuses before feature installation`,async()=>{
     const f=fixture(),other=fixture(),install=vi.spyOn(meadow,'installClientMeadow').mockResolvedValue();
     try{
-      const pending=CLIENT_FEATURES['world.meadow'].install(f.ctx,{kind:'world.meadow',file:'meadow.json'},f.resident);
+      const pending=CLIENT_FEATURES['world.grass-field'].install(f.ctx,{kind:'world.grass-field',file:'meadow.json'},f.resident);
       if(change==='resident')f.resident.disposeSteps().next();
       else Object.defineProperty(f.ctx,'product',{value:other.ctx.product});
       await expect(pending).rejects.toThrow('Client feature owner is disposed');

@@ -21,25 +21,18 @@ export const CLIENT_PLAN_ROOT = '@client-plan';
  * whole dispatch table, HA0 a) or `declaredEntry#declaredRuntimeEntry` (gone): it roots `@client-plan` and its kinds. */
 export const SECTION_HOSTS = Object.freeze({
   'explore/catalogue': ['src/client/game/models/explorerCatalogue.ts#explorerRoster'],
-  'collections/displays': ['src/client/game/models/collectionDisplay.ts#CollectionCatalogue'],
-  'models/island-library': ['src/client/game/models/islandLibrary.ts#IslandLibrary'],
   // HOST-AUDIT HA11 (lane dw-books, 0.117): the generic book sections take the rows of the two above
   'models/baked-blocks': ['src/client/game/models/islandLibrary.ts#IslandLibrary'],
   'models/displays': ['src/client/game/models/collectionDisplay.ts#CollectionCatalogue'],
   'models/library': [], // HOST-AUDIT HA11 (0.93.0): admitted; the engine reads it at its E step.
   'world/trees': ['src/client/game/models/treeSet.ts#folderTreeSet', 'src/client/game/shardfile/forestPage.ts#placeForestPageModels'],
   'look/painted': ['src/client/game/looks/paintedLook.ts#folderPaintedLook'],
-  'look/colour-functions': ['src/client/engine/render/graph/colourFunction.ts#materialColourGraph'],
-  'look/toon': ['src/client/game/looks/toonLook.ts#toonLook'],
   'client/plan': [CLIENT_PLAN_ROOT],
   // SHARD-COMPAT HS6 (format 0.71.0): the server's own plan, read by the one server seam before client/plan.
   'server/plan': ['src/server/game/shardfile/serverPlan.ts#serverPlan'],
   // FORMAT-PRUNE FP16/FP21 (format 0.74.1): each primitive family's server hosts and a native world's own settings, read
-  // by the native assembly (nativeAssembly.ts HOST_SECTIONS and WORLD_SECTION).
-  'server/quest': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
-  'server/riding': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
-  'server/boss': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
-  'server/patrol': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
+  // by the native assembly (nativeAssembly.ts HOST_SECTIONS and WORLD_SECTION). HOST-AUDIT HA18 (D32): no family section
+  // is left; the boss and patrol families stand from the encounters' stands.
   'server/world': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
   'world/tiles': ['src/client/game/shardfile/clientViews.ts#clientTileViews'],
   'world/terrain': ['src/shared/game/shardfile/clientGround.ts#clientGround'],
@@ -65,7 +58,6 @@ export const SECTION_HOSTS = Object.freeze({
   'look/keyed-sky': ['src/client/game/looks/keyedSky.ts#keyedSkyBackdrop'],
   'actors/spawn-scripts': ['src/server/game/population/spawnScript.ts#SpawnScript', '@wildshard/format/spawnScripts#parseSpawnScript'],
   'player/levels': ['src/server/game/shardfile/playerXp.ts#installPlayerXp', 'src/client/game/shardfile/progressReads.ts#serveProgressReads'], // HOST-AUDIT HA30 (format 0.94.0)
-  'player/stealth': ['src/client/game/stealth/controller.ts#StealthController', '@wildshard/format/stealth#StealthRowsSchema'],
   'view/modules': ['@wildshard/format/scriptContract#ViewModulesSchema', '@wildshard/format/scriptContract#admitScriptContract'],
   'actors/return-scripts': ['src/shared/game/population/returnProgram.ts#ReturnProgram', '@wildshard/format/decisionScripts#parseDecisionScripts'],
   'actors/moves': ['src/server/engine/ai/moves.ts#ActorMoveRunner', '@wildshard/format/actorMoves#parseActorMoves'],
@@ -77,10 +69,7 @@ export const SECTION_HOSTS = Object.freeze({
   'actors/senses': ['src/server/game/shardfile/worldSenses.ts#installWorldSenses'], // HOST-AUDIT HA20 (format 0.95.0)
   'actors/strikes': [], // Consumed by the runtime's explicitly imported creature host.
   'held/arms': ['src/client/game/loadout/claims.ts#HeldClaims', 'src/client/game/systems/viewmodel/heldView.ts#HeldView'],
-  'held/equipment': ['src/client/game/weapons/heldEquipment.ts#HeldEquipment'],
-  'held/loadout': ['src/client/game/loadout/held.ts#installHeldLoadout'],
   'held/finishes': ['src/client/game/loadout/finishes.ts#HeldFinishes'],
-  'held/gear': ['src/client/game/models/heldGear.ts#heldGear'],
   'held/melee': ['src/server/game/shardfile/nativeAssemblyHosts.ts#prepareSectionMelee'],
   'combat/items': ['src/shared/game/shardfile/items.ts#installDeclaredItems'],
   'combat/encounters': ['src/server/game/shard/simulation.ts#createShardfileSim'],

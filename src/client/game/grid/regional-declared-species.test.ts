@@ -88,13 +88,13 @@ test('the entered kit stage runs the resident kit hook before the plan kit featu
 // "unknown animal kind 'deer' (registered: boar, bear)".
 test('a native page with declared species and no species owner declares its own', () => {
   const spawn = [{species: 's0', variant: 0}];
-  expect(nativeDeclaresOwnSpecies(product(['world.forest-page'], spawn, {}, {page: false, species: 1}))).toBe(true);
+  expect(nativeDeclaresOwnSpecies(product(['world.scene-page'], spawn, {}, {page: false, species: 1}))).toBe(true);
   expect(nativeDeclaresOwnSpecies(product([], [], {}, {page: false, species: 1}))).toBe(false);
   expect(nativeDeclaresOwnSpecies(product([], spawn, null, {species: 1}))).toBe(false); // a data page: pageDeclaresOwnSpecies
 });
 
 test('the grid entered kit declares a native page\'s own species with its loaded bodies', async () => {
-  const folder = product(['world.forest-page'], [{species: 's0', variant: 0}], {}, {page: false, species: 1}), context = entered(folder);
+  const folder = product(['world.scene-page'], [{species: 's0', variant: 0}], {}, {page: false, species: 1}), context = entered(folder);
   const models = {materials: new Map()} as unknown as DeclaredCreatureModels;
   const load = vi.fn((_given: unknown) => Promise.resolve(models));
   const declare = vi.fn<typeof declarePageSpecies>(), native = vi.fn<typeof declareNativePage>(() => Promise.resolve());

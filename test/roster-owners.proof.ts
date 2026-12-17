@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { eliteFeatureOf, parseEliteFeature } from '@wildshard/format/eliteFeature';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { readAssemblyInput } from '../src/server/game/shardfile/nativeAssemblyInput';
-import { standingHosts } from '../src/server/game/shardfile/nativeAssembly';
+import { standingElites, standingHosts } from '../src/server/game/shardfile/nativeAssembly';
 import { encounterRows } from '../src/shared/engine/sim/encounterRows';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { admittedResidents, step } from './fixtures/engine-lift/residents';
@@ -24,11 +24,11 @@ async function namedElites(product: ShardFolder): Promise<string[]> {
   // HA15 (format 0.119): the engine stands `population.elites` from the shard's elites row and its encounters' pieces
   const home = eliteFeatureOf(product.shardfile);
   if (home !== undefined) for (const fight of parseEliteFeature(home).fights) ids.add(fight.def.id);
+  // HOST-AUDIT HA17 (lane ha17-9): the roster's rows are the plan's `elites` (riding.elites is deleted)
+  const roster = await standingElites(product);
+  if (roster !== undefined) for (const row of v.parse(definitions, await readAssemblyInput<unknown>(product, roster.rows)).rows) ids.add(row.def.id);
   for (const feature of await standingHosts(product)) { // FP16b/c/f: a planless pin's hosts stand from its sections
-    if (feature.host === 'riding.elites') {
-      const rows = await readAssemblyInput<unknown>(product, feature.rows);
-      for (const row of v.parse(definitions, rows).rows) ids.add(row.def.id);
-    } else if (feature.host === 'encounter.patrol') {
+    if (feature.host === 'encounter.patrol') {
       const rows = await readAssemblyInput<unknown>(product, feature.external);
       for (const row of v.parse(external, rows)) ids.add(row.def.id);
     }

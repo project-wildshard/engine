@@ -4,7 +4,7 @@ import {MountCompanions,companionToName} from '../../src/shared/game/riding/comp
 import {mountedPlayerOf} from '../../src/server/game/riding/native';
 import {nativeTamingOf} from '../../src/server/game/riding/nativeTaming';
 import {ReturnProgram} from '../../src/shared/game/population/returnProgram';
-import {ClientRidingSessionSchema,cleanMountName} from '@wildshard/format/riding';
+import {cleanMountName} from '@wildshard/format/riding';
 import {pickPrompt} from '../../src/shared/engine/world/interact/prompts';
 import type {AnimalSim} from '../../src/shared/engine/entities/AnimalSim';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
@@ -23,8 +23,8 @@ const Saved=v.strictObject({version:v.literal(1),names:v.record(id,v.pipe(v.stri
  * whistle-state assignment. Newly bonded horses must come from real taming. */
 export function withNalatiCompanions(prepare:PrepareHeadlessRuntime):PrepareHeadlessRuntime {return async preparation=>{
   const base=await prepare(preparation);
-  const product=preparation.product,file=product.hasFile('riding/session.json')?v.parse(ClientRidingSessionSchema,await product.json('riding/session.json')):null;
-  const rows=pageRidingRows(product.shardfile,product.has('world/tags')?product.section('world/tags'):undefined,file);
+  const product=preparation.product;
+  const rows=pageRidingRows(product.shardfile,product.has('world/tags')?product.section('world/tags'):undefined);
   return {...base,install:(host,context)=>{
     base.install(host,context);
     const mounted=mountedPlayerOf(host),taming=nativeTamingOf(host);

@@ -8,7 +8,8 @@ const ended = (ctx: ShardContext): boolean => ctx.scope.disposed || ctx.scope.di
 /** Publish admitted static POI anchors and borrow the original ambient owner
  * after ranged preparation and before quest-page composition. */
 // HOST-AUDIT HA19 (lane dw-quests, 0.118): the plan row's page file, or the quest table's `pages` row it names
-export async function prepareQuestWorldEntry(ctx: ShardContext, row: { readonly file?: string; readonly table?: string }, ambient?: string): Promise<void> {
+// HOST-AUDIT HA19 (lane dw-quest-rows, D30): the row a page's entry stands names its `pages` row, never a file
+export async function prepareQuestWorldEntry(ctx: ShardContext, row: { readonly table: string }, ambient?: string): Promise<void> {
   if (ended(ctx)) throw new Error('Quest world owner has ended');
   const flock = ambient === undefined ? null : entryOwner(ctx.scope, 'ambient', ambient);
   const input = await questCompositionRows(ctx.product, row);

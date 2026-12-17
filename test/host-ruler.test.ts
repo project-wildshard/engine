@@ -29,12 +29,12 @@ describe('tables are not users (HA0 a, b)', () => {
   test('entering a dispatch table follows none of its held-back imports', () => {
     const fromPlan = reach([CLIENT_PLAN], reader);
     // CLIENT_FEATURES' import() targets: no kind's own module is reached through the table.
-    for (const kind of ['world.meadow', 'world.forest-page', 'fx.trail']) for (const module of kindModules(kind)) expect(fromPlan.has(module), `${kind} ${module}`).toBe(false);
+    for (const kind of ['world.grass-field', 'world.scene-page', 'fx.trail']) for (const module of kindModules(kind)) expect(fromPlan.has(module), `${kind} ${module}`).toBe(false);
     expect([...reach([NATIVE_HOSTS], reader)]).toEqual([NATIVE_HOSTS]);
     expect([...reach([NATIVE_ASSEMBLY], reader)]).toEqual([NATIVE_ASSEMBLY]);
     // Without the table rule the same walk takes in every kind: the fan-in HA0 (b) removes.
     const open = reach([CLIENT_PLAN], reader, {});
-    expect(kindModules('world.meadow').every(module => open.has(module))).toBe(true);
+    expect(kindModules('world.grass-field').every(module => open.has(module))).toBe(true);
   });
   test('every table is a real module of this tree', () => {
     for (const module of Object.keys(TABLES)) expect(reader.read(module).lines).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ describe('a product is charged exactly its declared kind', () => {
   const modules = measure([a, b], reader);
   const only = (slug: string) => [...modules].filter(([, row]) => row.users.length === 1 && row.users[0] === slug).map(([module]) => module).sort();
 
-  test('two made-up products: one declaring world.meadow, one world.forest-page', () => {
+  test('two made-up products: one declaring world.grass-field, one world.scene-page', () => {
     expect([a.slug, b.slug]).toEqual(['closure-a', 'closure-b']);
     expect(a.roots).toContain(CLIENT_PLAN);
     expect(a.roots).toContain('src/client/game/shardfile/clientMeadow.ts');
@@ -57,8 +57,8 @@ describe('a product is charged exactly its declared kind', () => {
     const shared = reach([...plan.shared.filter(row => !row.typeOnly).map(row => row.module), CLIENT_PLAN], reader);
     const kindOnly = (kind: string, other: Set<string>) => [...reach(kindModules(kind), reader)].filter(module => !shared.has(module) && !other.has(module)).sort();
     const reachA = reach(a.roots, reader), reachB = reach(b.roots, reader);
-    expect(only('closure-a')).toEqual(kindOnly('world.meadow', reachB));
-    expect(only('closure-b')).toEqual(kindOnly('world.forest-page', reachA));
+    expect(only('closure-a')).toEqual(kindOnly('world.grass-field', reachB));
+    expect(only('closure-b')).toEqual(kindOnly('world.scene-page', reachA));
     expect(only('closure-a')).toContain('src/client/game/shardfile/clientMeadow.ts');
     expect(only('closure-b')).toContain('src/client/game/shardfile/clientForestPage.ts');
     // A kind neither declares is charged to nobody.

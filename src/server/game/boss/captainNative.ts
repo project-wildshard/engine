@@ -15,11 +15,10 @@ import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterR
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { eliteCueWord, eliteLaneWord, sayFightView } from '@wildshard/engine/sim/shardRows';
 import { parseExternalElite } from '@wildshard/format/eliteFeature';
-import { SpeciesActorsFileSchema } from '@wildshard/format/speciesBookRows';
 import type { EliteCore, EliteCoreRecord, EliteCoreScript } from '../../../shared/game/elites/eliteSystem';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { readSpeciesProgram, speciesBook } from '../population/encounterBook';
+import { readSpeciesProgram } from '../population/encounterBook';
 import { SpawnScript, readSpawnScript } from '../population/spawnScript';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { patrolOf } from './patrolNative';
@@ -40,13 +39,13 @@ export interface NativeCaptain {
 type Core = EliteCore<EliteCoreScript<AnimalSim>>;
 
 /** Read his rows now; nothing here touches a host. No script-mode elite in `external`: no captain. */
-export async function prepareCaptain(product: Pick<ShardFolder, 'json' | 'section' | 'file' | 'shardfile'>, external: readonly unknown[], files: { readonly actors?: string; readonly looks: string }, knock: CaptainKnock):
+export async function prepareCaptain(product: Pick<ShardFolder, 'json' | 'section' | 'file' | 'shardfile'>, external: readonly unknown[], files: { readonly looks: string }, knock: CaptainKnock):
   Promise<((host: SimHost, makeCore: (decisions: ReturnProgram) => Core, step: string) => NativeCaptain) | null> {
   const row = external.map(parseExternalElite).find(candidate => candidate.mode === 'script');
   if (row === undefined) return null;
   const listed = v.parse(ListedScripts, product.section('actors/spawn-scripts')).find(script => script.species.some(species => species.variant === row.spawn.variant));
   if (listed === undefined) throw new Error('Missing captain fight');
-  const modules = new Map<string, Uint8Array>(), [program, rows] = await Promise.all([readSpeciesProgram(product, files.looks, async () => v.parse(SpeciesActorsFileSchema, await product.json<unknown>(speciesBook(files))).species.lookBook.program), readSpawnScript(product as ShardFolder, listed.step, modules)]);
+  const modules = new Map<string, Uint8Array>(), [program, rows] = await Promise.all([readSpeciesProgram(product, files.looks), readSpawnScript(product as ShardFolder, listed.step, modules)]);
   const module = modules.get(rows.script.module.split('/').at(-1)?.replace('.wasm', '') ?? ''), strikes = rows.strikes?.map(strike => ({ amount: strike.row.damage, strike: strikeFromData(strike.row) }));
   if (program === undefined || module === undefined || strikes === undefined) throw new Error('Missing captain module, program or contacts');
   return (host, makeCore, step) => {

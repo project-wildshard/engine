@@ -92,7 +92,7 @@ test('home code facts match measured selected rows and refuse changed section by
   try {
     const product = resolve(root, 'out/total-test'); mkdirSync(product, { recursive: true });
     const values = new Map<string, unknown>([
-      ['client/plan', {version:1,features:[{kind:'world.scenes'},{kind:'debug.expose',name:'weather',source:{kind:'world-weather',owner:'weather'}}]}],
+      ['client/plan', {version:1,features:[{kind:'world.scenes'}]}],
       ['look/materials', {rows:{looks:[{recipe:'platform.skin'}]}}],
       ['combat/items', {items:{rows:[]}}], ['explore/catalogue', {version:1,entries:[]}],
     ]);

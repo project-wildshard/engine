@@ -247,8 +247,6 @@ export function reach(roots, reader, tables = TABLES, held = new Set()) {
  * unmeasured, never as free. `when` narrows an option to some values. Each binding here is used only by its option
  * (the test checks it). */
 export const OPTIONS = Object.freeze([
-  // clientPlan.ts: debug.expose imports sceneDressing only for `source.kind === 'dressing'` (HR1's open note).
-  { kind: 'debug.expose', option: 'source', when: (/** @type {any} */ value) => value?.kind === 'dressing', bindings: ['src/client/game/shardfile/sceneDressing.ts#SceneDressing'] },
   // clientQuestComposition.ts: a composition's figures (Pine's and Driftwood's people) load only when `figures` is set.
   { kind: 'quest.composition', option: 'figures', from: 'src/client/game/shardfile/clientQuestComposition.ts', bindings: [
     'src/client/game/quest/figures.ts#installQuestFigures', 'src/client/game/models/figureCatalogue.ts#FolderFigureCatalogue',

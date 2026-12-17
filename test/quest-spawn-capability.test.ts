@@ -51,7 +51,9 @@ function fixture(omit?: 'quest' | 'animals' | 'sounds') {
     puffs: { color: [1, 1, 1], count: 2, height: .5, burst: [1, 2, .4, .6] } };
   const runtime = { ...runtimeFixture, spawns: rows };
   const json = vi.fn(); json.mockResolvedValue(runtime);
-  const product = legacyDouble<ShardFolder>({ json }), ctx = legacyDouble<ShardContext>({ scope, product });
+  // HOST-AUDIT HA19 (lane quest-wasm-3 delete): the page draws the quest table's spawn row, never the runtime file
+  const section = ((): unknown => ({ quests: { spawns: [{ id: 'watch', ...rows, cues: [{ id: 1 }, { id: 2, sound: 'marsh.call' }] }] } })) as unknown as ShardFolder['section'];
+  const product = legacyDouble<ShardFolder>({ json, section }), ctx = legacyDouble<ShardContext>({ scope, product });
   Object.defineProperty(ctx, 'game', { value: { runtime: { world: { sky: { dayNight: { night: 1 } } }, play: {
     hud: { toast: (text: string) => { events.push(text); } }, inventory: { add: () => undefined, take: () => false }, music: { sting: () => undefined },
   } } } });
@@ -60,7 +62,7 @@ function fixture(omit?: 'quest' | 'animals' | 'sounds') {
   if (omit !== 'quest') publishEntryOwner(scope, 'quest', 'marsh.quest', legacyDouble<QuestPageComposition>({ flags }));
   if (omit !== 'animals') publishEntryOwner(scope, 'animals', 'marsh.animals', animals);
   if (omit !== 'sounds') publishEntryOwner(scope, 'sounds', 'marsh.sounds', bank);
-  const capability: QuestSpawnCapability = { id: 'marsh.spawns', source: 'quests/runtime.json', quest: 'marsh.quest', animals: 'marsh.animals', sounds: 'marsh.sounds' };
+  const capability: QuestSpawnCapability = { id: 'marsh.spawns', spawn: 'watch', quest: 'marsh.quest', animals: 'marsh.animals', sounds: 'marsh.sounds' };
   const read = vi.spyOn(spawn, 'readSpawnScript').mockResolvedValue(source);
   return { ctx, scope, quest, flags, events, capability, read, source, json, runtime };
 }
@@ -97,25 +99,4 @@ test('restored quest flags and v1 envelope stay quiet during capability construc
   const result = await installDeclaredQuestSpawns(f.ctx, f.capability);
   expect(f.quest.snapshot()).toEqual(saved); expect(f.flags.all).toEqual(flags); expect(f.events).toEqual([]);
   result.update(.1, new Vector3()); expect(result.takePuffs()).toEqual([]); expect(f.events).toEqual([]);
-});
-test('leaving during complete runtime admission constructs no spawn guest', async () => {
-  const f = fixture(); let finish: ((value: unknown) => void) | undefined;
-  f.json.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  const pending = installDeclaredQuestSpawns(f.ctx, f.capability);
-  const refusal = expect(pending).rejects.toThrow('Quest left during runtime admission');
-  f.scope.dispose();
-  if (finish === undefined) throw new Error('Missing pending runtime admission');
-  finish(f.runtime); await refusal;
-  expect(f.read).not.toHaveBeenCalled(); expect(f.events).toEqual([]);
-});
-
-test('a changed product during runtime admission publishes no spawn owner', async () => {
-  const f = fixture(); let finish: ((value: unknown) => void) | undefined;
-  f.json.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  const pending = installDeclaredQuestSpawns(f.ctx, f.capability);
-  const refusal = expect(pending).rejects.toThrow('Quest left during runtime admission');
-  Object.defineProperty(f.ctx, 'product', { value: legacyDouble<ShardFolder>({}), configurable: true });
-  if (finish === undefined) throw new Error('Missing pending runtime admission');
-  finish(f.runtime); await refusal;
-  expect(f.read).not.toHaveBeenCalled(); expect(f.events).toEqual([]);
 });

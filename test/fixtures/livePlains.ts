@@ -8,14 +8,13 @@ import { DecisionScriptsSchema } from '@wildshard/format/decisionScripts';
 import { ReturnProjectionV2Schema } from '@wildshard/format/returnProjectionV2';
 import { ReturnProgramSchema } from '@wildshard/format/namedJsonContracts';
 import { WildlifePopulationSchema } from '@wildshard/format/wildlifePopulation';
-import { StealthRowsSchema } from '@wildshard/format/stealth';
 import { fightFile, liveFights } from './fightRows';
 import { EncounterPatrolSchema, EncounterSlotsSchema, EncounterScheduleSchema, SlotViewSchema, PatrolViewSchema } from '@wildshard/format/encounterRows';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
 import type { SimHost } from '../../src/server/engine/sim';
 import { nalatiPin, NALATI_RIDING_PROGRAMS, admission } from './engine-lift/pins';
-import { liveBytes, liveJson, liveNames, livePath, liveSection, liveSections, liveWildlifeName } from './livePin';
+import { liveBytes, liveJson, liveNames, livePath, liveSection, liveWildlifeName } from './livePin';
 import { liveArmsFile } from './armsFiles';
 
 const NALATI = 'nalati-grasslands';
@@ -53,11 +52,9 @@ const attackInline = frozenModule === undefined ? inline(titan.attack)
 export const liveTitanInline = {attack: attackInline, wind: inline(titan.wind), fire: inline(titan.wind), rules: attackInline};
 export const liveWildlife = v.parse(WildlifePopulationSchema, liveJson(NALATI, liveWildlifeName(NALATI)));
 const heldProgram = v.object({...program.entries, signal: v.string()});
-/** The spear's held decision guest (signal `polearm`) and the player's stealth rows. HOST-AUDIT HA20 (lane f114-pins2):
- *  Nalati r27 declares `actors/senses` and ships no `player/stealth`, so its stealth rows are undefined. */
+/** The spear's held decision guest (signal `polearm`). */
 export function liveHeldMetadata() {
-  const stealth = liveSections(NALATI).includes('player/stealth') ? v.parse(StealthRowsSchema, liveSection(NALATI, 'player/stealth')) : undefined;
-  return {held: {programs: {polearm: v.parse(v.object({program: heldProgram}), liveJson(NALATI, liveArmsFile(NALATI, 'polearm', 'weapons/spear.json'))).program}}, stealth};
+  return {held: {programs: {polearm: v.parse(v.object({program: heldProgram}), liveJson(NALATI, liveArmsFile(NALATI, 'polearm', 'weapons/spear.json'))).program}}};
 }
 /** The held weapons' decision guest as the spear lends it. */
 const {signal: _signal, ...heldGuest} = liveHeldMetadata().held.programs.polearm;

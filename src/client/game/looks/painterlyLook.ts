@@ -52,8 +52,7 @@ export function paintedGroundPainter(slug: string, input: unknown, tiles: unknow
     })), loadCatalogueFolder(slug)]);
     const material = painterlyMaterial(null, rows.material);
     // HA7 (lane ha7-3): the section's entry, else the lowered look.materials graph of that id (the same program text)
-    const colour = groundColourFunction(product.has('look/colour-functions') ? product.section('look/colour-functions') : undefined,
-      product.shardfile.look.materials, rows.colour);
+    const colour = groundColourFunction(product.shardfile.look.materials, rows.colour);
     applyPaintedTerrain(material, surface, Object.fromEntries(rows.layers.map((name, index) => [name, textures[index] ?? null]).filter((row): row is [string, Texture] => row[1] !== null)));
     materialColourGraph(material, `${rows.colour}.colour`, colour, true);
     bindPaintedTerrainBake(material, { famTBakeShadow: bake.tBakeShadow, famTBakeMatrix: bake.uBakeMatrix, famTBakeInfo: bake.uBakeInfo,

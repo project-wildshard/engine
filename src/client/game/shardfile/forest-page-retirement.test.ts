@@ -55,7 +55,7 @@ function retire(f: Fixture, ancestor: boolean): Generator | undefined {
   return steps;
 }
 const drain = (f: Fixture, steps: Generator | undefined): void => { if (steps !== undefined) for (const _step of steps) { /* drain */ } f.parent.dispose(); };
-const row = { kind: 'world.forest-page', file: 'world/forest-page.json', cave: { file: 'world/cave-interior.json', cap: { shard: null, grid: null }, spots: { ranged: 'pine.ranged', zone: 'cave', fade: 3, max: 4 } } } as const;
+const row = { kind: 'world.scene-page', file: 'world/forest-page.json', interior: { file: 'world/cave-interior.json', cap: { shard: null, grid: null }, spots: { ranged: 'pine.ranged', zone: 'cave', fade: 3, max: 4 } } } as const;
 const life = { kind: 'page.life', file: 'actors/page-life.json', ranged: 'pine.ranged', object: 'pineLife' } as const;
 
 test.each([false, true])('leaving during the page read builds nothing (ancestor %s)', async ancestor => {
@@ -66,7 +66,7 @@ test.each([false, true])('leaving during the page read builds nothing (ancestor 
 });
 
 test.each([false, true])('leaving during the cave read loads no cave and registers nothing (ancestor %s)', async ancestor => {
-  const f = fixture(file => file === row.cave.file), run = installClientForestPage(f.ctx, row, f.ports);
+  const f = fixture(file => file === row.interior.file), run = installClientForestPage(f.ctx, row, f.ports);
   await vi.waitFor(() => { expect(f.calls.page).toBe(1); });
   const steps = retire(f, ancestor); f.release(); await run;
   expect([f.calls.cave, f.calls.registered]).toEqual([0, 0]); expect(f.runtime.hooks).toEqual({});

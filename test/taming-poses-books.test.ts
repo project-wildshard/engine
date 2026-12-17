@@ -35,5 +35,5 @@ test('HA17: the tamed kinds\' joints are their look book\'s bones, with no poses
 test('HA17: a kind the look book draws as a custom rig, or does not hold, is refused by name', async () => {
   const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
   await expect(readTamingPoses(product, ['golden-king'])).rejects.toThrow('A tamed golden-king needs its native rig');
-  await expect(readTamingPoses(product, ['unicorn'])).rejects.toThrow('A tamed unicorn needs its native rig');
+  await expect(readTamingPoses(product, ['unicorn'])).rejects.toThrow('Species unicorn names no look book and sim record');
 });

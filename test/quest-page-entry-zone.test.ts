@@ -14,5 +14,6 @@ test('quest-page: a zone\'s page row installs the rows its plan dropped', () => 
   const off = fixture.off as unknown as ClientFeatureRow[], on = fixture.on as unknown as ClientFeatureRow[];
   expect(on.length).toBeLessThan(off.length);
   expect(sorted(withTablePages(on, fixture.section))).toEqual(sorted(off));
-  expect(withTablePages(off, { quests: { pages: [] } })).toBe(off);
+  // HOST-AUDIT HA19 (lane gaps): the delete. The off plan's page rows are refused; only a table page stands them
+  expect(() => withTablePages(off, { quests: { pages: [] } })).toThrow(/not a plan row/);
 });

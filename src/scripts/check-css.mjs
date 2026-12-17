@@ -43,7 +43,6 @@ const FILES = [
   { file: join(ROOT, 'src/client/engine/ui/styles/minimap.css'), prefix: 'ws-minimap-', strict: true },
   { file: join(ROOT, 'src/client/engine/ui/styles/combat.css'), prefix: 'ws-combat-', strict: true }, // hunting feedback (src/client/engine/ui/Combat.ts), imported by the module
   { file: join(ROOT, 'src/client/engine/ui/styles/feedback.css'), prefix: 'ws-fb-', strict: true }, // the review inbox: ✎ disc + the lazy composer (src/client/engine/ui/review.ts, Feedback.ts)
-  { file: join(ROOT, 'src/client/game/stealth/stealth.css'), prefix: 'ws-stealth-', strict: true }, // Shared grass stealth: the eye pip, GRASS meter, vignette (src/client/game/stealth/controller.ts)
   { file: join(ROOT, 'src/client/engine/ui/styles/boss.css'), prefix: 'ws-boss-', strict: true }, // the boss system (src/client/engine/ui/BossBar.ts, src/client/game/Boss.ts): the wide top bar, name / retry / reward cards
   { file: join(ROOT, 'src/client/engine/ui/styles/elite.css'), prefix: 'ws-elite-', strict: true }, // named elites (src/client/engine/ui/EliteBar.ts, src/client/game/Elite.ts): the named bar, the NEARBY banner, the edge chevron, the minimap skulls
   { file: join(ROOT, 'src/client/engine/ui/styles/explore.css'), prefix: 'ws-x-', strict: true }, // Explore World, the viewer (src/client/engine/explore/Explore.ts), imported by the lazy chunk

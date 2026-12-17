@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import { Flags } from '../src/shared/engine/world/interact/flags';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { DerivedCompositionRow } from '../src/shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import type { QuestPageComposition } from '../src/client/game/quest/pageComposition';
@@ -20,8 +20,8 @@ import { bindResidentWorldScope } from '../src/client/game/shardfile/runtimePage
 import { emptyShardfile } from '../src/shared/host/author';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
-const row: Extract<ClientFeatureRow, { kind: 'quest.composition' }> = { kind: 'quest.composition', id: 'orchard.quest',
-  file: 'quest.json', reference: 'orchard.reference', figures: { file: 'figures.json', draws: 'orchard.draws' } };
+const row: DerivedCompositionRow = { kind: 'quest.composition', id: 'orchard.quest',
+  table: 'orchard.quest', reference: 'orchard.reference', figures: { file: 'figures.json', draws: 'orchard.draws' } };
 const bytes = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
 function deferred<T>() {
   let release: ((value: T) => void) | undefined;
@@ -32,14 +32,14 @@ function fixture(readOverride?: (name: string) => Promise<Uint8Array>) {
   const resident = new Scope('orchard-resident'), scope = resident.child('orchard-entered'), reads: string[] = [];
   const shardfile = emptyShardfile({ slug: 'orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 1 });
   const files = new Map(['quest.json', 'figures.json', 'people/catalogue.json', 'models/world-scenes.json'].map(name => [name, fixtureFolderFile(name, { hash: name, url: name })]));
-  const product = createShardFolder({ slug: 'orchard', revision: 1, shardfile, sections: new Map([['world/scenes', {}]]), files, jsonCheck: fixtureJsonCheck,
+  const product = createShardFolder({ slug: 'orchard', revision: 1, shardfile, sections: new Map<string, unknown>([['world/scenes', {}], ['quests/quests', { quests: { pages: [{ id: row.id, rows: { id: row.id } }] } }]]), files, jsonCheck: fixtureJsonCheck,
     read: name => { reads.push(name); if (readOverride !== undefined) return readOverride(name);
       return Promise.resolve(bytes(name === 'quest.json' ? { id: row.id } : name === 'models/world-scenes.json' ? { product: 'orchard', models: [] } : { figures: [] })); } });
   // These two composition projections feed mocked host builders below;
   // preserve their byte/retirement schedule while real books stay admitted.
   const named = product.json.bind(product);
   vi.spyOn(product, 'json').mockImplementation(async name => {
-    if (name !== row.file && name !== row.figures?.file) return named(name);
+    if (name !== row.figures?.file) return named(name);
     const value: unknown = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(await product.file(name)));
     return value;
   });
@@ -98,7 +98,7 @@ test('leaving during the figures read prevents preparation or live rig construct
     f.scope.dispose(); pending.resolve(bytes({ figures: [] }));
     await expect(work).rejects.toThrow('Entry left');
     expect(prepare).not.toHaveBeenCalled(); expect(figures).not.toHaveBeenCalled();
-    expect(f.reads).toEqual(['quest.json', 'figures.json']);
+    expect(f.reads).toEqual(['figures.json']);
   } finally { f.resident.dispose(); prepare.mockRestore(); figures.mockRestore(); }
 });
 

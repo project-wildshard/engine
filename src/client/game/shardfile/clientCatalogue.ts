@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { CatalogueEconomySchema } from '@wildshard/format/catalogueEconomy';
 import { keptItems } from '../../../shared/game/loot/Owned';
 import { isJsonData } from '@wildshard/format/json';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../shard/context';
 import { HeldFinishes } from '../loadout/finishes';
 import { heldFinishEffect } from '../loadout/effects';
@@ -13,7 +13,7 @@ import { installItemCatalogue } from './itemCatalogue';
 
 /** Kit-only catalogue registration from admitted ids. Preparation stays with
  * the resident resource owner; this feature registers no frame or save owner. */
-export function installClientCatalogue(ctx: ShardContext, row: ClientFeatureRow): void {
+export function installClientCatalogue(ctx: ShardContext, row: FeatureRowInput): void {
   if (ctx.scope.disposed || ctx.scope.disposing || row.kind !== 'content.catalogue') throw new Error('Invalid content catalogue feature');
   if (row.economy !== undefined && !isJsonData(row.economy)) throw new Error('JSON-only catalogue economy');
   const items = new ItemCatalogue(ctx.product.section('combat/items').items);

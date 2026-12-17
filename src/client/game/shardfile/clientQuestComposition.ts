@@ -1,5 +1,6 @@
 /** Finite entry preparation over the existing equipment and quest owners. */
 import { questCompositionRows } from '../../../shared/game/quest/tablePageParts';
+import type { DerivedCompositionRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { QuestPageRows } from '@wildshard/format/questPageComposition';
 import type { RangedPageRows } from '@wildshard/format/rangedPage';
@@ -35,7 +36,7 @@ export async function installEntryRangedPage(ctx: ShardContext, row: Extract<Cli
 }
 /** One preparation owns placement and live figures; its completed composition
  * publishes only the concrete services that its entry actually declares. */
-export async function installEntryQuestComposition(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'quest.composition' }>): Promise<void> {
+export async function installEntryQuestComposition(ctx: ShardContext, row: DerivedCompositionRow): Promise<void> {
   const figureRow = row.figures, equipmentRow = row.equipment;
   const reference = row.reference === undefined ? null : entryOwner(ctx.scope, 'quest-reference', row.reference);
   const draws = figureRow === undefined ? null : entryOwner(ctx.scope, 'fixed-draws', figureRow.draws);
@@ -56,7 +57,7 @@ export async function installEntryQuestComposition(ctx: ShardContext, row: Extra
   const figures = figureRow === undefined ? null : await (async () => {
     // HOST-AUDIT HA19 (lane dw-quests, 0.118): figures with no file read the composition's own page rows
     const files = questFigureFiles(figureRow);
-    const input = files.figures === undefined || files.figures === row.file ? rows : await ctx.product.json(files.figures); check();
+    const input = files.figures === undefined ? rows : await ctx.product.json(files.figures); check();
     const catalogue = await FolderFigureCatalogue.fromFolder(ctx.product, files.catalogue, residentWorldScope(ctx)); check();
     const modelRows = await ctx.product.json(files.models); check();
     return { input: parseQuestFiguresDocument(input), catalogue, models: defineWorldSceneCatalogue(modelRows) };
@@ -88,5 +89,5 @@ export async function installEntryQuestViews(ctx: ShardContext, row: Extract<Cli
 export async function installEntryChapterView(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'quest.chapter-view' }>): Promise<void> {
   const arena = entryOwner(ctx.scope, 'arena-room', row.arena), fight = entryOwner(ctx.scope, 'arena-room', row.fight);
   const taming = row.taming === undefined ? null : entryOwner(ctx.scope, 'taming', row.taming);
-  await installQuestPageComposition(ctx, { chapterView: row.chapterView, story: row.story, table: row.table }, { arena, fight, taming });
+  await installQuestPageComposition(ctx, { chapterView: undefined, story: undefined, table: row.table }, { arena, fight, taming }); // HA19 delete: the table row only
 }

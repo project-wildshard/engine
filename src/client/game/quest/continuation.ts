@@ -48,7 +48,8 @@ export async function installQuestContinuation(ctx: ShardContext, input: unknown
 /** Finite entry dispatch. The admitted file owns quest and collection ids; no
  * repeated ids or callables are supplied by the client-plan row. */
 // HOST-AUDIT HA19 (lane dw-quests, 0.118): the plan row's page file, or the quest table's `pages` row it names
-export async function installQuestContinuationFile(ctx:ShardContext,entry:{readonly file?:string;readonly table?:string}):Promise<void> {
+// HOST-AUDIT HA19 (lane dw-quest-rows, D30): the row a page's entry stands names its `pages` row, never a file
+export async function installQuestContinuationFile(ctx:ShardContext,entry:{readonly table:string}):Promise<void> {
   const input=await questCompositionRows(ctx.product,entry);
   if(ended(ctx))throw new Error('Quest continuation owner ended during read');
   const row=parseQuestContinuationDocument(input);

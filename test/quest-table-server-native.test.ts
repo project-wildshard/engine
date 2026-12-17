@@ -44,7 +44,17 @@ test('dw-quests-2: the composition row is still the one host a frame alone stand
 });
 
 test('dw-quests-2: the page row\'s entry is the composition plan row the plan no longer names', () => {
-  const off = fixture.plan.off.find(row => row.kind === 'quest.composition') as Json & { readonly figures: Json };
+  const off = (fixture.plan.off as readonly Json[]).find(row => row['kind'] === 'quest.composition') as Json & { readonly figures: Json };
   const { file: _file, figures: { file: _figures, ...figures }, ...rest } = off;
-  expect(withTablePages(fixture.plan.on, section)).toEqual([...fixture.plan.on, { ...rest, table: rest['id'], figures }]);
+  // HOST-AUDIT HA19 (lane dw-quest-rows, D30): and the continuation, world and reference rows the frozen on plan still
+  // names are the entry's too (Driftwood's `entries` build): the plan keeps none, the entry stands each as it was
+  const KINDS = ['quest.continuation', 'quest.world', 'quest.reference'];
+  const kept = (fixture.plan.on as readonly Json[]).filter(row => !KINDS.includes(row['kind'] as string)) as unknown as typeof fixture.plan.on;
+  const world = (fixture.plan.on as readonly Json[]).find(row => row['kind'] === 'quest.world') as Json;
+  const { kind: _kind, table: _table, ...worldEntry } = world;
+  const pages = (fixture.quests['pages'] as readonly Json[]).map(page => ({ ...page, entry: { ...page['entry'] as Json, continuation: true, world: worldEntry, referenceOwner: true } }));
+  const entered = { ...section, quests: { ...fixture.quests, pages } };
+  expect(withTablePages(kept, entered)).toEqual([...kept, { ...rest, table: rest['id'], figures },
+    ...KINDS.map(kind => (fixture.plan.on as readonly Json[]).find(row => row['kind'] === kind))]);
+  expect(() => withTablePages(fixture.plan.on, section)).toThrow(/not a plan row/);
 });

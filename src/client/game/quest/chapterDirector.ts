@@ -1,4 +1,3 @@
-import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 import { Vector3 } from 'three';
 import { RewardCaption } from '@wildshard/engine/quest/view/ui';
 import { parseChapterDirector, type ChapterDirectorRows } from '@wildshard/format/chapterDirector';
@@ -12,7 +11,7 @@ import { spawnCueWord } from '../../../shared/game/shardfile/wirePrompts';
 import type { Flags } from '@wildshard/engine/world/interact/flags';
 import type { DeclaredSoundBank } from '@wildshard/engine/audio/declaredBank';
 import { QuestRewardController } from '../../../shared/game/quest/questBridge';
-import { parseQuestSpawnPage, parseQuestLeadPage, QuestLeadPageSchema, type QuestSpawnPageRows, type QuestLeadPageRows } from '@wildshard/format/questSteps';
+import { parseQuestLeadPage, QuestLeadPageSchema, type QuestSpawnPageRows, type QuestLeadPageRows } from '@wildshard/format/questSteps';
 import * as v from 'valibot';
 import { tableQuestSpawn, type TableQuestSpawnPage } from '../../../shared/game/quest/tableSpawns';
 import { boundQuestState } from '../../../shared/game/quest/boundState';
@@ -114,20 +113,23 @@ function wiredQuestSpawns(ctx: ShardContext, owner: string, rows: TableQuestSpaw
   return { puffs: rows.puffs, count: 0, force: () => undefined, takePuffs: () => { const out = puffs; puffs = []; return out; }, update: () => undefined };
 }
 
-/** A runtime-file spawn row's file (a table row names `spawn` instead). */
-function runtimeSource(capability: QuestSpawnCapability): string {
-  if (capability.source === undefined) throw new Error('Quest spawns name neither a table spawn nor a runtime file');
-  return capability.source;
+/** The table spawn a page draws (HOST-AUDIT HA19, lane quest-page delete: no runtime file). */
+function tableSpawn(capability: QuestSpawnCapability): string {
+  if (capability.spawn === undefined) throw new Error('Quest spawns name no table spawn');
+  return capability.spawn;
 }
 
 /** Construct only after the entry has published its quest, animal and sound
  * loans. The complete named runtime contributes .spawns; there is no selector. */
-export async function installDeclaredQuestSpawns(ctx: ShardContext, capability: QuestSpawnCapability): Promise<QuestSpawnResult> {
+export function installDeclaredQuestSpawns(ctx: ShardContext, capability: QuestSpawnCapability): Promise<QuestSpawnResult> {
+  try { return Promise.resolve(declaredQuestSpawns(ctx, capability)); } catch (error) { return Promise.reject(error instanceof Error ? error : new Error(String(error))); }
+}
+/** The spawns, admitted at once: the table row is read with no wait, so a refusal is the caller's rejection. */
+function declaredQuestSpawns(ctx: ShardContext, capability: QuestSpawnCapability): QuestSpawnResult {
   const quest = entryOwner(ctx.scope, 'quest', capability.quest), animals = entryOwner(ctx.scope, 'animals', capability.animals);
   const bank = entryOwner(ctx.scope, 'sounds', capability.sounds);
   const product = ctx.product;
-  const rows = capability.spawn !== undefined ? tableQuestSpawn(product.section('quests/quests'), capability.spawn)
-    : parseQuestSpawnPage(v.parse(QuestRuntimeDocumentSchema, await product.json<unknown>(runtimeSource(capability))).spawns);
+  const rows = tableQuestSpawn(product.section('quests/quests'), tableSpawn(capability));
   if (ctx.scope.disposed || ctx.scope.disposing || ctx.product !== product) throw new Error('Quest left during runtime admission');
   if (entryOwner(ctx.scope, 'quest', capability.quest) !== quest || entryOwner(ctx.scope, 'animals', capability.animals) !== animals
     || entryOwner(ctx.scope, 'sounds', capability.sounds) !== bank) throw new Error('Quest spawn loan changed during runtime admission');

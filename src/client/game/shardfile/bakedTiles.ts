@@ -26,7 +26,7 @@ import { sunBounce } from '@wildshard/engine/render/lightmaps';
 import { boxDesc, type ColliderDesc, type WorldRegistry } from '@wildshard/engine/world/registry';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../shard/context';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import { BakedPlanSchema, BakedTilesSchema, type BakedPlan, type BakedSource, type BakedTilesRow } from '@wildshard/format/bakedTiles';
@@ -360,7 +360,7 @@ async function enterBakedTiles(ctx: ShardContext, rows: readonly BakedTilesRow[]
   return drawn;
 }
 /** The `world.baked` client feature: each declared row drawn once per shard resident, its bounce moved once a frame. */
-export async function installClientBakedTiles(ctx: ShardContext, feature: ClientFeatureRow, resident: Scope): Promise<void> {
+export async function installClientBakedTiles(ctx: ShardContext, feature: FeatureRowInput, resident: Scope): Promise<void> {
   if (feature.kind !== 'world.baked') throw new Error('Invalid baked tiles feature');
   await enterBakedTiles(ctx, feature.rows, resident);
 }

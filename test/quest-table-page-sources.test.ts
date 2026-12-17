@@ -39,8 +39,9 @@ test('dw-quests page sources: the page reads take the table rows where the files
 
 test('dw-quests page sources: the server\'s places read the table discovery where its file stood', async () => {
   expect(await serverDiscoveries(product())).toEqual([{ id: 'cove', area: { id: 'cove', label: 'Cove', r: 6, x: 4, z: 5 } }]);
+  // HOST-AUDIT HA19 (lane deletes-22): `quests/discovery.json` is deleted (format 0.120), so the server reads no such file
   const file = { 'quests/discovery.json': { places: [{ id: 'file', label: 'File', x: 0, z: 0, r: 1 }] } };
-  expect((await serverDiscoveries(product(file))).map(row => row.id)).toEqual(['file']);
+  expect((await serverDiscoveries(product(file))).map(row => row.id)).toEqual(['cove']);
 });
 
 test('dw-quests page sources: only a read of the table\'s interactions row is the interactables kit', () => {
@@ -49,12 +50,9 @@ test('dw-quests page sources: only a read of the table\'s interactions row is th
   expect(tableInteractionsRead({ file: 'quests/interaction-source.json', path: ['constants', 'interact'] })).toBe(false);
 });
 
-test('dw-quests page sources: an entry row is admitted by its file or by the quest table it names', () => {
+// HOST-AUDIT HA19 (lane dw-quest-rows, D30): the entry rows a page entry stands name its table row only (no file)
+test('dw-quests page sources: an entry row is admitted by the quest table it names', () => {
   const files = product({ 'quests/page-composition.json': {} });
-  expect(pageEntryAdmitted(files, { file: 'quests/page-composition.json' })).toBe(true);
-  expect(pageEntryAdmitted(files, { file: 'quests/other.json' })).toBe(false);
   expect(pageEntryAdmitted(files, { table: 'isle.page' })).toBe(true);
   expect(pageEntryAdmitted({ ...files, has: () => false }, { table: 'isle.page' })).toBe(false);
-  expect(pageEntryAdmitted(files, {})).toBe(false);
-  expect(pageEntryAdmitted(files, { file: 'quests/page-composition.json', table: 'isle.page' })).toBe(false);
 });

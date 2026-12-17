@@ -32,28 +32,24 @@ test('HA7: a toon look names its own lighting, else the style\'s toon preset; ne
   expect(styleToonLighting({ preset: 'toon' }, 'fixture')?.initial).toEqual({ uToonLift: [0, 0, 0], uToonRim: [0, 0, 0], uCloudShadow: 0, uToonNight: 0, uSeaLevel: -10000, uCloudTime: 0 });
 });
 
-test('HA7: the look, sky, held arms, streamed cover and world updates read one lighting in either shape', () => {
-  const named = product(OWN, undefined), styled = product(undefined, PRESET);
-  // the look and its sky (toonLightingRow over look/toon's row), world updates (shardToonLighting)
-  expect(shardToonLighting(named)).toBe(OWN);
+test('HA7 delete: the look, sky, held arms, streamed cover and world updates read the style\'s one lighting', () => {
+  const styled = product(undefined, PRESET);
+  // the look and its sky, world updates (shardToonLighting): the style's preset; a look/toon row is no longer read
   expect(shardToonLighting(styled).id).toBe(STYLED);
-  // the held arms: while the look names its own, theirs, else the look's; once the look's is the style's, the style's
-  const other: ToonLightingRow = { ...OWN, id: 'fixture.arms-light' };
-  expect(ownOrShardToonLighting(undefined, named)).toBe(OWN);
-  expect(ownOrShardToonLighting(other, named)).toBe(other);
+  expect(shardToonLighting(product(OWN, PRESET)).id).toBe(STYLED);
+  expect(() => shardToonLighting(product(OWN, undefined))).toThrow('look/look style.lighting is not the toon preset');
+  // the held arms: once the look's light is the style's, the style's
   expect(ownOrShardToonLighting(OWN, styled).id).toBe(STYLED);
   expect(ownOrShardToonLighting(undefined, styled).id).toBe(STYLED);
   // with no toon look light at all, the arms' own
   expect(ownOrShardToonLighting(OWN, product(undefined, undefined))).toBe(OWN);
   // the streamed cover: as the arms
-  expect(coverToonLighting(undefined, named)).toBe(OWN.id);
-  expect(coverToonLighting(other.id, named)).toBe(other.id);
   expect(coverToonLighting(OWN.id, styled)).toBe(STYLED);
   expect(coverToonLighting(undefined, styled)).toBe(STYLED);
   expect(coverLighting(OWN.id, undefined)).toBe(OWN.id);
   expect(() => coverLighting(undefined, undefined)).toThrow('names no lighting');
-  // every uniform the readers share is equal between the two shapes
-  expect(values(shardToonLighting(styled))).toEqual(values(shardToonLighting(named)));
+  // the preset lights the uniforms the row it stands for named
+  expect(values(shardToonLighting(styled))).toEqual(values(OWN));
   expect(toonLighting(shardToonLighting(styled))).toBe(toonLighting(ownOrShardToonLighting(undefined, styled)));
 });
 
@@ -73,5 +69,4 @@ test('HA7: an authored row taking a preset id is refused by name', () => {
   const taken: ToonLightingRow = { ...OWN, id: `${STYLE_TOON_LIGHTING}:fixture` };
   expect(() => ownOrShardToonLighting(taken, product(OWN, undefined))).toThrow('takes an id the engine keeps for style presets');
   expect(() => coverToonLighting(taken.id, product(undefined, PRESET))).toThrow('takes an id the engine keeps for style presets');
-  expect(() => shardToonLighting(product(taken, undefined))).toThrow('takes an id the engine keeps for style presets');
 });

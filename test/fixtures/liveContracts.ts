@@ -1,11 +1,12 @@
-// ZONE-SNAPSHOTS ZS9 (J507): Pine Hollow's live contract catalogue with its guest inline. Since Pine r39 (`quests` on,
-// HOST-AUDIT HA19) the catalogue is the quest table's one `contracts` row, which the native composition reads as is.
+// ZONE-SNAPSHOTS ZS9 (J507): Pine Hollow's live contract catalogue with its guest inline. HOST-AUDIT HA19 (lane
+// deletes-22): format 0.120 deletes `quests/contracts.json`; the catalogue is the quest table's contracts row.
 import { parseContractCatalogue } from '@wildshard/format/contracts';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { ReturnModulesSchema } from '@wildshard/format/scriptContract';
-import { object, parse, tuple, unknown } from 'valibot';
+import { parse } from 'valibot';
+import { tableContracts } from '../../src/shared/game/quest/tableContracts';
 import { livePath, liveSection } from './livePin';
-const rows = parseContractCatalogue(parse(object({ quests: object({ contracts: tuple([unknown()]) }) }), liveSection('pine-hollow', 'quests/quests')).quests.contracts[0]);
+const rows = parseContractCatalogue(tableContracts(liveSection('pine-hollow', 'quests/quests')));
 const script = parseDecisionScripts([rows.program?.script])[0];
 if (rows.program === undefined || script === undefined) throw new Error('Pine declares no contract guest');
 const inline = Buffer.from(livePath('pine-hollow', script.module)).toString('base64'), {program} = rows;

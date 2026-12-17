@@ -1,5 +1,5 @@
 import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
-import { HUNT_TRAMPLE, standingHuntTrampleLaw, type HuntTrampleLaw } from './huntTrample';
+import { HUNT_TRAMPLE, type HuntTrampleLaw } from './huntTrample';
 import type { DirectedLaw } from './directedLaw';
 import type { NativeGroupCollection } from '../shardfile/groupRuntime';
 import * as v from 'valibot';
@@ -306,8 +306,8 @@ export interface NativeWildlifeRows {
  * owners. Placement and response decisions stay in their admitted guest. */
 export class NativeWildlifeFrame {
   private reportedFrame = false;
-  /** HOST-AUDIT HA17 (lane ha17-7): the trample law a brain answers (huntTrample.ts); null, the frame's own loop. */
-  private readonly trampleLaw: HuntTrampleLaw | null;
+  /** HOST-AUDIT HA17 (lane ha17-8): the trample law the plan's brain answers (huntTrample.ts); the host's loop is deleted. */
+  private readonly trampleLaw: HuntTrampleLaw;
   private readonly trampleWords = new Float64Array(HUNT_TRAMPLE.head + HUNT_TRAMPLE.bodies * HUNT_TRAMPLE.stride);
   private readonly state: WildlifeFrameState = { init: false, x: 0, z: 0, v: 0, at: 0 };
   /** Every other player's gait, by id. It saves beside the first's only with company, so a lone save keeps its bytes. */
@@ -326,8 +326,8 @@ export class NativeWildlifeFrame {
   constructor(host: SimHost, author: ReturnProgram, bodies: readonly HuntBody[],
     wildWolves: readonly HuntBody[], wolves: HuntBody[],
     packs: readonly PackBrain<AnimalSim>[], herds: readonly HerdBrain<AnimalSim>[], flocks: readonly FlockBrain[],
-    foragers: ForagerPopulation, trample: TrampleField, rows: NativeWildlifeRows, trampleLaw?: () => HuntTrampleLaw) {
-    this.trampleLaw = standingHuntTrampleLaw(trampleLaw);
+    foragers: ForagerPopulation, trample: TrampleField, rows: NativeWildlifeRows, trampleLaw: HuntTrampleLaw) {
+    this.trampleLaw = trampleLaw;
     this.host = host; this.author = author; this.bodies = bodies; this.wildWolves = wildWolves; this.wolves = wolves; this.flocks = flocks; this.foragers = foragers; this.trample = trample; this.rows = rows;
     if (!(foragers instanceof ForagerPopulation) || !(trample instanceof TrampleField) || bodies.length > 64 || flocks.length > 4) throw new Error('Invalid native wildlife owners');
     this.relations = new PopulationRelations(author, { packs, herds, crowds: flocks }, { alert: rows.alert, range: rows.range, packRadius: rows.packRadius,
@@ -345,15 +345,7 @@ export class NativeWildlifeFrame {
     for (const id of company.keys()) if (!host.players.has(id)) company.delete(id);
     for (const body of host.players.values()) { this.pace(first ? this.state : this.gaitOf(body.id), body.position); first = false; }
     this.wolves.length = 0; for (const wolf of this.wildWolves) if (wolf.alive) this.wolves.push(wolf);
-    const row = this.rows.trample;
-    if (this.trampleLaw !== null) this.lawTrample(this.trampleLaw);
-    else for (const actor of this.bodies) {
-      const radius = row.kinds[actor.kind];
-      if (radius === undefined || !actor.alive || actor.speed < row.minSpeed) continue;
-      const player = host.nearestPlayer(actor.position).position;
-      if (Math.hypot(actor.position.x-player.x, actor.position.z-player.z) > row.range) continue;
-      this.trample.push(actor.position.x, actor.position.z, radius*actor.scale, Math.min(1,actor.speed/row.fullSpeed), Math.sin(actor.yaw)*actor.speed, Math.cos(actor.yaw)*actor.speed);
-    }
+    this.lawTrample(this.trampleLaw);
     for (const flock of this.flocks) {
       const near = host.nearestPlayer({ x: flock.cx, y: host.playerFocus.y, z: flock.cz });
       flock.update(dt, host.clock.now, near.position, this.gaitOf(near.id).v, this.wolves);
@@ -366,7 +358,7 @@ export class NativeWildlifeFrame {
     if (alarm !== null) this.relations.alert(alarm.x, alarm.z);
     this.relations.ripple();
   }
-  /** HOST-AUDIT HA17 (lane ha17-7): every body's trample through one law call (huntTrample.ts), pushed in body order. */
+  /** HOST-AUDIT HA17 (lane ha17-7): every body's trample through the law (huntTrample.ts), pushed in body order. */
   private lawTrample(law: HuntTrampleLaw): void {
     const row = this.rows.trample, words = this.trampleWords, { header: H, in: I, out: O, head, stride } = HUNT_TRAMPLE;
     words[H.minSpeed] = row.minSpeed; words[H.range] = row.range; words[H.fullSpeed] = row.fullSpeed;

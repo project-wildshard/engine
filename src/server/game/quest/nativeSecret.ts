@@ -7,27 +7,20 @@
  *
  *   const step = installNativeQuestSecret(host, await readNativeQuestSecret(product), questBooks(host)); host.onStep(id, step);
  */
-import * as v from 'valibot';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { QuestBook, QuestBooks } from '@wildshard/engine/quest/players';
 import { parseQuestStory } from '@wildshard/format/questStory';
-import type { QuestPageRows } from '@wildshard/format/questPageComposition';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { commitSeatEffects } from '../../../shared/game/quest/effects';
 import { questObservation } from '../../../shared/game/quest/questObservation';
 import type { QuestStepEffect } from '../../../shared/game/quest/steps';
-import { productPagePart, questCompositionRows, tablePagePart, withTablePages } from '../../../shared/game/quest/tablePageParts';
+import { tablePagePart } from '../../../shared/game/quest/tablePageParts';
 import { tableServer } from '../../../shared/game/quest/tableServer';
-import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
 
-/** The page's own story file (`pageComposition.ts`). */
-const STORY = 'quests/story.json';
 /** The page's projection beat (`QuestPageViews.present`): one ask every half second. */
 const INTERVAL = 0.5;
-const finite = v.pipe(v.number(), v.finite()), id = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
-const ViewRows = v.looseObject({ quest: id, secret: v.optional(v.looseObject({ projection: id, floorY: finite, mid: v.tuple([finite, finite, finite]) })) });
 /** Install refuses item effects, so a seat's pack is never asked. */
 const NO_ITEMS = { add: (): boolean => false, take: (): boolean => false };
 
@@ -57,25 +50,10 @@ export function tableQuestSecret(section: unknown): NativeQuestSecret | undefine
   return questSecret({ ...rows, story: tablePagePart(section, 'stories', story) });
 }
 
-/** The page's quest-view secret, from the rows the page reads: the `quest.views` file's `secret`, its quest composition's chapter
- *  program and the story's decision. Undefined when a shard's quest views declare none. HOST-AUDIT HA19 (lane quest-wasm-3):
- *  a quest table whose `servers` row carries the secret is read instead. */
-export async function readNativeQuestSecret(product: ShardFolder): Promise<NativeQuestSecret | undefined> {
-  const section = product.has('quests/quests') ? product.section('quests/quests') : undefined, table = tableQuestSecret(section);
-  if (table !== undefined) return table;
-  if (!hasServerPlan(product)) return undefined;
-  const features = withTablePages(serverPlan(product).features, section), views = features.find(row => row.kind === 'quest.views');
-  if (views === undefined) return undefined;
-  const rows = v.parse(ViewRows, await product.json<unknown>(views.file)), secret = rows.secret;
-  if (secret === undefined) return undefined;
-  const page = features.find(row => row.kind === 'quest.composition' && row.id === rows.quest);
-  if (page?.kind !== 'quest.composition') throw new Error('Quest secret needs its quest composition and story');
-  // HOST-AUDIT HA19 (0.117): the composition and its story are files or the quest table rows they name
-  const composition = await questCompositionRows(product, page) as QuestPageRows, storyRow = composition.table?.story;
-  if (storyRow === undefined && !product.hasFile(STORY)) throw new Error('Quest secret needs its quest composition and story');
-  const story = storyRow === undefined ? await product.json<unknown>(STORY) : productPagePart(product, 'stories', storyRow);
-  return questSecret({ signal: secret.projection, at: secret.mid, floorY: secret.floorY, story,
-    ...(composition.chapter.program === undefined ? {} : { program: composition.chapter.program }) });
+/** HOST-AUDIT HA19 (lane quest-wasm-3, delete): the secret is the quest table's `servers.secret` alone; the page's
+ *  `quest.views` file and composition row are no longer read. */
+export function readNativeQuestSecret(product: ShardFolder): NativeQuestSecret | undefined {
+  return product.has('quests/quests') ? tableQuestSecret(product.section('quests/quests')) : undefined;
 }
 
 const presents = (effect: QuestStepEffect): boolean => effect.kind === 'toast' || effect.kind === 'sting' || effect.kind === 'reading';

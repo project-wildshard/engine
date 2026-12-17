@@ -12,7 +12,6 @@ import { encounterRows } from '@wildshard/engine/sim/encounterRows';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import { isSimHostRestoring, onSimHostRestored } from '@wildshard/engine/sim/snapshot';
 import { AdventurePersistenceSchema } from '@wildshard/format/namedJsonContracts';
-import { ClientRidingSessionSchema } from '@wildshard/format/riding';
 import { parseCarriedQuest } from '@wildshard/format/questSteps';
 import { parseChapterStoryPresentation } from '@wildshard/format/questStory';
 import type { ObservationRef } from '@wildshard/format/sceneRefs';
@@ -34,7 +33,7 @@ import { registerInstalled } from '../shardfile/installedSides';
 import { productChapterView } from '../../../shared/game/quest/tablePageParts';
 import { serverSavedRecords } from './serverSavedRecords';
 
-const RIDING = 'riding/session.json', ENCOUNTER_ROW = 'encounter:';
+const ENCOUNTER_ROW = 'encounter:';
 /** How far past a talk's own reach a finished reading still counts: walking off closes it, a beat late. */
 const TALK_SLACK = 2;
 /** A feat's saved count, as a player's own flag: flags are what a world and a room already save, per player, with no new saved shape. */
@@ -66,10 +65,10 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
   const parts = await productChapterView(product);
   if (parts === undefined) return undefined;
   const content = parts.content, view = content.view, storyInput = parts.story, carriedInput = parts.carried;
-  const [persistence, riding] = await Promise.all([serverSavedRecords(product), product.hasFile(RIDING) ? product.json<unknown>(RIDING) : null]);
+  const persistence = await serverSavedRecords(product);
   const story = parseChapterStoryPresentation(storyInput), carried = parseCarriedQuest(carriedInput), saved = v.parse(AdventurePersistenceSchema, persistence), decision: Decision | undefined = story.decision;
   return (host, file) => {
-    const counters = saved.counters, bondedFeat = riding === null ? mountSessionOf(product.shardfile)?.session.naming.bondedFeat ?? null : v.parse(ClientRidingSessionSchema, riding).naming.bondedFeat;
+    const counters = saved.counters, bondedFeat = mountSessionOf(product.shardfile)?.session.naming.bondedFeat ?? null;
     const defs = story.chapters.map(id => { const row = shard.quests.quests.find(entry => entry.id === id); if (row === undefined) throw new Error(`Undeclared chapter ${id}`); return questDef(row); });
     const declared = new Set(shard.quests.flags), books = questBooks(host), routes = actRoutes(host);
     const facts = new Map(shard.quests.quests.flatMap(row => row.onComplete?.fact === undefined ? [] : [[row.id, row.onComplete.fact] as const]));
@@ -256,7 +255,7 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
       }
     }, adapter);
     host.scope.onDispose(clearSeats);
-    // SS3b: `state.records`' (or `state.adventure`'s) server half: the same saved-record rows, each player's feat counts and bond kept as
+    // SS3b: `state.records`' server half: the same saved-record rows, each player's feat counts and bond kept as
     // their own book's flags (saved with the room), where the page keeps one device's records
     if (counters !== undefined || saved.bond !== undefined) registerInstalled(host, 'saves');
     return true;

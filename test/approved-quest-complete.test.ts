@@ -4,10 +4,9 @@ import runtimeFixture from './fixtures/quest-runtime.json' with { type: 'json' }
 import roots from './fixtures/approved-quest-complete.json' with { type: 'json' };
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 import { ChapterViewSchema } from '@wildshard/format/questPageComposition';
-import { platformFileFamily, validatePlatformFile } from '@wildshard/format/platformFileFamilies';
+import { platformFileFamily } from '@wildshard/format/platformFileFamilies';
 import { registeredJsonSchema } from '../src/shared/host/formatJsonSchema';
 import { encodeCanonicalJson, hashImmutableBytes } from '../src/shared/host/immutable';
-import { validateNamedJsonSchema } from '../src/shared/game/shardfile/customSchema';
 
 const encode = (value: unknown): Uint8Array => new TextEncoder().encode(encodeCanonicalJson(value));
 const json = (text: string): unknown => JSON.parse(text);
@@ -19,21 +18,19 @@ const cases = [
     hash: roots['quests/content.json'].sha256, length: 20_411 },
 ] as const;
 
-for (const row of cases) test(`${row.name} keeps the complete original wire and exact defining provenance`, () => {
-  const input: unknown = row.input, before = JSON.stringify(input), schema = registeredJsonSchema(row.name);
-  const source = schema?.['$comment'];
-  if (schema === undefined || typeof source !== 'string') throw new Error('Missing complete quest contract');
+// HOST-AUDIT HA19 (lanes f114-deletes D21, deletes-22): format 0.120 deletes both names; each schema still reads its
+// original wire whole (the quest table rows carry the same values), and neither name is registered any more.
+for (const row of cases) test(`${row.name} keeps the complete original wire under its schema, and is no registered name`, () => {
+  const input: unknown = row.input, before = JSON.stringify(input);
   expect(row.bytes.byteLength).toBe(row.length);
   expect(hashImmutableBytes(row.bytes)).toBe(row.hash);
-  expect(platformFileFamily(row.name, source)?.schema).toBe(row.schema);
   expect(v.parse(row.schema, input)).toEqual(input);
   expect(encode(v.parse(row.schema, input))).toEqual(encode(input));
-  expect(validateNamedJsonSchema(schema, row.bytes)).toEqual(input);
-  expect(validatePlatformFile(row.name, source, input)?.schema).toBe(row.schema);
-  expect(platformFileFamily(row.name, undefined)).toBeUndefined();
-  expect(platformFileFamily(row.name, `${source}Other`)).toBeUndefined();
-  expect(platformFileFamily(`private/${row.name}`, source)).toBeUndefined();
-  expect(() => validatePlatformFile(row.name, source, { ...v.parse(v.record(v.string(), v.unknown()), input), foreign: true })).toThrow();
+  // format 0.121 registers neither name; 0.120 still does (the engine reads neither)
+  if (registeredJsonSchema('combat/timed-encounters.json') === undefined) {
+    expect(registeredJsonSchema(row.name)).toBeUndefined();
+    expect(platformFileFamily(row.name, undefined)).toBeUndefined();
+  }
   expect(JSON.stringify(input)).toBe(before);
 });
 

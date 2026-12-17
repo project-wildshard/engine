@@ -1,3 +1,4 @@
+import type { StandHostRow } from '../../../shared/game/shardfile/encounterStands';
 import { pageStateOf } from '../../../shared/game/shardfile/runtimeState';
 import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { rangedLoadout } from '../../../shared/game/shardfile/heldItems';
@@ -15,7 +16,7 @@ import { waveHeight } from '@wildshard/engine/world/waves';
 import { parseAchievementCounterData } from '@wildshard/format/achievementCounters';
 import { parseChapterDirector } from '@wildshard/format/chapterDirector';
 import { parseBarterEconomy } from '@wildshard/format/lootEconomy';
-import type { NativeAssemblyFeature, NativeAssemblyPlan, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
+import type { NativeAssemblyFeature as PlanFeature, NativeAssemblyPlan, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { RuntimeEncounter } from './runtimeCreatures';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
@@ -46,7 +47,7 @@ import { installPopulationEnvironment } from '../population/environment';
 import { installNativeCollision } from '../population/nativeBake';
 import { NativeWildEnvironment } from '../population/nativeManager';
 import type { brainHuntTrampleLaw, HuntTrampleLaw } from '../population/huntTrample';
-import { rowEnvironmentLaw, standingEnvironmentLaw, type brainEnvironmentLaw, type EnvironmentLaw } from '../population/environmentBrain';
+import { standingEnvironmentLaw, type brainEnvironmentLaw, type EnvironmentLaw } from '../population/environmentBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installPopulationRoster } from '../population/roster';
 import { declaredBossProgram, declaredRosterPopulation } from '../population/declaredNative';
@@ -62,17 +63,16 @@ import { eliteDrops } from '../quest/eliteDrops';
 import { installQuestKillSteps } from '../quest/killSteps';
 import { declaredQuestBodies } from '../quest/declaredQuestBodies';
 import { installNativeChapterDirector } from '../quest/nativeChapter';
-import { tableServer, tableServerChapter, withServerParts } from '../../../shared/game/quest/tableServer';
+import { tableServer, tableServerChapter, withServerParts, type QuestTableOwnRow } from '../../../shared/game/quest/tableServer';
 import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
 import { readNativeQuestSecret } from '../quest/nativeSecret';
 import { installNativeBootRoster, installNativePopulationHunt, type NativePopulationBootRows } from '../riding/nativePopulation';
 import { installNativeTaming, type NativeTamingRows } from '../riding/nativeTaming';
-import { prepareNativeStealth, retireNativeStealth } from '../stealth/nativeStealth';
+import { retireNativeStealth } from '../stealth/nativeStealth';
 import { arenaEntryBrain, installArenaEntry, prepareArenaBody } from '../boss/arenaRoomEntry';
 import { readEncounterPoses, readTamingPoses } from '../population/encounterBook';
 import { parseGrappleProfile } from '@wildshard/format/grapple';
 import { tagOf } from '@wildshard/engine/physics/surface';
-import { installTrampleTrail } from '../../../shared/game/systems/looks/trampleField';
 import { installWeatherContinuation, type NativeWeatherWorld } from '../weather/continuation';
 import { nativeWeatherBundle, type WeatherReactions } from '../weather/reactions';
 import { nativeDecisionAuthority, nativeDecisions } from './borrowedDecisions';
@@ -83,6 +83,14 @@ import { registerInstalled } from './installedSides';
 import { hostWaterClock } from './declaredClimate';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+/** HOST-AUDIT HA19 (lane deletes-22): a host row as the assembly stands it: the native plan's, or one of the quest table's
+ *  own (the chapter and the kill steps, which format 0.120 no longer names). */
+// HOST-AUDIT HA18 (lane enc-home, D32): the fight hosts a `combat/encounters` row's stand stands
+export type NativeAssemblyFeature = PlanFeature | QuestTableOwnRow | StandHostRow;
+/** The native plan's own rows: a plan file holds only these. */
+export function isPlanFeature(row: NativeAssemblyFeature): row is PlanFeature { return row.host !== 'quest.chapter' && row.host !== 'quest.kill-steps'; }
+/** A native plan as the assembly stands it: its rows may include the quest table's own. */
+export type StandingPlan = Omit<NativeAssemblyPlan, 'features'> & { features: NativeAssemblyFeature[] };
 
 /** HOST-AUDIT HA12/HA13 (HD39): the placed pieces the shard's pages leave out of the one collider set, as the page leaves them. */
 function uncollidedPieces(product: ShardFolder): ReadonlySet<string> {
@@ -181,7 +189,7 @@ function bindLoadout<C extends NativeAssemblyContext>(run: AssemblyRun<C>, polic
 }
 
 
-async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<NativeAssemblyFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
+async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<PlanFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product } = at, shard = product.shardfile, read = <T>(input: Parameters<typeof readAssemblyInput>[1]): Promise<T> => readAssemblyInput<T>(product, input);
   const counters = parseAchievementCounterData(await read(row.counters)), content = row.document === undefined ? undefined : parse(QuestRuntimeDocumentSchema, await read(row.document));
   // HOST-AUDIT HA19 (0.116): `placed` spots are the quest table's rows at their `world/tags` points
@@ -208,7 +216,7 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
     flags: feats.map(feat => counters.flags.find(flag => flag.id === feat.id) ?? { id: feat.id, method: 'count', value: { constant: 0 } }) });
   const props = row.props === undefined ? undefined : await read<unknown>(row.props);
   const trades = row.barter === true ? parseBarterEconomy(need(shard.rows.loot[0], 'Missing barter row').economy).exchange : undefined;
-  const secret = content === undefined && row.steps === undefined ? undefined : await readNativeQuestSecret(product);
+  const secret = content === undefined && row.steps === undefined ? undefined : readNativeQuestSecret(product);
   return run => { registerInstalled(run.host, 'questComposition'); run.quest = installNativeQuestComposition(run.host, { source: shard, table, rows, spots: row.readSpots === true ? readNativeQuestSpots(spots) : spots, counters: native,
     ...(steps === undefined ? {} : { steps }), ...(stepDecision === undefined ? {} : { stepDecision }), ...(deaths === undefined ? {} : { deaths }), ...(readings === undefined ? {} : { readings }), ...(lead === undefined ? {} : { lead }),
     ...(contracts === undefined ? {} : { contracts: ownContractCatalogue(contracts, run.host.scope) }), ...(trades === undefined ? {} : { trades }), ...(director === undefined ? {} : { director }),
@@ -224,15 +232,9 @@ export function nativeEliteCore(host: SimHost, conditions: NativeEliteConditions
   drops.bind(core);
   return core;
 }
-/** HOST-AUDIT HA17 (lane ha17-9): the elite roster's reads and settings, the `riding.elites` row's four fields. */
+/** HOST-AUDIT HA17 (lane ha17-9): the elite roster's reads and settings, the plan's `elites` (format 0.119; the deleted
+ *  `riding.elites` row's four fields). */
 export type PlannedElites = NonNullable<NativeAssemblyPlan['elites']>;
-/** HOST-AUDIT HA17 (lane ha17-9): the elite roster a world stands: the plan's `elites` (format 0.119), else the
- *  `riding.elites` row's fields; none without either. */
-export function plannedElites(plan: Pick<NativeAssemblyPlan, 'elites' | 'features'>): PlannedElites | undefined {
-  if (plan.elites !== undefined) return plan.elites;
-  const row = plan.features.find(feature => feature.host === 'riding.elites');
-  return row?.host === 'riding.elites' ? row : undefined;
-}
 async function prepareRidingElites<C extends NativeAssemblyContext>(row: PlannedElites, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const rows = await readAssemblyInput(at.product, row.rows), [swipe, pounce, bite] = await readAssemblyInput<readonly Parameters<typeof strikeFromData>[0][]>(at.product, row.strikes);
   return run => {
@@ -247,7 +249,7 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Planned
   };
 }
 /** The roster's readiness, once the fights and taming stand: it binds the population and the bond, and starts the roster
- *  (a restored room keeps its saved state). The `riding.elites-ready` row's step, or the plan's `elites`' (lane ha17-9). */
+ *  (a restored room keeps its saved state). The plan's `elites`' step, where the deleted `riding.elites-ready` stood. */
 function standEliteReadiness<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Step<C> {
   return run => {
     const elites = need(run.nativeElites, 'Native elites are not installed');
@@ -264,51 +266,65 @@ export async function prepareDeclaredElites<C extends NativeAssemblyContext>(at:
 }
 /** HOST-AUDIT D steps: hosts a generic row replaced, each with its refusal. The engine drops a deleted host's installer
  *  first and refuses the name at load; the format deletes the literal at the pin that follows. */
+/** HOST-AUDIT HA17 (lane ha15-6): the roster's row is the engine's own, placed when the boot rows carry `roster`; the
+ *  format names no such row (its delete), so it is typed here and installed by `prepareAssemblyFeature` by name. */
+export const ROSTER_ROW = { host: 'riding.roster' } as unknown as NativeAssemblyFeature;
+export function isRosterRow(row: { readonly host: string }): boolean { return row.host === 'riding.roster'; }
 export const DELETED_HOSTS = {
   'quest.body-scripts': 'deleted (HOST-AUDIT HA19): shard-bound body scripts stand from `sim/bodies` and `sim/scripts` alone',
   'riding.mounted': 'deleted (HOST-AUDIT HA17): a species row\'s `mount` rides, the declared mount',
+  'riding.hunt': 'deleted (HOST-AUDIT HA17): the plan\'s `hunt` stands the population, its trample the plan\'s brain',
+  'riding.trample': 'deleted (HOST-AUDIT HA17): the player\'s trail stands from the page\'s painted grass trail rows',
+  'riding.environment': 'deleted (HOST-AUDIT HA17): the plan\'s `environment` brain answers the wind and the grass the senses see',
+  'riding.groups': 'deleted (HOST-AUDIT HA17): the plan\'s `groups` runner stands the native group rows',
+  'riding.elites': 'deleted (HOST-AUDIT HA17): the plan\'s `elites` stands the roster from the same rows, strikes and conditions',
+  'riding.elites-ready': 'deleted (HOST-AUDIT HA17): the plan\'s `elites` stands the roster\'s readiness after the fights and taming',
 } as const;
 /** Whether a feature names a deleted host. A plain test, not a type guard: format 0.113 dropped both literals, so a
  *  guard would narrow to `never`. */
 export function deletedHost(row: NativeAssemblyFeature): boolean { return Object.hasOwn(DELETED_HOSTS, row.host); }
+/** A row with the deleted hosts (and the engine's own roster) out of its `host`: format 0.120 still names them, some in
+ *  a union with live ones; 0.121 names none, and its rows stand as they are. */
+type LiveRow<T> = T extends { readonly host: infer H } ? [Extract<H, keyof typeof DELETED_HOSTS | 'riding.roster'>] extends [never] ? T
+  : Omit<T, 'host'> & { readonly host: Exclude<H, keyof typeof DELETED_HOSTS | 'riding.roster'> } : T;
+/** `row` as a live row, once `deletedHost` and `isRosterRow` have turned it away. */
+function liveRow<T extends { readonly host: string }>(row: T): LiveRow<T> { return row as never; }
 /** HOST-AUDIT HA17 (lane ha17-5): the environment stands with its law (the host row's, the plan's brain's, or a lent one,
  *  environmentBrain.ts) over the field's grass, its senses the boot's admission. */
 function standEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, law: (run: AssemblyRun<C>) => EnvironmentLaw): Step<C> {
   return run => { const { grass } = fieldOf(at); run.wild = new NativeWildEnvironment(grass.field, grass.trample, standingEnvironmentLaw(() => law(run)), ReturnProgram.native(run.host, bootOf(at).admission)); };
 }
-/** HOST-AUDIT HA17 (lane ha17-5): a native world whose plan names no `riding.environment` row stands its environment from
- *  the plan's brain (format 0.118 `environment`, a program row the zone's module answers), where the host stood.
- *  The brain's law comes from nativeAssembly.ts, which always loads it: a plan-top step is shared, no host's root. */
+/** HOST-AUDIT HA17 (lane ha17-5): a native world stands its environment from the plan's brain (format 0.118 `environment`,
+ *  a program row the zone's module answers), where the deleted host stood. The brain's law comes from nativeAssembly.ts,
+ *  which always loads it: a plan-top step is shared, no host's root. */
 export async function prepareDeclaredEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, brain: typeof brainEnvironmentLaw): Promise<Step<C> | null> {
   const declared = at.plan.environment;
   if (declared === undefined) return null;
   const program: unknown = await readAssemblyInput(at.product, declared);
   return standEnvironment(at, run => brain(ReturnProgram.native(run.host, program)));
 }
-/** HOST-AUDIT HA17 (lane ha17-6): the native groups stand from their rows over the world's grid and environment, by the
- *  `riding.groups` row or the plan's runner (declaredGroupsStep.ts). */
+/** HOST-AUDIT HA17 (lane ha17-6): the native groups stand from their rows over the world's grid and environment. */
 function standGroups<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, input: unknown): Step<C> {
   return run => { run.groups = installNativeGroupRows(run.host, input, need(at.grid, 'Native groups need their grid'), need(run.wild, 'Native groups need their environment')); };
 }
-/** HOST-AUDIT HA17 (lane ha17-6): a native world whose plan names no `riding.groups` row stands its groups from the plan's
- *  runner (format 0.118 `groups`, the same rows), where the host stood. A lent runner's law reads the rows first. */
-export async function prepareDeclaredGroups<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, read: NativeAssemblyPlan['groups'],
-  law: (rows: unknown) => unknown = rows => rows): Promise<Step<C> | null> {
+/** HOST-AUDIT HA17 (lane ha17-6): a native world stands its groups from the plan's runner (format 0.118 `groups`, the
+ *  native group rows), where the deleted `riding.groups` host stood. */
+export async function prepareDeclaredGroups<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, read: NativeAssemblyPlan['groups']): Promise<Step<C> | null> {
   if (read === undefined) return null;
-  return standGroups(at, law(await readAssemblyInput(at.product, read)));
+  return standGroups(at, await readAssemblyInput(at.product, read));
 }
 type HuntConfig = Parameters<typeof installNativePopulationHunt>[1]['config'];
 /** HOST-AUDIT HA17 (lane ha17-8): the hunt stands over the roster's bodies from its config, its bodies' trample by the
- *  law given (the plan's brain), else the frame's own loop (the `riding.hunt` host's). */
-function standHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, config: HuntConfig, trample?: (run: AssemblyRun<C>) => HuntTrampleLaw): Step<C> {
+ *  plan's brain. */
+function standHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, config: HuntConfig, trample: (run: AssemblyRun<C>) => HuntTrampleLaw): Step<C> {
   const shard = at.product.shardfile;
   return run => { const roster = need(run.roster, 'Native hunt needs its roster'); run.creatures = installNativePopulationHunt(run.host, { boot: bootOf(at), elites: need(run.bindings, 'Native hunt needs its bindings'), bodies: roster.bodies, herds: roster.herds, nav: at.nav, stream: roster.stream, wildStream: roster.wildStream,
     bake: (at.bake as unknown) as Parameters<typeof installNativePopulationHunt>[1]['bake'], spawnY: shard.spawn.y, config, field: fieldOf(at), ...(at.ports.pastureCues === undefined ? {} : { pastureCues: at.ports.pastureCues }), ...(run.context.snapshot === undefined ? {} : { snapshot: run.context.snapshot }),
-    ...(trample === undefined ? {} : { trample: () => trample(run) }) }); };
+    trample: () => trample(run) }); };
 }
-/** HOST-AUDIT HA17 (lane ha17-8): a native world whose plan names no `riding.hunt` row stands its hunt from the plan's
- *  `hunt` (format 0.118): the config the row read, and the program row whose module answers the trample (huntTrample.ts).
- *  The trample law comes from nativeAssembly.ts, as the environment brain's does. */
+/** HOST-AUDIT HA17 (lane ha17-8): a native world stands its hunt from the plan's `hunt` (format 0.118), where the deleted
+ *  `riding.hunt` host stood: its config, and the program row whose module answers the trample (huntTrample.ts). The
+ *  trample law comes from nativeAssembly.ts, as the environment brain's does. */
 export async function prepareDeclaredHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, brain: typeof brainHuntTrampleLaw): Promise<Step<C> | null> {
   const declared = at.plan.hunt;
   if (declared === undefined) return null;
@@ -316,19 +332,18 @@ export async function prepareDeclaredHunt<C extends NativeAssemblyContext>(at: A
   return standHunt(at, config, run => brain(ReturnProgram.native(run.host, program)));
 }
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
-export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
+export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(planRow: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
-  if (deletedHost(row)) { const host = (row as { readonly host: string }).host; throw new Error(`A native world names ${host}, ${DELETED_HOSTS[host as keyof typeof DELETED_HOSTS]}`); }
-  switch (row.host) {
-    case 'riding.roster': return run => {
+  if (deletedHost(planRow)) { const host = (planRow as { readonly host: string }).host; throw new Error(`A native world names ${host}, ${DELETED_HOSTS[host as keyof typeof DELETED_HOSTS]}`); }
+  // HA17: the format half of the delete (0.121) names no deleted host; 0.120 still does, so the type drops them (and the
+  // engine's own roster row, stood below)
+  const row = liveRow(planRow);
+  // HOST-AUDIT HA17 (lane ha15-6): the engine's own roster row (nativeAssembly.ts ROSTER_ROW); the format names none
+  if (isRosterRow(row)) return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
       run.roster = installNativeBootRoster(run.host, { boot: bootOf(at), bake: bake as Parameters<typeof installNativeBootRoster>[1]['bake'], spawnY: shard.spawn.y, clock: { phase: dayOf(run).dayPhase, storm: false }, elites: run.bindings, field, declared: at.declaredRoster });
-    };
-    case 'riding.trample': { const { id, radius, strength, speedLimit } = row; return run => { installTrampleTrail(run.host, fieldOf(at).grass.trample, { id, radius, strength, speedLimit }); }; }
-    case 'riding.environment': return standEnvironment(at, () => rowEnvironmentLaw({ wind: row.wind, flatten: row.flatten }));
-    case 'riding.groups': return standGroups(at, await readAssemblyInput(product, row.rows));
-    case 'riding.elites': return prepareRidingElites(row, at);
-    case 'riding.hunt': return standHunt(at, await readAssemblyInput(product, row.config));
+  };
+  switch (row.host) {
     case 'boss.arena': {
       const input = await readAssemblyInput<unknown>(product, { file: row.file }), spec = await prepareArenaBody(product, row.body);
       const poses = at.ports.room === true ? await readEncounterPoses(product, [row.body.kind]) : undefined, brain = arenaEntryBrain(product, input);
@@ -336,22 +351,19 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
         grantItem: at.ports.grantItem(run.context), snapshot: run.context.snapshot }); registerInstalled(run.host, 'arenaRoom'); } };
     }
     case 'held.arms': {
-      const arms = await prepareHeldArms(product, { ...row, weather: await readAssemblyInput<unknown>(product, row.weather) }), stealth = prepareNativeStealth(product);
+      const arms = await prepareHeldArms(product, { ...row, weather: await readAssemblyInput<unknown>(product, row.weather) });
       return run => { if (run.context.room === true) { installCombatMotion(run.host, run.context, row.speed); const tick = at.ports.heldTick(run.context);
         arms(run.host, { combat: combatOf(run), room: true, tick });
-        // SS4: the sneak shot the page doubles, decided here from each player's own Hidden state. Installed after the arms so
-        // exportSeats keeps its indexes; a shot therefore reads the state one tick old, where the page reads the same frame's.
         // SS3: the held arms own the room's equip swap, the server half of the page's catalogue kit
         registerInstalled(run.host, 'heldArms'); registerInstalled(run.host, 'loadout');
-        if (stealth !== null) { stealth(run.host, { tick, groups: run.groups }); registerInstalled(run.host, 'stealth'); }
-        // HOST-AUDIT HA29: a room saved before the senses port restores whole; only the old stealth seats retire
-        else if (run.context.snapshot !== undefined) retireNativeStealth(run.host, run.context.snapshot, product); } };
+        // HOST-AUDIT HA29, HA20: a room saved before the senses port restores whole; only the old stealth seats retire
+        if (run.context.snapshot !== undefined) retireNativeStealth(run.host, run.context.snapshot, product); } };
     }
     case 'encounter.patrol': {
       if (at.ports.room !== true) return () => undefined;
       const external = await readAssemblyInput<readonly unknown[]>(product, row.external), patrol = await preparePatrol(product, { ...row, external }), slots = await prepareSlots(product, row);
       // HOST-AUDIT HA17 (lane ha17-9): the roster's rows, the plan's `elites` or the row's
-      const elites = plannedElites(at.plan);
+      const elites = at.plan.elites;
       const roster = elites === undefined ? undefined : await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: CaptainKnock }[] }>(product, elites.rows), kernels = roster?.kernels ?? [];
       const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown, roster);
       return run => {
@@ -392,12 +404,11 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       };
     }
     case 'riding.taming': {
-      // HOST-AUDIT HA17: without its own poses file, the tamed kinds' joints are the look book's (readTamingPoses)
+      // HOST-AUDIT HA17: the tamed kinds' joints are the look book's (readTamingPoses); `sim/taming-poses` is deleted
       const input = await readAssemblyInput<{ readonly kinds?: readonly string[] }>(product, row.rows), poseProgram = await readAssemblyInput(product, row.pose);
-      const poses = 'file' in row.poses && !product.hasFile(row.poses.file) ? await readTamingPoses(product, input.kinds ?? []) : await readAssemblyInput<NativeTamingRows['poses']>(product, row.poses);
+      const poses = await readTamingPoses(product, input.kinds ?? []);
       return run => { const boot = bootOf(at); run.taming = installNativeTaming(run.host, { commands: at.ports.tamingCommands(run.context) }, { ...input, programs: boot.riding, rest: boot.rest, poses, poseProgram } as NativeTamingRows); };
     }
-    case 'riding.elites-ready': return standEliteReadiness(at);
     // HOST-AUDIT HA15: the decisions read the bodies the sim stands, a camp's included (a shard of rows keeps its own)
     case 'decisions': return run => { nativeDecisionAuthority(declaresCamps(shard) ? campedShard(shard) : shard, assets, run.host); };
     case 'commands': return run => { run.input = at.ports.bindCommands(run.context, run.host); };

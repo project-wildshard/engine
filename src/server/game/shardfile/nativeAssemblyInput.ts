@@ -10,7 +10,8 @@ import type { NativeEliteBindings } from '../elites/eliteRoster';
 import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import type { BakedGrid } from '@wildshard/format/bakedTerrainBytes';
-import type { NativeAssemblyPlan, NativeAssemblyRead } from '@wildshard/format/nativeAssembly';
+import type { NativeAssemblyRead } from '@wildshard/format/nativeAssembly';
+import type { StandingPlan } from './nativeAssemblyHosts';
 import type { NativeCombatFrame } from '../weapons/nativeItems';
 import type { NativePopulationField } from '../population/environment';
 import type { PastureCues } from '../../../shared/game/riding/pastureCues';
@@ -63,7 +64,7 @@ export async function readAssemblyInput<T>(product: ShardFolder, read: NativeAss
 export interface AssemblyGround { readonly grid: BakedGrid | null; readonly samplers: ReturnType<typeof bakedSamplers> | null; readonly heightAt: (x: number, z: number) => number }
 /** Everything the plan's hosts share: read once, before any host is touched. */
 export interface AssemblyPrepared<C extends NativeAssemblyContext> extends AssemblyGround {
-  readonly product: ShardFolder; readonly assets: ReadonlyMap<string, Uint8Array>; readonly ports: NativeAssemblyPorts<C>; readonly plan: NativeAssemblyPlan;
+  readonly product: ShardFolder; readonly assets: ReadonlyMap<string, Uint8Array>; readonly ports: NativeAssemblyPorts<C>; readonly plan: StandingPlan;
   readonly bake: NativeCollisionBake & Readonly<Record<string, unknown>>; readonly nav: ReturnType<typeof readNavmesh>;
   readonly boot: unknown; readonly declaredRoster: ReturnType<typeof declaredBootSpawns>;
   readonly field: NativePopulationField | null; readonly world: unknown; readonly pond: { readonly file: string; readonly bytes: Uint8Array } | null; readonly wet: { readonly file: string; readonly bytes: Uint8Array } | undefined;

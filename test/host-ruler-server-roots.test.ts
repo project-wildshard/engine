@@ -31,10 +31,8 @@ describe('nativeAssemblyHosts.ts read statically', () => {
       { module: 'src/shared/engine/world/water/declared.ts', bindings: ['declaredWaterBody'] },
       { module: 'src/shared/engine/world/waves.ts', bindings: ['waveHeight'] },
     ].sort((a, b) => a.module.localeCompare(b.module)));
-    // riding.elites calls prepareRidingElites -> nativeEliteCore -> eliteDrops; installGroundBoss appears only in a type.
-    const elites = table.hosts.get('riding.elites')?.roots.flatMap(row => row.bindings) ?? [];
-    expect(elites).toEqual(expect.arrayContaining(['NativeEliteRoster', 'eliteDrops', 'EliteCore', 'pageStateOf', 'strikeFromData']));
-    expect(elites).not.toContain('installGroundBoss');
+    // HOST-AUDIT HA17 (lane ha17-9): riding.elites is deleted; the plan's `elites` stands the roster, no case does
+    expect(table.hosts.has('riding.elites')).toBe(false);
     // nativeAssembly.ts reads the patrol's intake only when encounter.patrol is declared.
     expect(table.hosts.get('encounter.patrol')?.roots.flatMap(row => row.bindings)).toEqual(expect.arrayContaining(['readPatrolIntake', 'withEncounters']));
     expect(table.shared.flatMap(row => row.bindings)).not.toContain('readPatrolIntake');

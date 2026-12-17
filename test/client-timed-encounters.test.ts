@@ -31,7 +31,7 @@ import { emptyShardfile } from '../src/shared/host/author';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { withWeatherWitness } from './fixtures/weatherInlineWitness';
 
-const input = {kind: 'timed.encounters', owner: 'quarry.watch', file: 'combat/timed-encounters.json', draws: 'quarry.draws', species: 'quarry.species', guest: 'guardian', weather: 'quarry.weather',
+const input = {kind: 'timed.encounters', owner: 'quarry.watch', file: 'combat/schedules/quarry.json', draws: 'quarry.draws', species: 'quarry.species', guest: 'guardian', weather: 'quarry.weather',
   figures: {rider: 'quarry.guard', captain: 'quarry.captain', storm: 'rider'}};
 /** The balbal's return modules, lent as Nalati's kit lends them before its night installs (clientReturnModules.ts). */
 async function lendGuestModules(scope: Scope): Promise<void> {

@@ -10,7 +10,7 @@ import { NATIVE_ASSEMBLY_FILE, parseNativeAssembly, type NativeAssemblyFeature }
 import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
 import { outputDescriptor } from '../../src/shared/game/shardfile/outputDescriptor';
-import { tableQuestHosts } from '../../src/shared/game/quest/tableServer';
+import { isQuestTableOwnRow, tableQuestHosts } from '../../src/shared/game/quest/tableServer';
 import { fightHostRows } from './fightRows';
 import { serverInputFiles } from '../../src/shared/game/shardfile/serverSkinRigs';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
@@ -55,13 +55,14 @@ export function rewritten(fixture: Shipped, features: readonly NativeAssemblyFea
 export function hostRows(fixture: Shipped): readonly NativeAssemblyFeature[] {
   if (shipsPlanFile(fixture.product)) return fixture.plan.features;
   const product = fixture.product as unknown as { has(name: string): boolean; section(name: string): { hosts: NativeAssemblyFeature[] } };
-  const table = product.has('quests/quests') ? tableQuestHosts(product.section('quests/quests')) ?? [] : [];
-  const fights = FIGHTS.some(name => product.has(name)) ? [] : fightHostRows(product);
-  // the rows as nativeAssembly.ts's sectionHostRows parses them
-  const stood = [...table, ...fights];
-  const rows = stood.length === 0 ? [] : parseNativeAssembly({ kind: 'native-assembly', level: { speed: 1, ground: { size: 1, height: 0 } },
-    terrain: { kind: 'flat' }, navigation: 'shard', entries: {}, features: stood }).features;
-  return [...FAMILY.flatMap(([name]) => product.has(name) ? product.section(name).hosts : []), ...rows];
+  // the table's format rows (the chapter and kill steps, the engine's own rows since D29, are not format rows)
+  const table = product.has('quests/quests') ? (tableQuestHosts(product.section('quests/quests')) ?? []).filter(row => !isQuestTableOwnRow(row)) : [];
+  // the rows as nativeAssembly.ts's sectionHostRows parses them; D32: the fight rows are its encounters' stands, the
+  // engine's own rows (format 0.121 names none of the four hosts), so no plan parse reads them
+  const rows = table.length === 0 ? [] : parseNativeAssembly({ kind: 'native-assembly', level: { speed: 1, ground: { size: 1, height: 0 } },
+    terrain: { kind: 'flat' }, navigation: 'shard', entries: {}, features: table }).features;
+  const fights = FIGHTS.some(name => product.has(name)) ? [] : fightHostRows(product) as readonly NativeAssemblyFeature[];
+  return [...FAMILY.flatMap(([name]) => product.has(name) ? product.section(name).hosts : []), ...rows, ...fights];
 }
 const FIGHTS = ['server/boss', 'server/patrol'];
 /** A product that ships no plan file is already the hostless world: it runs, saves and restores tick for tick. */

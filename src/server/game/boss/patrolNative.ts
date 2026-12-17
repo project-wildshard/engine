@@ -77,7 +77,7 @@ export interface PatrolOwnerLaw {
 }
 
 /** The patrol's assembly row, with its readiness rows read. */
-export interface PatrolRow { readonly step: string; readonly rows: string; readonly actors?: string; readonly looks: string; readonly herds: string; readonly external: readonly unknown[] }
+export interface PatrolRow { readonly step: string; readonly rows: string; readonly looks: string; readonly herds: string; readonly external: readonly unknown[] }
 export interface NativePatrol {
   readonly law:PatrolOwnerLaw;
   /** HA18 (0.115): the patrol's brain, when its law runs as one */
@@ -103,11 +103,11 @@ export interface PatrolLoans {
 
 /** Conditional riders borrow the page's exact metadata and packed skeleton
  * dimensions. No body, random draw, model build or generated output is made. */
-export async function readPatrolIntake(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,files:Pick<PatrolRow,'rows'|'actors'>):Promise<EncounterIntake> {
+export async function readPatrolIntake(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,files:Pick<PatrolRow,'rows'>):Promise<EncounterIntake> {
   const timed = v.parse(TimedEncountersSchema, await product.json(files.rows));
   const riders = timed.patrol.actors;
   if (riders === undefined) throw new Error('Patrol has no admitted rider declarations');
-  const intake = await readEncounterIntake(product, [riders.kind], files.actors);
+  const intake = await readEncounterIntake(product, [riders.kind]);
   for (const variant of [riders.variant, riders.leader]) {
     if (!intake.recipes.some(row => row.variant === variant)) throw new Error('Patrol is missing an admitted variant recipe');
   }
@@ -116,7 +116,7 @@ export async function readPatrolIntake(product:Pick<ShardFolder,'json'>&Partial<
 
 /** The real patrol's contact joints and horse overlay, from the same admitted
  * skeleton and pose book the page uses. No geometry or body is manufactured. */
-export async function readPatrolPoses(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,files:Pick<PatrolRow,'rows'|'actors'|'looks'>):Promise<{
+export async function readPatrolPoses(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'>>,files:Pick<PatrolRow,'rows'|'looks'>):Promise<{
   readonly kind:string;
   readonly rows:readonly {readonly kind:string;readonly variant:string;readonly pose:NativeCreaturePoseRecipe}[];
   readonly postPose:(context:AnimalRigContext,wind:{x:number;z:number;strength:number})=>void;
@@ -126,7 +126,7 @@ export async function readPatrolPoses(product:Pick<ShardFolder,'json'>&Partial<P
   if(kind===undefined)throw new Error('Patrol contact pose requires its declared species');
   // HOST-AUDIT HA15 (lane ha15-4): the kind's look and bones from its species row's look book when the row names one
   const refused='Patrol contact pose requires its actual quadruped and overlay';
-  const [entry]=await readKindLooks(product,[kind],files,()=>refused);
+  const [entry]=await readKindLooks(product,[kind],()=>refused);
   const look=entry?.look;
   if(entry===undefined||look===undefined||look.postPose?.envelopes===undefined||look.rig==='custom'
     ||look.animate!==undefined||look.frame!==undefined||look.lift!==undefined)

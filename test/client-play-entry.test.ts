@@ -1,6 +1,7 @@
 // HOST-AUDIT HA20 (lane ha20): `play.entry`, the generic successor of `stealth.entry`. With the senses carrying stealth the
 // old entry only attached the night to the play's animals, entered the ride and told the herd and the ride where a shot
 // landed. The new row does the same, in the same order, with no stealth, bow, melee or frame; a night case included.
+// The old row is deleted here (plan/ha20-delete).
 import { expect, test, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { Scope } from '../src/shared/engine/app/scope';
@@ -35,11 +36,12 @@ const senses = {version: 1, cover: [{id: 'tall', kind: 'field', tags: [], notice
 const product = (sections: [string, unknown][]): ReturnType<typeof createShardFolder> => createShardFolder({slug: 'orchard', revision: 1,
   shardfile: emptyShardfile({slug: 'orchard', name: 'Orchard', author: 'Test', revision: 1, seed: 1}),
   sections: new Map<string, unknown>(sections), files: new Map(), read: () => Promise.reject(new Error('no file read'))});
-const stealthRow: Extract<ClientFeatureRow, {kind: 'stealth.entry'}> = {
+// The deleted row, as an old plan named it (the format no longer types it).
+const stealthRow = {
   kind: 'stealth.entry', owner: 'orchard.stealth', claims: 'orchard.claims', riding: 'orchard.mount', night: 'orchard.night',
   bow: 'reed-bow', melee: 'staff', impactExclusion: 4.5, debugRiding: 'orchard.ride',
   frame: {id: 'orchard.stealth', after: ['orchard.wildlife'], before: ['engine.creatures.update']},
-};
+} as unknown as ClientFeatureRow;
 const playRow: Extract<ClientFeatureRow, {kind: 'play.entry'}> = { kind: 'play.entry', claims: 'orchard.claims', ride: 'orchard.mount',
   animals: ['orchard.night'], landing: { exclusion: 4.5 }, debug: 'orchard.ride' };
 
@@ -69,14 +71,14 @@ async function play(row: ClientFeatureRow): Promise<string[]> {
   } finally { scope.dispose(); pageAir.lastShotT = lastShot; }
 }
 
-test('HA20: the play entry does what the senses shard\'s stealth entry did, in its order, the night included', async () => {
-  const old = await play(stealthRow), now = await play(playRow);
-  expect(old).toEqual(['night:animals', 'enter:claims', 'debug:orchard.ride:ride', 'clock:true', 'disturb:6.5:3', 'ride:6.5:3', 'disturb:7:3', 'ride:7:3']);
-  expect(now).toEqual(old);
+test('HA20: the play entry attaches the night, enters and exposes the ride, and sends a shot\'s clock and landing', async () => {
+  // the log stealth.entry made on a senses shard, before its delete (plan/ha20's test ran both rows)
+  expect(await play(playRow)).toEqual(['night:animals', 'enter:claims', 'debug:orchard.ride:ride', 'clock:true', 'disturb:6.5:3', 'ride:6.5:3', 'disturb:7:3', 'ride:7:3']);
 });
 
-test('HA20: a play entry needs no stealth rows, and a plan naming both entries is refused', async () => {
+test('HA20: a play entry needs no stealth rows, and a plan naming the deleted stealth entry is refused', async () => {
   const { admitClientPlan } = await import('../src/client/game/shardfile/clientPlan');
   expect(() => admitClientPlan({version: 1, features: [playRow]}, product([]))).not.toThrow();
-  expect(() => admitClientPlan({version: 1, features: [stealthRow, playRow]}, product([['actors/senses', senses]]))).toThrow('both enter the ride');
+  // Format 0.121's delete refuses the kind before the engine's retired-kind name can; on 0.120 the engine refuses it.
+  expect(() => admitClientPlan({version: 1, features: [stealthRow]}, product([['actors/senses', senses]]))).toThrow(/Invalid type|stealth\.entry, deleted/u);
 });

@@ -1,12 +1,13 @@
 /** Finite entry bindings over existing room and riding owners. */
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { ShardContext } from '../shard/context';
+import type { ArenaEntryRow } from '../../../shared/game/shardfile/engineFeatureRow';
+import type { MountTamingRow } from '../../../shared/game/riding/mountSession';
 import { clientCosmeticFinishes } from './clientCosmeticFinishes';
 import { entryOwner, presentEntryOwner, publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 
 /** Keep the original room/open encounter, kit and reward model. The finite
  * equipment option lends the installed finish locker and the same claims. */
-export function installArenaRoomEntry(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'arena-room.entry' }>): void {
+export function installArenaRoomEntry(ctx: ShardContext, row: ArenaEntryRow): void {
   if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('Arena entry owner has ended');
   const arena = entryOwner(ctx.scope, 'arena-room', row.owner), claims = entryOwner(ctx.scope, 'claims', row.claims);
   const kit = claims.pageKit(ctx);
@@ -19,7 +20,7 @@ export function installArenaRoomEntry(ctx: ShardContext, row: Extract<ClientFeat
 
 /** Publish only the same mount/taming/view that native play already prepared.
  * The original riding host remains the sole body, clock and save authority. */
-export function installTamingEntry(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'taming.entry' }>): void {
+export function installTamingEntry(ctx: ShardContext, row: MountTamingRow): void {
   const runtime = ctx.game.runtime;
   if (ctx.scope.disposed || ctx.scope.disposing || runtime === undefined) throw new Error('Taming entry owner has ended');
   const ride = entryOwner(ctx.scope, 'riding-view', row.riding);

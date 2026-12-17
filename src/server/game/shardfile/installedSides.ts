@@ -5,7 +5,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 /** Every server key shard-format's SS2 side table (`featureSides`) names for a `both` or `server` kind. */
 export type ServerInstallerKey = 'arenaRoom' | 'collision' | 'fallFloor' | 'harvest' | 'heldArms' | 'heldRanged' | 'keepsakes'
   | 'loadout' | 'melee' | 'movers' | 'places' | 'portalRide' | 'poseViews' | 'questComposition' | 'questHost' | 'ropeDecks' | 'saves' | 'slots'
-  | 'stealth' | 'windElite';
+  | 'windElite';
 
 const installed = new WeakMap<SimHost, Set<ServerInstallerKey>>();
 

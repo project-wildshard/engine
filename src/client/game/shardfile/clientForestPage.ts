@@ -12,7 +12,7 @@ import type { AmbientFlockDraw } from '../ambient/ambientFlock';
 /**
  * G571 client features over a shard's declared forest page (one zone first; client-only):
  *
- * - `world.forest-page` (world): the page's looks, water, posed wildlife looks, the page itself, its optional cave
+ * - `world.scene-page` (world): the page's looks, water, posed wildlife looks, the page itself, its optional cave
  *   (interior at the page-mode texture cap, fx, shell colliders, the cave's cut through the page terrain), the page's
  *   landmarks and props, and both updates on the world update. Lends `forest` and `cave` under the page's own id.
  *   Its play stage adds the cave's ambience spots to the ranged page before weather and life build (their old order).
@@ -44,12 +44,12 @@ import { preloadWaterRipples } from '@wildshard/engine/world/water/ripples';
 import { runtimeLookMaterials } from './runtimeFolder';
 import { timeClientPreparation } from './preparationTiming';
 
-// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row names the same page and calls its cave its `interior`
+// HOST-AUDIT HA12 (ha12-3): the page's row is the generic `world.scene-page`, its cave named `interior`
 /** The generic page row (format 0.118's `world.scene-page`). */
 export type ScenePageRow = Extract<ClientFeatureRow, { kind: 'world.scene-page' }>;
-type ForestPageRow = Extract<ClientFeatureRow, { kind: 'world.forest-page' }> | ScenePageRow;
-/** The page's interior (a cave shell), by either row's word for it. */
-const interiorOf = (row: ForestPageRow): ScenePageRow['interior'] => row.kind === 'world.scene-page' ? row.interior : row.cave;
+type ForestPageRow = ScenePageRow;
+/** The page's interior (a cave shell). */
+const interiorOf = (row: ForestPageRow): ScenePageRow['interior'] => row.interior;
 type PageLifeRow = Extract<ClientFeatureRow, { kind: 'page.life' }>;
 
 /** The platform owners the installers drive (tests pass fakes in; E422: no module mocks). */

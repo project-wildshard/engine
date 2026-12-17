@@ -5,14 +5,6 @@
    "kind": "quest.composition",
    "file": "q.json",
    "id": "q"
-  },
-  {
-   "kind": "debug.expose",
-   "name": "x",
-   "source": {
-    "kind": "runtime-object",
-    "id": "a"
-   }
   }
  ]
 }

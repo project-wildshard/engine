@@ -16,14 +16,13 @@ import { parseActorProjectionV2 } from '@wildshard/format/actorProjectionV2';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
 import { EncounterSitesSchema, TimedEncountersSchema } from '@wildshard/format/encounterRows';
 import { SceneDressingSchema } from '@wildshard/format/sceneDressing';
-import { SpeciesActorsFileSchema } from '@wildshard/format/speciesBookRows';
 import { declaredProjections } from '../../../shared/game/shardfile/declaredProjections';
 import { SlotEncounterLaw, slotAwakeRows, type SlotTell } from '../../../shared/game/boss/slotLaw';
 import { attachNativeCreaturePose, type NativeCreaturePose } from '../../../shared/game/animation/creaturePoses';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { ActorProjectionV2, type ActorProjectionContext } from '../population/actorProjectionV2';
-import { readEncounterIntake, readEncounterPoses, speciesBook } from '../population/encounterBook';
+import { readEncounterIntake, readEncounterPoses } from '../population/encounterBook';
 import type { EncounterIntake } from '../population/encounterIntake';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { heldArmsOf } from '../weapons/nativeHeld';
@@ -39,7 +38,7 @@ const POSED_WITHIN = 140;
 const noTells = (count: number): SlotTell[] => Array.from({ length: count }, () => ({ hide: () => undefined, wedge: () => undefined }));
 
 /** The rows a slot encounter reads. */
-export interface SlotFiles { readonly step: string; readonly rows: string; readonly actors?: string; readonly looks: string }
+export interface SlotFiles { readonly step: string; readonly rows: string; readonly looks: string }
 export interface NativeSlots { readonly law: SlotEncounterLaw<HuntBody, SlotTell>; readonly standing: () => readonly boolean[]; readonly solid: (index: number) => Solid;
   /** A body of this kind that another fight raised: it thinks, poses and saves as the slots' own do. */
   readonly adopt: (body: HuntBody) => void;
@@ -52,9 +51,9 @@ const owners = new WeakMap<SimHost, NativeSlots>();
 export function slotsOf(host: SimHost): NativeSlots | undefined { return owners.get(host); }
 
 /** The slot species' place in the population, when these rows have a slot encounter at all. */
-export async function readSlotIntake(product: Pick<ShardFolder, 'json'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: Pick<SlotFiles, 'rows' | 'actors'>): Promise<EncounterIntake> {
+export async function readSlotIntake(product: Pick<ShardFolder, 'json'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: Pick<SlotFiles, 'rows'>): Promise<EncounterIntake> {
   const timing = v.parse(TimedEncountersSchema, await product.json<unknown>(files.rows)), kind = timing.slots.actors?.kind;
-  return kind === undefined ? { species: [], recipes: [] } : readEncounterIntake(product, [kind], files.actors);
+  return kind === undefined ? { species: [], recipes: [] } : readEncounterIntake(product, [kind]);
 }
 function liveContext(input: unknown): input is ActorProjectionContext<HuntBody> {
   if (typeof input !== 'object' || input === null || !('player' in input) || !(input.player instanceof Vector3)) return false;
@@ -75,13 +74,12 @@ export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section'
   const plan = parseClientPlan(serverPlan(product)), timed = plan.features.find(row => row.kind === 'timed.encounters');
   if (timed?.kind !== 'timed.encounters') throw new Error('Slots require their timed encounter');
   const scenes = v.parse(v.object({ dressing: v.object({ phone: v.string() }) }), product.section('world/scenes'));
-  const [poses, dressing] = await Promise.all([readEncounterPoses(product, [declared.kind], files),
+  const [poses, dressing] = await Promise.all([readEncounterPoses(product, [declared.kind]),
     product.json<unknown>(scenes.dressing.phone).then(input => v.parse(SceneDressingSchema, input))]);
-  // ONE-FORMAT OF30: the guest's declared species row carries its projection; the look book's stays the fallback.
-  // HOST-AUDIT HA15 (lane ha15-5): the species book is opened only for a kind whose row carries none.
+  // ONE-FORMAT OF30: the guest's declared species row carries its projection. HOST-AUDIT HA15 (lane ha15-5): the row
+  // alone; the species book's fallback is deleted.
   const sites = dressing.sites.find(row => row.name === timed.sites)?.rows;
-  const rows = declaredProjections(product.shardfile?.rows.species ?? []).get(declared.kind)
-    ?? v.parse(SpeciesActorsFileSchema, await product.json<unknown>(speciesBook(files))).species.lookBook.rows.find(row => row.metadata.kind === declared.kind)?.projection;
+  const rows = declaredProjections(product.shardfile?.rows.species ?? []).get(declared.kind);
   if (rows === undefined || sites === undefined) throw new Error('Slots are missing their projection or their standing sites');
   const projected = parseActorProjectionV2(rows), { damage } = projected, placed = v.parse(EncounterSitesSchema, sites);
   if (damage === undefined || projected.step === undefined) throw new Error('Slots require their think and damage requests');

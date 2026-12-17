@@ -21,7 +21,7 @@ export interface DeclaredPost { readonly file: string; readonly field: readonly 
 export const LOOK_ROWS: DeclaredPost = Object.freeze({ file: 'look/look', field: Object.freeze(['look']) });
 
 /** The data zone's declared post look, or null when it declares none: the look's own rows when present, else the
- *  manifest's render binding (a `look/post.json` file, before HA7's rows). */
+ *  manifest's render binding (a held row's file, as the jian row's). */
 export function declaredPost(source: Pick<Shardfile, 'manifest'> & { readonly look?: Shardfile['look'] }): DeclaredPost | null {
   if (source.look !== undefined && postLookOf(source.look) !== undefined) return LOOK_ROWS;
   const row: unknown = source.manifest?.bindings.render;

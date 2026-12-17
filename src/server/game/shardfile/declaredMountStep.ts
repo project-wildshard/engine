@@ -21,9 +21,8 @@ export function standsDeclaredMount(shard: Pick<Shardfile, 'rows'>, hosts: reado
 export function prepareDeclaredMount<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Step<C> {
   const { product } = at, shard = product.shardfile, any = product as unknown as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
   const tags = any.has('world/tags') ? any.section('world/tags') : undefined;
-  const plan = any.has('client/plan') ? any.section('client/plan') as { readonly features?: readonly { readonly kind?: unknown }[] } : undefined;
-  // a page riding session predicts the ride: the plan's `riding.session` row, or a species mount's session (HA17)
-  const predicted = plan?.features?.some(row => row.kind === 'riding.session') === true || mountSessionOf(shard) !== null;
+  // a page riding session predicts the ride: a species mount's session (HA17; the plan's `riding.session` kind is deleted)
+  const predicted = mountSessionOf(shard) !== null;
   return run => {
     const camp = (need(at.boot, 'A declared mount requires boot rows') as { readonly mountable?: readonly string[] }).mountable ?? [];
     const mountables = [...camp, ...need(run.creatures, 'A mount needs its creatures').bondedHorseIds()];

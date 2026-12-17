@@ -298,7 +298,7 @@ export function serverRootsFrom(product, table = nativeAssemblyRoots()) {
 }
 
 /** FORMAT-PRUNE FP16, FP21: the sections that hold native host rows, and the world section that replaces the plan file. */
-export const HOST_SECTIONS = Object.freeze(['server/quest', 'server/riding', 'server/boss', 'server/patrol']);
+export const HOST_SECTIONS = Object.freeze(['server/quest', 'server/boss', 'server/patrol']);
 export const WORLD_SECTION = 'server/world';
 /** HOST-AUDIT HA19 (format 0.118): the quest table, whose `servers` row stands the quest family when it carries a frame. */
 export const QUEST_TABLE = 'quests/quests';

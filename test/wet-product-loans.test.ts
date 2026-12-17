@@ -9,7 +9,7 @@ import type {ShardRuntime} from '../src/shared/game/shard/runtime';
 import {createShardFolder} from '../src/shared/game/shardfile/shardFolder';
 import {emptyShardfile} from '../src/shared/host/author';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
-import {parseClientPlan} from '@wildshard/format/clientPlan';
+import type {PageHerdRow} from '../src/shared/game/shardfile/engineFeatureRow';
 import {installClientWildlife} from '../src/client/game/population/wildlifeFeature';
 import { pageAir } from '../src/client/game/population/pageAir';
 import { liveWildlife as frozenWildlife } from './fixtures/livePlains';
@@ -24,8 +24,9 @@ import type {BakedGrid} from '@wildshard/format/bakedTerrainBytes';
 
 const wetFile='world/wet.bin',wetBytes=zlibSync(new Uint8Array(Float32Array.from([0,.5,.6,1]).buffer));
 const pond={type:'f32',count:4,data:{file:'data/geography-pond.bin'}};
-const feature=parseClientPlan({version:1,features:[{kind:'population.wildlife',file:'actors/wildlife.json',
-  crowd:{json:'actors/crowd.json',binary:'actors/crowd.bin'},navSteer:true,frame:{id:'wildlife',after:[],before:[]}}]}).features[0];
+// HOST-AUDIT HA15 (lane ha15-5): the plan kind is deleted; the camps' page herd stands the engine's own row
+const feature:PageHerdRow|undefined={kind:'population.wildlife',file:'actors/populations/wet-loan.json',
+  crowd:{json:'look/crowd-bodies/crowd.json',binary:'look/crowd-bodies/crowd.bin'},navSteer:true,frame:{id:'wildlife',after:[],before:[]}};
 
 function wildlife(owner:Scope,read:()=>Promise<Uint8Array>){
   owner.expose(app,'levelScope',owner);lendNalatiPasture(owner);
@@ -34,7 +35,7 @@ function wildlife(owner:Scope,read:()=>Promise<Uint8Array>){
   const reads:string[]=[],systems=vi.fn<ShardContext['system']>();
   const source=emptyShardfile({slug:'wet-loan',name:'Wet loan',author:'Fixture',revision:1,seed:7});
   const product=createShardFolder({slug:'wet-loan',revision:1,jsonCheck:fixtureJsonCheck,shardfile:source,sections:new Map(),
-    files:new Map([['actors/wildlife.json',fixtureFolderFile('actors/wildlife.json',{hash:'rows',url:'/rows'})],[wetFile,{hash:'wet',url:'/wet'}]]),read:hash=>{
+    files:new Map([['actors/populations/wet-loan.json',fixtureFolderFile('actors/populations/wet-loan.json',{hash:'rows',url:'/rows'})],[wetFile,{hash:'wet',url:'/wet'}]]),read:hash=>{
       reads.push(hash);if(hash==='rows')return Promise.resolve(new TextEncoder().encode(JSON.stringify(rows)));if(hash==='wet')return read();throw new Error('Unexpected product read');
     }});
   const runtime=legacyDouble<ShardRuntime>({hooks:{},world:legacyDouble<NonNullable<ShardRuntime['world']>>({

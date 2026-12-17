@@ -2,10 +2,10 @@
  "version": 1,
  "features": [
   {
-   "kind": "world.meadow"
+   "kind": "world.grass-field"
   },
   {
-   "kind": "world.forest-page"
+   "kind": "world.scene-page"
   },
   {
    "kind": "world.scenes"

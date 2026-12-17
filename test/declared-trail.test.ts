@@ -1,6 +1,6 @@
 // HOST-AUDIT HA17 (lane ha17): the player's trail on a native world's grass field stands from the page's own trail rows
 // (look/post.json's painted grass `view`: `playerRadius` and `trail`), where the `riding.trample` host stood. A plan
-// that still names the host keeps it; a save made under the host's step id restores into the declared trail.
+// naming the host is refused (the delete); a save made under the host's step id restores into the declared trail.
 // oxlint-disable-next-line import/no-nodejs-modules -- Real Rapier bytes.
 import { readFileSync } from 'node:fs';
 import { bindFlatTerrain } from '@wildshard/engine/test/terrain';
@@ -25,9 +25,8 @@ function product(files: Readonly<Record<string, unknown>>, look?: unknown): Shar
     file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files[name]))) } as unknown as ShardFolder;
 }
 
-test('HA17: the declared trail stands beside a roster whose plan names no riding.trample', () => {
-  expect(standsDeclaredTrail(['riding.roster', 'riding.environment'])).toBe(true);
-  expect(standsDeclaredTrail(['riding.roster', 'riding.trample', 'riding.environment'])).toBe(false);
+test('HA17: the declared trail stands beside a roster (riding.trample is deleted)', () => {
+  expect(standsDeclaredTrail(['riding.roster', 'riding.groups'])).toBe(true);
   expect(standsDeclaredTrail(['held.arms'])).toBe(false);
 });
 

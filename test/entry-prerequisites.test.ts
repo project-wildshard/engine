@@ -6,11 +6,12 @@ import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 import * as population from '../src/shared/game/population/wildlifeOwner';
-import { parseClientPlan } from '@wildshard/format/clientPlan';
+import type { PageHerdRow } from '../src/shared/game/shardfile/engineFeatureRow';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
-const row = parseClientPlan({version:1,features:[{kind:'population.wildlife',publish:'wildlife',file:'actors/wildlife.json',
-  crowd:{json:'actors/crowd.json',binary:'actors/crowd.bin'},navSteer:true,frame:{id:'orchard.wildlife',after:[],before:[]}}]}).features[0];
+// HOST-AUDIT HA15 (lane ha15-5): the plan kind is deleted; the camps' page herd stands the engine's own row
+const row: PageHerdRow | undefined = {kind:'population.wildlife',publish:'wildlife',file:'actors/wildlife.json',
+  crowd:{json:'look/crowd-bodies/crowd.json',binary:'look/crowd-bodies/crowd.bin'},navSteer:true,frame:{id:'orchard.wildlife',after:[],before:[]}};
 function context(runtime: ShardRuntime | undefined) {
   const scope = new Scope('declared wildlife prerequisite');
   const game = legacyDouble<ShardContext['game']>({});

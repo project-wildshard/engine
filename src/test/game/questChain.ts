@@ -34,7 +34,7 @@ import { readAssemblyInput } from '../../server/game/shardfile/nativeAssemblyInp
 import { tableQuestHosts } from '../../shared/game/quest/tableServer';
 import { nativeGroundBossObservation } from '../../server/game/boss/native';
 import { prepareServerChapters } from '../../server/game/quest/serverChapters';
-import { CHAPTER_CONTENT, productChapterView } from '../../shared/game/quest/tablePageParts';
+import { productChapterView } from '../../shared/game/quest/tablePageParts';
 import type { HeadlessCommand } from '../../shared/host/tickProtocol';
 import type { NpcDialogueRow } from '@wildshard/format/npcs';
 
@@ -113,10 +113,9 @@ const KitRow = v.object({ id: v.string(), kind: v.string(), opensWhen: v.optiona
 const HostRows = v.object({ interactions: v.object({ rows: v.array(v.object({ id: v.string(), sets: v.array(v.string()), needs: v.optional(v.array(Cond)) })) }),
   observations: v.optional(v.array(v.object({ kind: v.string(), cable: v.optional(v.string()) })), []) });
 
-/** The kit's door rows: the quest table's interactables (format 0.117), else the runtime document's. */
-async function kitGates(product: ShardFolder, table: v.InferOutput<typeof TableQuests>): Promise<ChainSources['gates']> {
-  const rows = table.quests.interactions?.[0]?.rows ?? (product.hasFile('quests/runtime.json')
-    ? v.parse(v.object({ table: v.object({ rows: v.array(v.unknown()) }) }), JSON.parse(new TextDecoder().decode(await product.file('quests/runtime.json')))).table.rows : []);
+/** The kit's door rows: the quest table's interactables (format 0.117; 0.120 deletes the runtime document). */
+function kitGates(table: v.InferOutput<typeof TableQuests>): ChainSources['gates'] {
+  const rows = table.quests.interactions?.[0]?.rows ?? [];
   return rows.flatMap(raw => { const row = v.parse(KitRow, raw); return row.kind === 'door' && row.opensWhen !== undefined ? [{ flag: `open:${row.id}`, needs: row.opensWhen.all ?? [] }] : []; });
 }
 
@@ -127,10 +126,16 @@ const Frame = v.object({ step: v.string(), props: v.optional(v.object({ barrel: 
   acquisition: v.optional(v.object({ id: v.string(), kind: v.string() })), reward: v.optional(v.object({ seen: v.string() })) });
 const XYZ = v.object({ x: v.number(), y: v.number(), z: v.number() });
 const Places = v.object({ rows: v.array(v.object({ id: v.string(), x: v.number(), y: v.number(), z: v.number() })), reward: v.optional(XYZ) });
+/** HOST-AUDIT HA19 (lane gaps): an older product's `server/quest` section. The format's quest-kinds delete unregisters it,
+ *  so it is read by name, untyped; undefined when the product has none (an on build). */
+export function legacyServerQuest(product: Pick<ShardFolder, 'has' | 'section'>): { readonly hosts: readonly Readonly<Record<string, unknown>>[] } | undefined {
+  const name: string = 'server/quest';
+  const has = product.has as (section: string) => boolean, read = product.section as (section: string) => unknown;
+  return has.call(product, name) ? read.call(product, name) as { readonly hosts: readonly Readonly<Record<string, unknown>>[] } : undefined;
+}
 /** The quest family's composition row: the `server/quest` section's, else the one the quest table's frame stands. */
 function compositionRow(product: ShardFolder): { readonly table?: Read; readonly rows: Read; readonly spots: Read; readonly readSpots?: boolean } | undefined {
-  const hosts = product.has('server/quest') ? (product.section('server/quest') as { readonly hosts: readonly Record<string, unknown>[] }).hosts
-    : product.has('quests/quests') ? tableQuestHosts(product.section('quests/quests')) ?? [] : [];
+  const hosts = legacyServerQuest(product)?.hosts ?? (product.has('quests/quests') ? tableQuestHosts(product.section('quests/quests')) ?? [] : []);
   return hosts.find(row => row['host'] === 'quest.composition') as ReturnType<typeof compositionRow>;
 }
 /** HOST-AUDIT HA19 (lane dw-quests-2): what a composition's own reads add: an interaction source's chest contents (raised
@@ -173,7 +178,7 @@ export async function chainSources(product: ShardFolder, host: SimHost): Promise
   const table = v.parse(TableQuests, product.section('quests/quests')), quest = table.quests.quests[0];
   if (quest === undefined) throw new Error('The quest table has no quest');
   const hosted = v.parse(HostRows, product.shardfile.questHost ?? NO_HOST), own = await compositionSources(product), chapters = await chapterSources(product);
-  const kit = await kitGates(product, table), gates = [...kit, ...own.gates.filter(g => !kit.some(k => k.flag === g.flag))];
+  const kit = kitGates(table), gates = [...kit, ...own.gates.filter(g => !kit.some(k => k.flag === g.flag))];
   return { quest, rows: hosted.interactions.rows.map(r => ({ ...r, sets: [...r.sets, ...own.contents.get(r.id) ?? []] })),
     acquisition: own.acquisition, places: own.places, barrel: own.barrel, finale: own.finale, bonds: chapters.bonds, carried: chapters.carried,
     speakers: [...questSpeakers(host).map(s => ({ kind: s.kind, sets: s.npc.dialogue.flatMap(line => line.sets ?? []) })), ...chapters.speakers],
@@ -203,7 +208,7 @@ function questProgress(host: SimHost, product: ShardFolder, flags: { has(flag: s
 }
 /** Whether a product's story is a chapter view (its content file or the table's view row). */
 function productChapterViewSync(product: ShardFolder): boolean {
-  return product.hasFile(CHAPTER_CONTENT) || (product.has('quests/quests') && ((product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly unknown[] } }).quests?.chapterViews?.length ?? 0) > 0);
+  return (product.has('quests/quests') && ((product.section('quests/quests') as { readonly quests?: { readonly chapterViews?: readonly unknown[] } }).quests?.chapterViews?.length ?? 0) > 0);
 }
 
 const EYE = 1.68, NIGHT = 0.95;

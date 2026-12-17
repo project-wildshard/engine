@@ -27,7 +27,6 @@ import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { spawnAbsent } from './declaredSpawnWhen';
 import { hostDay } from './declaredClimate';
-import { registerInstalled } from './installedSides';
 import { bakedWorldField, type WorldFieldSampler } from '../../../shared/game/shardfile/worldFieldSample';
 
 declare module '../../../client/engine/events/maps' {
@@ -155,8 +154,6 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     },
   };
   worlds.set(host, world);
-  // SS3: the senses carry the stealth a `stealth.entry` feature names, its server half included
-  registerInstalled(host, 'stealth');
   lights.set(host, (x, y, z) => {
     const inside = pages.interiorAt(x, y, z);
     return inside !== undefined && !inside.light.sun ? Math.min(1, inside.light.intensity) : PHASE_LIGHT[hostDay(host)?.dayPhase ?? 'day'] ?? 1;

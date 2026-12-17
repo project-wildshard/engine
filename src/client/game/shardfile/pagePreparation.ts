@@ -1,4 +1,4 @@
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 /** Client-only native preparation, with rows instead of author callbacks. */
 import type { WorldRegistry } from '@wildshard/engine/world/registry';
 import { pathRampDescs } from '@wildshard/engine/physics/paths';
@@ -34,7 +34,7 @@ export function installPagePathRamps(registry: WorldRegistry, input: unknown): v
 
 /** Kit begins after every world deck is registered, so the plan's path ramps
  * retain native carrier suppression and the same registry lifetime. */
-export function installClientPathRamps(ctx: ShardContext, feature: ClientFeatureRow): void {
+export function installClientPathRamps(ctx: ShardContext, feature: FeatureRowInput): void {
   if (feature.kind !== 'world.paths' || ctx.scope.disposed) throw new Error('Invalid path ramp feature');
   installPagePathRamps(ctx.app.registry, feature.rows);
 }

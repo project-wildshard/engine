@@ -21,6 +21,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { serializeSimSnapshot, snapshotSimHost, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { legacyServerQuest } from '../src/test/game/questChain';
 
 /** The chapter's wake row names this spawn (`quests/wake-boss.json`); its encounter keeps the wake row's id. */
 const CAPTAIN = 'driftwood.captain', FIGHT = 'boss.captain', DEAD = 'dead:captain', ALTAR = 'used:altar';
@@ -65,12 +66,12 @@ function run(live: NativeHeadlessResident, pool: Shipped['pool'], ticks: number)
 
 test('Driftwood\'s chapter wakes the declared Captain: the fight waits for the altar, his fall files its flag, no reserved body stands', async () => {
   const fixture = await shipped(), shard = declaring(fixture);
-  // HOST-AUDIT HA18 (lane w4-deletes): the chapter wake row is deleted. A pinned Driftwood that still names one (r20, built
-  // before its `unwake` switch) is refused: that is the delete's gate. Its build with `panel` and `unwake` wakes the
-  // Captain on his encounter's own `wake` flag and files `won`, and plays the rest of this proof unchanged.
-  const quest = fixture.product.has('server/quest') ? fixture.product.section('server/quest') as unknown as { readonly hosts: readonly { readonly host: string; readonly wake?: unknown }[] } : undefined;
-  if (quest?.hosts.some(row => row.host === 'quest.chapter' && row.wake !== undefined) === true) {
-    await expect(resident(fixture, shard)).rejects.toThrow('deleted (HOST-AUDIT HA18)');
+  // HOST-AUDIT HA18/HA19 (lanes w4-deletes, deletes-22): the chapter wake row and the `server/quest` section are deleted. A
+  // pinned Driftwood that still writes the section (built before `quests`) is refused: that is the delete's gate. Its
+  // build with `quests` on stands the chapter from the quest table, wakes the Captain on his encounter's own `wake` flag
+  // and files `won`, and plays the rest of this proof unchanged.
+  if (legacyServerQuest(fixture.product) !== undefined) {
+    await expect(resident(fixture, shard)).rejects.toThrow('is deleted (HOST-AUDIT HA19)');
     return;
   }
   const live = await resident(fixture, shard);

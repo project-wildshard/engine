@@ -1,6 +1,6 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- Rapier is a shipped binary.
 import { readFileSync } from 'node:fs';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { NetCommand } from '@wildshard/wire/netCommand';
 import { bossHealthScale, bossTargetCount } from '../src/shared/engine/ai/bossScale';
 import { PhaseEncounter, type PhaseEncounterSpec } from '../src/server/engine/ai/phases';
@@ -15,12 +15,7 @@ import { directLoopback } from '../src/test/engine/netLoopback';
 import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../src/shared/game/elites/eliteSystem';
 import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
-import { NativeEliteKernels } from '../src/server/game/elites/eliteKernels';
-import { nativeKernelOwners } from './fixtures/nativeEliteKernelOwners';
-import { StalkerBrain } from '../src/shared/engine/ai/stalker';
-import * as reach from '../src/shared/engine/ai/reach';
 import { Vector3 } from 'three';
-import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import type { PlayerSim } from '../src/server/engine/sim/playerSim';
 
 // P1-E3.4: bosses and elites serve whoever is there. The lead stands off at the origin while a bot does the fighting, on a
@@ -161,22 +156,4 @@ test('an elite engages a bot at its lair and leashes only when nobody is near', 
     body.position.set(40, 0, 40); bot.position.set(-30, 0, 40); lead.position.set(-30, 0, -30);
     core.update(1 / 60, 0); expect(entry.state).toBe('leash');
   } finally { host.dispose(); }
-});
-
-test('native elite kernels hurt and knock the player nearest the elite', () => {
-  const f = nativeKernelOwners(), canReach = vi.spyOn(reach, 'canReach').mockReturnValue(true), dash = vi.fn();
-  const health = legacyDouble<PlayerSim['health']>({ alive: true }), lead = [...f.host.players.values()][0];
-  if (lead === undefined) throw new Error('No lead');
-  Object.defineProperty(lead, 'health', { value: legacyDouble<PlayerSim['health']>({ alive: true }) }); lead.position.set(90, 0, 90);
-  f.host.players.set('bot:1', legacyDouble<PlayerSim>({ id: 'bot:1', position: new Vector3(0, 0, .5), health, dashAt: dash }));
-  try {
-    const kernels = new NativeEliteKernels(f.rows, f.loans), state = { animal: f.actor, phase2: false, pack: null }, first = f.rows[0];
-    if (first === undefined) throw new Error('Missing native row');
-    const kernel = kernels.create(first.id, state); expect(kernel).toBeInstanceOf(StalkerBrain);
-    kernels.bind(first.id, kernel, state, f.actor);
-    const saved = kernel.snapshot(); if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('Missing native state');
-    kernel.restore({ ...saved, st: 'swipe', hitDone: 0 });
-    f.loans.brains.get(f.actor)?.act(f.actor);
-    expect(f.hit).toHaveBeenCalled(); const [{ target }] = f.hit.mock.calls[0] as [{ target: unknown }]; expect(target).toBe(health);
-  } finally { canReach.mockRestore(); f.scope.dispose(); }
 });

@@ -75,8 +75,6 @@
   "test/name-verbs.test.ts": ["nalati-grasslands"],
   "test/practice-verbs.test.ts": ["nalati-grasslands"],
   "test/world-verbs.test.ts": ["nalati-grasslands"],
-  "test/stealth-verbs.test.ts": ["nalati-grasslands"],
-  "test/awareness-verbs.test.ts": ["nalati-grasslands"],
   "test/discovery-verbs.test.ts": ["nalati-grasslands"],
   "test/patrol-intake.test.ts": ["nalati-grasslands"],
   "test/chapter-verbs.test.ts": ["nalati-grasslands"],

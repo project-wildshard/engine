@@ -23,6 +23,7 @@ import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { NearColliders } from '../src/shared/engine/physics/nearColliders';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { foldedPlan, withPlanFile } from '../src/test/game/shippedPlan';
+import { standingHosts } from '../src/server/game/shardfile/nativeAssembly';
 
 async function shipped() {
   const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
@@ -48,10 +49,14 @@ test('Nalati with no held host stands its arsenal from held/slots.json, tick for
   const named = plan.features.find(row => row.host === 'held.arms');
   // the names r6 wrote are the ones the engine stands from the slots' namespace
   if (named !== undefined) expect(named).toEqual(r6);
-  const without = plan.features.filter(row => row.host !== 'held.arms'), at = without.findIndex(row => row.host === 'encounter.patrol');
+  const without = plan.features.filter(row => row.host !== 'held.arms'), cut = withPlanFile(folded, { ...plan, features: without });
+  // D32: the patrol is a stand's host, the engine's own row at its HOST_ORDER place; r6 goes before the plan's next row
+  const stood = (await standingHosts(cut)).map(row => row.host as string), patrol = stood.indexOf('encounter.patrol');
+  expect(patrol, 'the patrol stands').toBeGreaterThan(0);
+  const next = stood.slice(patrol + 1).find(host => without.some(row => row.host === host));
+  const at = next === undefined ? without.length : without.findIndex(row => row.host === next);
   expect(at, 'the arsenal stands before the patrol').toBeGreaterThan(0);
   const hosted = withPlanFile(folded, { ...plan, features: [...without.slice(0, at), r6, ...without.slice(at)] });
-  const cut = withPlanFile(folded, { ...plan, features: without });
   const before = await open(fixture, hosted), after = await open(fixture, cut);
   let restored: NativeHeadlessResident | undefined;
   try {

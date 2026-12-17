@@ -1,10 +1,10 @@
 import type { ShardContext } from '../shard/context';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { PlaygroundHost } from '@wildshard/engine/practice/playground/Playground';
 import type { PracticeCourseRows } from './course';
 
 /** Client-only course cards load admitted layouts into the native practice rooms. */
-export function installPracticeCourse(ctx: ShardContext, row: ClientFeatureRow): void {
+export function installPracticeCourse(ctx: ShardContext, row: FeatureRowInput): void {
   if (row.kind !== 'practice.course') throw new Error('Invalid practice course');
   const id=row.course;
   ctx.playground({ id, title: row.title, blurb: row.blurb, icon: row.icon, art: ctx.product.url(row.art),

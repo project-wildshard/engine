@@ -5,6 +5,7 @@ import { QuestDataSchema } from '@wildshard/format/quests';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { tableQuestSpawn } from '../src/shared/game/quest/tableSpawns';
 import { tableContracts } from '../src/shared/game/quest/tableContracts';
+import { legacyServerQuest } from '../src/test/game/questChain';
 
 // HOST-AUDIT HA19 (lane ha19, format 0.117): a zone built with its spawns and contract board in the quest table against
 // the same zone built with its runtime and contracts files: the page hears the same spawns (less the puff look) and
@@ -25,6 +26,6 @@ test.skipIf(ON === undefined || OFF === undefined)('HA19 spawns and contracts: t
   const { puffs: _puffs, ...heard } = parseQuestSpawnPage((await json(off, 'quests/runtime.json'))['spawns']);
   expect(canon(tableQuestSpawn(on.section('quests/quests'), spawnRow?.spawn ?? ''))).toBe(canon(heard));
   expect(canon(tableContracts(on.section('quests/quests')))).toBe(canon(await json(off, 'quests/contracts.json')));
-  const host = (on.section('server/quest') as unknown as { hosts: { host: string; contracts?: unknown }[] }).hosts.find(row => row.host === 'quest.composition');
+  const host = (legacyServerQuest(on)?.hosts as readonly { host: string; contracts?: unknown }[] | undefined)?.find(row => row.host === 'quest.composition');
   expect(host?.contracts).toEqual({ section: 'quests/quests', path: ['quests', 'contracts', '0'] });
 });

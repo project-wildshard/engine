@@ -9,14 +9,6 @@
     "draws": "d",
     "file": "f.json"
    }
-  },
-  {
-   "kind": "debug.expose",
-   "name": "x",
-   "source": {
-    "kind": "dressing",
-    "id": "a"
-   }
   }
  ]
 }

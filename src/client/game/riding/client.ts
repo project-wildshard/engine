@@ -1,7 +1,7 @@
 import type { ShardContext } from '../shard/context';
-import { MOUNT_SESSION_FILE, pageRidingRows, type RideSessionRows } from '../../../shared/game/riding/mountSession';
+import { pageRidingRows, type RideSessionRows } from '../../../shared/game/riding/mountSession';
 import { installEnteredLevelService } from '../shard/retainedHooks';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import { publishEntryOwner, presentEntryOwner, type WorldFrameOwner } from '../../../shared/game/shardfile/entryOwners';
 import { DataPanel } from '../ui/dataPanels';
 import { enteredAdventurePersistence } from '../../../shared/game/quest/chapterBindings';
@@ -24,7 +24,7 @@ import { RIDING_ACT, RIDING_ROW, type TamingObservation } from '../../../shared/
 import { Mount } from './mount';
 import { wirePage } from '../shardfile/wirePage';
 import { enteredMount } from '../../../shared/game/riding/entered';
-import { RidingControlsSchema, PageTamingBindingSchema, ClientRidingSessionSchema, cleanMountName, type RidingControls, type MountProfile } from '@wildshard/format/riding';
+import { RidingControlsSchema, PageTamingBindingSchema, cleanMountName, type RidingControls, type MountProfile } from '@wildshard/format/riding';
 import { playerModes } from '@wildshard/engine/player/modes';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { RideHUD } from './hud';
@@ -280,16 +280,15 @@ interface ClientRidingOwner extends WorldFrameOwner { readonly id: string | unde
 const clientSessions = new WeakMap<Scope, ClientRidingOwner>();
 /** Admit the client session before world wiring; body and equipment authorities
  * arrive through their native stages, never through authored callbacks. */
-export async function installClientRiding(ctx: ShardContext, feature: ClientFeatureRow): Promise<void> {
+export function installClientRiding(ctx: ShardContext, feature: FeatureRowInput): void {
   const scope = ctx.scope, product = ctx.product;
   if (feature.kind !== 'riding.session' || scope.disposed || scope.disposing || clientSessions.has(scope)) throw new Error('Invalid riding feature owner');
   const active = (): void => { if (scope.disposed || scope.disposing || ctx.scope !== scope || ctx.product !== product) throw new Error('Riding owner left during admission'); };
   const read = product.json;
   const available = (): void => { active(); if (product.json !== read || clientSessions.has(scope) || (feature.owner !== undefined && presentEntryOwner(scope, 'world-frame', feature.owner) !== null)) throw new Error('Riding admission owner changed or already published'); };
   available();
-  // HA17: a species mount's session has no file; a file leaves the mount's speeds, thrown hit and roads to the mount
-  const file = feature.file === MOUNT_SESSION_FILE ? null : v.parse(ClientRidingSessionSchema, await read.call(product, feature.file));
-  const rows = pageRidingRows(product.shardfile, product.has('world/tags') ? product.section('world/tags') : undefined, file);
+  // HA17: the session is the species mount's (its file is deleted)
+  const rows = pageRidingRows(product.shardfile, product.has('world/tags') ? product.section('world/tags') : undefined);
   available();
   ReturnProgram.prepareMemory(rows.programs.approach, scope);
   available();

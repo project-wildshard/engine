@@ -9,14 +9,12 @@ const product = (sections: Record<string, unknown>): Parameters<typeof bakedBook
   section: (name: string) => { if (!Object.hasOwn(sections, name)) throw new Error(`missing ${name}`); return sections[name]; },
 }) as unknown as Parameters<typeof bakedBookSection>[0];
 
-test('the generic book and displays win when present, the one-zone names stand alone otherwise', () => {
-  const book = { id: 'b' }, oldBook = { id: 'old' }, shelf = { models: {} }, oldShelf = { models: { a: 1 } };
-  expect(bakedBookSection(product({ 'models/island-library': oldBook }))).toBe(oldBook);
+test('the book and displays are read under their generic sections only (HA11 delete)', () => {
+  const book = { id: 'b' }, shelf = { models: {} };
   expect(bakedBookSection(product({ 'models/baked-blocks': book }))).toBe(book);
-  expect(bakedBookSection(product({ 'models/baked-blocks': book, 'models/island-library': oldBook }))).toBe(book);
-  expect(displaysSection(product({ 'collections/displays': oldShelf }))).toBe(oldShelf);
   expect(displaysSection(product({ 'models/displays': shelf }))).toBe(shelf);
-  expect(() => bakedBookSection(product({}))).toThrow('missing models/island-library');
+  expect(() => bakedBookSection(product({ 'models/island-library': book }))).toThrow('missing models/baked-blocks');
+  expect(() => displaysSection(product({ 'collections/displays': shelf }))).toThrow('missing models/displays');
 });
 
 test('no reader names the one-zone sections but the book module', () => {

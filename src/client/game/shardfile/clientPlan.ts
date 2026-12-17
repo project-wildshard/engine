@@ -1,17 +1,15 @@
 import { installSensesView } from './sensesView';
-import * as v from 'valibot';
 import { heldArmsOf } from '../../../shared/game/shardfile/armsSlots';
 import { budgetTierLimits } from '@wildshard/format/budget-tiers';
 import { jsonDataNodes } from '@wildshard/format/json';
 import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
-import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
 import { toonLookOf } from '@wildshard/format/lookWorldRows';
 import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
 // HOST-AUDIT HA19 (lane quest-page, 0.118): a quest table page row with its entry installs with no plan row
-import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
 import { pageEntryAdmitted, withTablePages } from '../../../shared/game/quest/tablePageParts';
+import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
+import type { EngineFeatureRow, FeatureRowInput, PageHerdRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import { checkClientPlanModules } from './clientModules';
-import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
 import { prepareClientReturnModules } from './clientReturnModules';
 import { preflightWorldAssembly } from './worldAssemblyPreflight';
 import { withSceneDressing } from './sceneDressingRow';
@@ -27,12 +25,9 @@ import { syncPainterlySun,updatePainterly,setPainterlyLook,painterlyUniforms } f
 import { wind } from '@wildshard/engine/world/worldWind';
 import { withStylePainterly } from '../looks/stylePainterly';
 import { windUniforms } from '@wildshard/engine/world/TreeFactory';
-import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
-import { clientNativeBook } from './clientNativeBook';
 import type { PlatformSectionName } from '@wildshard/format/sections';
 import { constructionCheckpoint } from './constructionCheckpoint';
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { ownedCombatTargets } from '../../../shared/game/shardfile/aimTargetFilter';
 import { readClientPlan } from './cookedDocument';
 import { clientOwnershipRules } from '@wildshard/format/clientOwnership';
@@ -42,7 +37,7 @@ import { FolderError, type ShardFolder } from '../../../shared/game/shardfile/sh
 import { clientSceneHandles, publishClientSceneHandles } from './clientSceneHandles';
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 import { questFigureList } from './questFigureFiles';
-import { MOUNT_SESSION_FILE, mountSessionOf } from '../../../shared/game/riding/mountSession';
+import { mountPlanRows, type MountPlanRow } from '../../../shared/game/riding/mountSession';
 import { savedRecordsRow } from '../../../shared/game/quest/savedRecords';
 
 export type ClientPhase = 'world' | 'world-bindings' | 'kit' | 'prepare-play' | 'play';
@@ -66,6 +61,10 @@ interface ClientFeature {
 }
 /** Keep optional feature graphs cold until their original ordered phase.
  * The module can finish loading after eviction; refuse before invoking it. */
+/** HA17 (ha17-4): an installer typed on the format's rows takes an admitted row too: CLIENT_FEATURES dispatches by kind, so
+ *  it is only handed its own kind, never the engine's own mount session rows. */
+function loadFeature(load: () => Promise<(ctx: ShardContext, row: FeatureRowInput, resident: Scope) => Promise<void> | void>): ClientFeature['install'];
+function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident: Scope) => Promise<void> | void>): (ctx: ShardContext, row: R, resident: Scope) => Promise<void> | void;
 function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident: Scope) => Promise<void> | void>): (ctx: ShardContext, row: R, resident: Scope) => Promise<void> | void {
   return async (ctx, row, resident) => {
     const scope = ctx.scope, product = ctx.product, install = await load();
@@ -73,9 +72,9 @@ function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident
     await install(ctx, row, resident);
   };
 }
-/** The saved-record owner's entry, for `state.adventure` (its policy in a file) and `state.records` (in the row). */
+/** The saved-record owner's entry: `state.records`, its policy in the row. */
 // Its loader stays a CLIENT_FEATURES argument: the host ruler roots only the import() calls inside the table.
-function adventureRecords(kind: 'state.adventure' | 'state.records', install: ClientFeature['install']): ClientFeature {
+function adventureRecords(kind: 'state.records', install: ClientFeature['install']): ClientFeature {
   return { phase: 'world', rank: 5, lifetime: 'entered', needsWorldLooks: false, sections: [], install,
     preparePlay: { rank: -100, when: row => row.kind === kind && row.progress === true, install: (ctx, row) => {
       if (row.kind !== kind || row.progress !== true) throw new Error('Invalid adventure progress feature');
@@ -90,7 +89,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   'content.catalogue': { phase: 'kit', rank: 15, lifetime: 'entered',
     // Item/quest/journal envelopes are root data; finishes are streamed separately.
     sections: ['held/finishes'], install: loadFeature(async () => (await import('./clientCatalogue')).installClientCatalogue) },
-  'state.adventure': adventureRecords('state.adventure', loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence)),
   // HOST-AUDIT HA21: the generic successor; the same owner, slot and progress binding, its policy in the row
   'state.records': adventureRecords('state.records', loadFeature(async () => (await import('../../../shared/game/quest/persistence')).installClientAdventurePersistence)),
   'world.assembly': { phase: 'world', rank: 70, lifetime: 'entered', needsWorldLooks: false, sections: ['world/scenes'], install: async (ctx, row) => {
@@ -98,8 +96,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installClientWorldAssembly } = await import('./clientWorldAssembly');
     await installClientWorldAssembly(ctx, row);
   } },
-  'world.meadow': { phase: 'world', rank: 46, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('./clientMeadow')).installClientMeadow) },
-  // HOST-AUDIT HA13 (ha13): the generic grass row; the same installer, where the meadow row ran
+  // HOST-AUDIT HA13 (ha13): the grass row (world 46), the deleted `world.meadow`'s successor
   'world.grass-field': { phase: 'world', rank: 46, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('./clientMeadow')).installClientMeadow) },
   // Construction and entered lending finish before these fixed owner bindings.
   // Rows cannot choose this boundary or move it after the shell captures hooks.
@@ -108,7 +105,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installClientAmbientLife } = await import('./clientAmbientLife');
     await installClientAmbientLife(ctx, row);
   } },
-  'world.updates': { phase: 'world-bindings', rank: -10, lifetime: 'entered', sections: ['look/toon'], install: async (ctx, row) => {
+  'world.updates': { phase: 'world-bindings', rank: -10, lifetime: 'entered', sections: [], install: async (ctx, row) => {
     if (row.kind !== 'world.updates') throw new Error('Invalid world updates feature');
     const { installWorldUpdates } = await import('./worldUpdates');
     installWorldUpdates(ctx, row.rows);
@@ -127,20 +124,8 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installClientMoverOwners } = await import('./clientMoverOwners');
     await installClientMoverOwners(ctx, row);
   } },
-  // G571: the declared forest page (world 30, after world.scenes; its play stage puts the cave's spots on the ranged page
-  // before the weather (40) and the page's life (65) build, their order when a shard's plugin built them)
-  'world.forest-page': { phase: 'world', rank: 30, lifetime: 'entered', sections: [],
-    install: async (ctx, row) => {
-      if (row.kind !== 'world.forest-page') throw new Error('Invalid forest page feature');
-      const { installClientForestPage } = await import('./clientForestPage');
-      await installClientForestPage(ctx, row);
-    },
-    play: { rank: 35, install: async (ctx, row) => {
-      if (row.kind !== 'world.forest-page') throw new Error('Invalid forest page feature');
-      const { enterClientForestPage } = await import('./clientForestPage');
-      await enterClientForestPage(ctx, row);
-    } } },
-  // HOST-AUDIT HA12 (ha12-3): the generic page row; the same installers, where the forest-page row ran
+  // G571 / HOST-AUDIT HA12 (ha12-3): the declared page (world 30, after world.scenes; its play stage puts the interior's
+  // spots on the ranged page before the weather (40) and the page's life (65) build)
   'world.scene-page': { phase: 'world', rank: 30, lifetime: 'entered', sections: [],
     install: async (ctx, row) => {
       if (row.kind !== 'world.scene-page') throw new Error('Invalid scene page feature');
@@ -241,7 +226,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     if (row.kind !== 'quest.spawns') throw new Error('Invalid quest spawns feature');
     const { installDeclaredQuestSpawns } = await import('../quest/chapterDirector');
     const { publishEntryOwner } = await import('../../../shared/game/shardfile/entryOwners');
-    if (row.source !== undefined) v.parse(QuestRuntimeFileSchema,row.source);
     publishEntryOwner(ctx.scope, 'quest-spawns', row.id, await installDeclaredQuestSpawns(ctx, row));
   } },
   'held.claims.prepare': { phase: 'kit', phaseFor: row => row.kind === 'held.claims.prepare' && row.source !== undefined ? 'world-bindings' : 'kit', rank: -30, lifetime: 'entered', sections: ['held/arms'], install: async (ctx, row) => {
@@ -261,15 +245,10 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   } },
   'world.paths': { phase: 'kit', rank: 0, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('./pagePreparation')).installClientPathRamps) },
   'riding.session': { phase: 'world', rank: 49, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('../riding/client')).installClientRiding) },
-  'stealth.entry': { phase: 'prepare-play', rank: 0, lifetime: 'entered', sections: ['player/stealth'], install: async (ctx, row) => {
-    if (row.kind !== 'stealth.entry') throw new Error('Invalid stealth entry feature');
-    const { installClientStealthEntry } = await import('./clientStealthEntry');
-    installClientStealthEntry(ctx, row);
-  }, world: { rank: 0, when: () => true, install: loadFeature(async () => (await import('./clientStealthEntry')).prepareClientStealthEntry) } },
   // HOST-AUDIT HA20: the generic successor of `stealth.entry`, at its place (after native animals and equipment exist)
   'play.entry': { phase: 'prepare-play', rank: 0, lifetime: 'entered', sections: [], install: async (ctx, row) => {
     if (row.kind !== 'play.entry') throw new Error('Invalid play entry feature');
-    const { installClientPlayEntry } = await import('./clientStealthEntry');
+    const { installClientPlayEntry } = await import('./clientPlayEntry');
     installClientPlayEntry(ctx, row);
   } },
   'elite.construct': { phase: 'world', rank: 75, lifetime: 'entered', needsWorldLooks: false, sections: [], install: async (ctx, row) => {
@@ -327,7 +306,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
         // LD4 / CO6: a scene's tiled parts (T3) draw nothing until a tile driver attaches their tiles. The world.assembly and
         // forest-page hosts drive their own scenes; a plan with neither left these hidden: its trees, decorative
         // isles and islet bodies drew no instances. Drive them here as those hosts do (spawn ring first, then the player).
-        if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.forest-page' || row.kind === 'world.scene-page')) return;
+        if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.scene-page')) return;
         const source = ctx.product.shardfile, world = ctx.game.runtime?.world;
         if (value.tiled().length === 0) return;
         if (world === undefined || world === null) throw new Error('Tiled world scenes require a world');
@@ -377,25 +356,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
       return (ctx, row) => { if (row.kind === 'audio.cues' && row.stage !== 'world') installClientCues(ctx, row); };
     }) } },
   'fx.trail': { phase: 'play', rank: 90, lifetime: 'entered', sections: ['world/scenes'], install: loadFeature(async () => (await import('./clientTrails')).installClientTrails) },
-  'debug.expose': { phase: 'play', phaseFor: row => row.kind === 'debug.expose' && row.source?.kind !== 'world-weather' && (row.objects !== undefined || row.source !== undefined) ? 'world-bindings' : 'play', rank: 100, lifetime: 'entered', sections: [], install: (ctx, row, resident) => {
-    if (row.kind !== 'debug.expose' || ctx.scope.disposed || ctx.scope.disposing || ctx.game.runtime === undefined) throw new Error('Client debug feature requires its runtime');
-    if (row.source !== undefined) {
-      const source=row.source;
-      if(source.kind==='dressing')return loadFeature(async()=>{
-        const {SceneDressing}=await import('./sceneDressing');
-        return context=>{context.debug.expose(row.name,SceneDressing.current(context));};
-      })(ctx,row,resident);
-      const value=source.kind==='runtime-object'?ctx.game.runtime.objects[source.id]:source.kind==='timed-riders'?declaredOwner(ctx.scope,'timed-encounters',source.owner).riders:source.kind==='arena-room'?declaredOwner(ctx.scope,'arena-room',source.owner):declaredOwner(ctx.scope,'world-weather',source.owner);
-      if(value===undefined)throw new Error('Missing declared debug source');ctx.debug.expose(row.name,value);
-    } else if (row.objects !== undefined) {
-      const runtime = ctx.game.runtime, objects = runtime.objects;
-      ctx.debug.expose(row.name, Object.defineProperties({}, Object.fromEntries(row.objects.map(key => [key, {enumerable: true, get: () => {
-        if (ctx.game.runtime !== runtime || runtime.objects !== objects) throw new Error('Debug object owner changed'); return objects[key];
-      }}]))));
-    } else if (hasDeclaredClientPage(ctx.product.shardfile)) {
-      const book = clientNativeBook(ctx); ctx.debug.expose(row.name, Object.assign(book, { stage: book.capture }));
-    } else ctx.debug.expose(row.name, ctx.game.runtime);
-  } },
 };
 /** HOST-AUDIT S52 (lane gaps-2): the runtime's objects as the engine's own harness handle (the fight harness and the
  *  probe read `ride` here), in place of a zone's `harness.shard.<level>` debug row. */
@@ -429,11 +389,25 @@ export interface PageHomesRow {
 const RETIRED_KINDS = {
   'population.homes': "retired (FORMAT-PRUNE FP43): the engine stands a quest page's population from its declared files",
   'weather.fields': "deleted (HOST-AUDIT HA9): a world/weather row's climate channel writes the field",
+  'world.forest-page': "deleted (HOST-AUDIT HA12): the page's row is world.scene-page, its cave named interior",
+  'world.meadow': "deleted (HOST-AUDIT HA13): the grass field's row is world.grass-field",
+  'stealth.entry': "deleted (HOST-AUDIT HA20): actors/senses carry stealth and play.entry the night, the ride and a shot's landing",
+  'state.adventure': "deleted (HOST-AUDIT HA21): state.records carries the saved-record policy in its row",
+  // HA17 (ha17-4): refused by name; a species mount's session stands in the engine's own rows of these kinds (withMountSession)
+  'riding.session': "deleted (HOST-AUDIT HA17): a species mount's session is the page's ride",
+  'population.wildlife': "deleted (HOST-AUDIT HA15): the camps' page herd (actors/creatures herd) stands the page population",
+  // format 0.121 deletes the kind; 0.120 still names it
+  'debug.expose': "deleted (HOST-AUDIT): a debug handle is the engine's own dev tools, no plan row",
+  'taming.entry': "deleted (HOST-AUDIT HA17): a species mount's session publishes its taming",
 } as const;
 /** An admitted format row: every kind but the retired ones (the page population is the plan's `pageHomes`). FORMAT-PRUNE
- *  FP20: the species-program family's kinds are deleted from the format, so its parser refuses them. */
-export type AdmittedFeatureRow = Exclude<ClientFeatureRow, { kind: keyof typeof RETIRED_KINDS }>;
-function admittedRow(row: ClientFeatureRow): row is AdmittedFeatureRow { return !Object.hasOwn(RETIRED_KINDS, row.kind); }
+ *  FP20: the species-program family's kinds are deleted from the format, so its parser refuses them. The engine's own
+ *  mount rows (`withMountSession`) carry two retired kinds' names. */
+export type AdmittedFeatureRow = Exclude<EngineFeatureRow, { kind: keyof typeof RETIRED_KINDS }> | MountPlanRow | PageHerdRow;
+/** HA15/HA17 (f114-refit): the rows `withPageHerd` and `withMountSession` stand; the retired kinds are refused in a plan's
+ *  own rows, never these. */
+const ENGINE_ROWS = new WeakSet();
+function admittedRow(row: FeatureRowInput): row is AdmittedFeatureRow { return !Object.hasOwn(RETIRED_KINDS, row.kind) || ENGINE_ROWS.has(row); }
 export interface AdmittedClientPlan { readonly features: readonly AdmittedFeatureRow[]; readonly pageHomes?: PageHomesRow }
 /** The page population's place among the play rows (after the boss it may keep, before the held boss) and its sections. */
 const PAGE_HOMES_STEP = { phase: 'play', rank: 60, lifetime: 'entered', sections: ['sim/runtime-plan', 'sim/scripts'] } as const;
@@ -449,7 +423,7 @@ export const HOMES_SYSTEM = 'engine.population.homes';
 /** ONE-FORMAT OF29e4/OF29e8: a quest page binds its population from the declared files (`sim/runtime-plan`'s homes and the
  *  product's declared spawns) under the engine's system, as OF29e1 stands the server's family. FORMAT-PRUNE FP43: a plan
  *  naming the retired format row is refused, not converted. */
-export function pageHomes(features: readonly ClientFeatureRow[]): AdmittedClientPlan {
+export function pageHomes(features: readonly FeatureRowInput[]): AdmittedClientPlan {
   const rows: AdmittedFeatureRow[] = [];
   for (const row of features) {
     if (!admittedRow(row)) throw new Error(`client/plan names ${row.kind}, ${RETIRED_KINDS[row.kind as keyof typeof RETIRED_KINDS]}`);
@@ -460,7 +434,7 @@ export function pageHomes(features: readonly ClientFeatureRow[]): AdmittedClient
 /** HOST-AUDIT HA14 (S30, S68): the held cosmetic finishes and the ranged feel install from their rows (`held/finishes`
  *  `cosmetics`, a weapon row's `equipment.rangedFeel`); a plan that still names the deprecated kinds keeps them. Each
  *  installs at its own phase and rank, so where the row sits in the plan does not move it. */
-function withHeldRows(features: readonly ClientFeatureRow[], product: ShardFolder): readonly ClientFeatureRow[] {
+function withHeldRows(features: readonly EngineFeatureRow[], product: ShardFolder): readonly EngineFeatureRow[] {
   const named = (kind: string): boolean => features.some(row => row.kind === kind);
   const cosmetics = !named('held.cosmetics') && product.has('held/finishes') && product.section('held/finishes').cosmetics !== undefined;
   const feel = !named('held.ranged-feel') && product.shardfile.items.rows.some(row => row.kind === 'weapon' && row.equipment?.rangedFeel !== undefined);
@@ -469,7 +443,7 @@ function withHeldRows(features: readonly ClientFeatureRow[], product: ShardFolde
 /** HOST-AUDIT HA13 (G1): mover rows that name their drawn owner (`world/movers` `view`, format 0.112) install as the
  *  movers feature with no `world.movers` plan row: every mover names one, in row order, under the shard's own system id.
  *  Read loosely: the engine still pins format 0.111, whose mover rows have no `view`. */
-function withMoverViews(features: readonly ClientFeatureRow[], product: ShardFolder): readonly ClientFeatureRow[] {
+function withMoverViews(features: readonly EngineFeatureRow[], product: ShardFolder): readonly EngineFeatureRow[] {
   if (!product.has('world/movers')) return features;
   const movers = product.section('world/movers').movers;
   const views = movers.map(row => (row as { readonly view?: { readonly kind: 'object' | 'chain'; readonly owner: string } }).view);
@@ -479,35 +453,36 @@ function withMoverViews(features: readonly ClientFeatureRow[], product: ShardFol
   movers.forEach((row, i) => { const view = views[i]; if (view === undefined) throw new Error('Mover views require every mover to name its owner'); bindings.push({ id: row.id, ...view }); });
   return [...features, { kind: 'world.movers', system: `shard.${product.slug}.movers`, bindings }];
 }
-/** HOST-AUDIT HA17: a species mount's page session rides as the `riding.session` row its file stood for, under its owner,
- *  and publishes its taming as the `taming.entry` row did. */
-export function withMountSession(features: readonly ClientFeatureRow[], shard: Pick<ShardFolder['shardfile'], 'rows'>): readonly ClientFeatureRow[] {
-  const at = mountSessionOf(shard); if (at === null) return features;
-  if (features.some(row => row.kind === 'riding.session')) throw new Error('A mount session and a riding session row both ride');
-  const { owner, taming } = at.session;
-  const riding: ClientFeatureRow = { kind: 'riding.session', file: MOUNT_SESSION_FILE, ...owner === undefined ? {} : { owner } };
-  if (owner === undefined || taming.publish === undefined) return [...features, riding];
-  return [...features, riding, { kind: 'taming.entry', riding: owner, publish: taming.publish, ...taming.object === undefined ? {} : { object: taming.object } }];
+/** HOST-AUDIT HA17: a species mount's page session rides as the engine's own `riding.session` and `taming.entry` rows
+ *  (ha17-4: the format kinds are deleted), stood in after the plan's own rows, where a plan once named them. */
+export function withMountSession<Row extends { readonly kind: string }>(features: readonly Row[], shard: Pick<ShardFolder['shardfile'], 'rows'>): readonly (Row | MountPlanRow)[] {
+  const rows = mountPlanRows(shard); if (rows.length === 0) return features;
+  for (const row of rows) ENGINE_ROWS.add(row);
+  return [...features, ...rows];
 }
-/** HOST-AUDIT HA15 (lane ha15-5): the camps' page herd (`actors/creatures` `herd`, format 0.119) stands as the wildlife
- *  row it was: its rows, its crowd body, its frame and the object it publishes. A plan may not name both. */
-export function withPageHerd(features: readonly ClientFeatureRow[], shard: Pick<ShardFolder['shardfile'], 'creatures'>): readonly ClientFeatureRow[] {
+/** HOST-AUDIT HA15 (lane ha15-5): the camps' page herd (`actors/creatures` `herd`, format 0.119) stands as the engine's
+ *  own wildlife row (the format kind `population.wildlife` is deleted): its rows, its crowd body, its frame and the object
+ *  it publishes, after the plan's own rows. */
+export function withPageHerd<Row extends { readonly kind: string }>(features: readonly Row[], shard: Pick<ShardFolder['shardfile'], 'creatures'>): readonly (Row | PageHerdRow)[] {
   const herd = shard.creatures.herd; if (herd === undefined) return features;
-  if (features.some(row => row.kind === 'population.wildlife')) throw new Error('A page herd and a wildlife row both stand the page population');
-  return [...features, { kind: 'population.wildlife', ...structuredClone(herd) }];
+  const row: PageHerdRow = { kind: 'population.wildlife', ...structuredClone(herd) };
+  ENGINE_ROWS.add(row);
+  return [...features, row];
 }
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withSceneBaked(withSetBindings(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withPageHerd(withTablePages(withStandPages(read.features, product.shardfile.encounters), product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1])), product));
+    const read = readClientPlan(product.shardfile, input);
+    // HOST-AUDIT HA19 (lane quest-page delete): a quest page installs from its table row's entry, never a plan row
+    // (`withTablePages` refuses a plan that names one)
+    const plan = pageHomes(withSceneBaked(withSetBindings(withSceneDressing(withMoverViews(withStylePainterly(withHeldRows(withMountSession(withPageHerd(withTablePages(withStandPages(read.features, product.shardfile.encounters), product.has('quests/quests') ? product.section('quests/quests') : undefined), product.shardfile), product.shardfile), product), product.shardfile.look.style?.lighting), product), product as unknown as Parameters<typeof withSceneDressing>[1])), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
       const nodes = jsonDataNodes(row);
       if (nodes === undefined || nodes > limit) throw new Error(`Owned stage ${row.kind} exceeds its tier limit of ${limit} operations`);
     }
-    savedRecordsRow(plan.features); // HA21: one saved-record row, state.records or state.adventure
-    if (plan.features.some(row => row.kind === 'stealth.entry') && plan.features.some(row => row.kind === 'play.entry')) throw new Error('A stealth entry and a play entry both enter the ride');
+    savedRecordsRow(plan.features); // HA21: one saved-record row
     if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
     for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);
     const prepare = plan.features.find(row => row.kind === 'held.claims.prepare'), install = plan.features.find(row => row.kind === 'held.claims.install');
@@ -516,7 +491,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     } else if((prepare!==undefined||install!==undefined)&&(prepare===undefined||install===undefined||prepare.id!==install.claims))throw new Error('Held claims require one matching preparation and installation');
     if(install!==undefined&&install.preparation!=='world')heldArmsOf(product); // HA14 (ha14-3): the section, or the arms' declared primary
     // HOST-AUDIT HA14: declared `items.arms` stand in for the slots file a port may still name (readHeldSlots reads them first)
-    if(prepare?.source!==undefined&&(install?.preparation!=='world'||(!product.hasFile(prepare.source.slots)&&product.shardfile.items.arms===undefined)||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
+    if(prepare?.source!==undefined&&(install?.preparation!=='world'||product.shardfile.items.arms===undefined||!product.hasFile(prepare.source.library)))throw new Error('Held slot preparation requires its declared world sources');
     for (const row of plan.features) if (row.kind === 'world.bind-sets') {
       if (!plan.features.some(feature => feature.kind === 'world.sets')) throw new Error('Named-place binding requires its declared sets');
       if (row.quest !== undefined && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.id === row.quest)) throw new Error('Named-place binding requires its declared quest');
@@ -551,14 +526,14 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     for (const row of plan.features) if (row.kind === 'held.ranged-page' && !product.hasFile(row.file)) throw new Error('Ranged page requires its admitted data file');
     // G571: a forest page, its cave, weather and life name admitted files; a cave's spots and the life name a declared ranged page
     for (const row of plan.features) {
-      if ((row.kind === 'world.forest-page' || row.kind === 'world.scene-page' || row.kind === 'weather.forest' || row.kind === 'page.life') && !product.hasFile(row.file)) throw new Error('Forest page features require their admitted data files');
-      const shell = row.kind === 'world.forest-page' ? row.cave : row.kind === 'world.scene-page' ? row.interior : undefined;
+      if ((row.kind === 'world.scene-page' || row.kind === 'weather.forest' || row.kind === 'page.life') && !product.hasFile(row.file)) throw new Error('Forest page features require their admitted data files');
+      const shell = row.kind === 'world.scene-page' ? row.interior : undefined;
       if (shell !== undefined && !product.hasFile(shell.file)) throw new Error('Forest page cave requires its admitted data file');
       const ranged = row.kind === 'page.life' ? row.ranged : shell?.spots?.ranged;
       if (ranged !== undefined && !plan.features.some(feature => feature.kind === 'held.ranged-page')) throw new Error('Forest page ambience requires a ranged page');
     }
-    for (const row of plan.features) if ((row.kind === 'state.adventure' || row.kind === 'world.meadow' || row.kind === 'world.grass-field') && !product.hasFile(row.file)) throw new Error('World services require their admitted data files');
-    for (const row of plan.features) if (row.kind === 'riding.session' && (row.file !== MOUNT_SESSION_FILE && !product.hasFile(row.file) || !plan.features.some(feature => feature.kind === 'population.wildlife'))) throw new Error('Riding requires its admitted session file and wildlife feature');
+    for (const row of plan.features) if (row.kind === 'world.grass-field' && !product.hasFile(row.file)) throw new Error('World services require their admitted data files');
+    for (const row of plan.features) if (row.kind === 'riding.session' && !plan.features.some(feature => feature.kind === 'population.wildlife')) throw new Error('Riding requires its wildlife feature');
     for (const row of plan.features) if (row.kind === 'population.wildlife' && [row.file, row.crowd.json, row.crowd.binary].some(file => !product.hasFile(file))) throw new Error('Wildlife requires its admitted population and crowd files');
     if (plan.features.some(row => row.kind === 'audio.scene')) {
       const { scene, sceneFile, sampledScene } = product.shardfile.audio;
@@ -572,26 +547,26 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     if(plan.features.some(row=>row.kind==='world.dressing')){const rows=product.section('world/scenes').dressing;if(rows===undefined||!product.hasFile(rows.phone)||!product.hasFile(rows.desktop))throw new Error('Dressing requires both declared tier files');}
     for(const row of plan.features)if(row.kind==='bag.finds'&&(!product.hasFile(row.file)||!product.shardfile.quests.quests.some(quest=>quest.id===row.quest)))throw new Error('Finds require their admitted file and quest');
     for (const row of plan.features) {
-      if (row.kind === 'quest.chapter-view' && (row.table === undefined ? row.chapterView === undefined || row.story === undefined || !product.hasFile(row.chapterView) || !product.hasFile(row.story) : !product.has('quests/quests'))) throw new Error('Chapter view requires its admitted content and story files');
+      if (row.kind === 'quest.chapter-view' && (row.table === undefined || !product.has('quests/quests'))) throw new Error('Chapter view requires its admitted content and story files');
       // HOST-AUDIT HA19 (lane dw-quests, 0.118): a page entry names its file or the quest table's `pages` row
       if (row.kind === 'quest.continuation' && !pageEntryAdmitted(product, row)) throw new Error('Quest continuation requires its admitted data file');
       if ((row.kind === 'quest.world' && !pageEntryAdmitted(product, row)) || (row.kind === 'held.ranged-page' && !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
-      // HOST-AUDIT HA19 (0.117): a composition names its file or the quest table's `pages` row
-      if (row.kind === 'quest.composition' && (row.file === undefined ? row.table === undefined || !product.has('quests/quests') : row.table !== undefined || !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
+      // HOST-AUDIT HA19 (lane quest-page delete): a composition is the quest table's `pages` row
+      if (row.kind === 'quest.composition' && !product.has('quests/quests')) throw new Error('Entry preparation requires its quest table page row');
       if (row.kind === 'quest.composition') {
         if (row.figures !== undefined && questFigureList(row.figures).some(file => !product.hasFile(file))) throw new Error('Quest figures require their admitted data and catalogues');
         if (row.reference !== undefined && !plan.features.some(feature => feature.kind === 'quest.reference' && feature.id === row.reference)) throw new Error('Quest composition requires its declared reference');
       }
       if (row.kind === 'quest.reference' && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.reference === row.id)) throw new Error('Quest reference requires its declared composition');
       if (row.kind === 'quest.spawns') {
-        // HOST-AUDIT HA19 (0.117): a spawn row names the quest table's row (`spawn`) or the runtime file, never both
-        if ((row.source === undefined) === (row.spawn === undefined)) throw new Error('Quest spawns name one of a table spawn and a runtime file');
-        if (row.spawn !== undefined) tableQuestSpawn(product.section('quests/quests'), row.spawn);
-        else if (row.source !== undefined && !product.hasFile(v.parse(QuestRuntimeFileSchema,row.source))) throw new Error('Quest spawns require their admitted runtime file');
+        // HOST-AUDIT HA19 (lane quest-page delete): a spawn is the quest table's row its page draws
+        tableQuestSpawn(product.section('quests/quests'), row.spawn);
         if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
       }
-      // HOST-AUDIT HA20: a senses shard keeps `stealth.entry` (night, riding, a shot's landing) with no `player/stealth`
-      const required = row.kind === 'stealth.entry' && product.has('actors/senses') ? [] : row.kind === 'world.updates' && (!row.rows.some(update => update.kind === 'toon-look') || toonLookOf(product.shardfile.look) !== undefined) ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
+      // HOST-AUDIT HA7 (lane ha7-5, the delete): a toon-look update follows the toon look the look/look rows draw
+      if (row.kind === 'world.updates' && row.rows.some(update => update.kind === 'toon-look') && toonLookOf(product.shardfile.look) === undefined)
+        throw new Error('A toon-look world update needs the look/look toon rows');
+      const required = row.kind === 'world.updates' && (!row.rows.some(update => update.kind === 'toon-look') || toonLookOf(product.shardfile.look) !== undefined) ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
       for (const name of required) {
         if (!product.has(name)) throw new Error(`Missing feature section ${name}`);
         product.section(name); // A listed stream section is not an admitted boot dependency.
@@ -626,7 +601,7 @@ export function admittedFolderClientPlan(product: ShardFolder): AdmittedClientPl
 /** One install step of a phase: a format row's or the engine's page population (OF29e8). */
 interface Step { readonly row: AdmittedFeatureRow | PageHomesRow; readonly rank: number; readonly looks: boolean; readonly run: () => Promise<void> | void }
 // Open arenas bind before rooms, independent of the product's feature order.
-const phaseKey=(row:AdmittedFeatureRow|PageHomesRow):string=>row.kind==='debug.expose'?row.name:row.kind==='arena-room.entry'?`${row.kind}:${row.equipment===undefined?1:0}:${row.owner}`:row.kind;
+const phaseKey=(row:AdmittedFeatureRow|PageHomesRow):string=>row.kind==='arena-room.entry'?`${row.kind}:${row.equipment===undefined?1:0}:${row.owner}`:row.kind;
 /** Run a platform-ordered phase with bounded frame-budget pauses. Resident scene construction is cached by its host. */
 export async function installClientPhase(ctx: ShardContext, plan: AdmittedClientPlan, phase: ClientPhase, resident: Scope, lifetime?: 'resident' | 'entered'): Promise<void> {
   if(lifetime!=='resident'&&(phase==='world'||phase==='kit'))await prepareClientReturnModules(ctx);

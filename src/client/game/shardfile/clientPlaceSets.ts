@@ -3,17 +3,17 @@ import type { Placed } from '@wildshard/engine/models/place';
 import { placeSet,placedWithin } from '@wildshard/engine/models/sets';
 import type { RegisteredSet } from '@wildshard/engine/world/registry';
 import { buildYield } from '@wildshard/engine/core/workSlice';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 
 const ended=(scope:Scope):boolean=>scope.disposed||scope.disposing;
 
-interface PlaceSets { readonly rows:Extract<ClientFeatureRow,{kind:'world.sets'}>['rows']; readonly owned:RegisteredSet[]; bound:boolean; completed:boolean }
+interface PlaceSets { readonly rows:Extract<FeatureRowInput,{kind:'world.sets'}>['rows']; readonly owned:RegisteredSet[]; bound:boolean; completed:boolean }
 const owners=new WeakMap<Scope,WeakMap<ShardFolder,PlaceSets>>();
 /** Z1 admits named-place membership before native model bindings arrive. */
-export function installClientPlaceSets(ctx:ShardContext,row:ClientFeatureRow):void{
+export function installClientPlaceSets(ctx:ShardContext,row:FeatureRowInput):void{
   if(row.kind!=='world.sets'||ended(ctx.scope))throw new Error('Invalid named-place feature');
   const scope=ctx.scope,product=ctx.product,registry=ctx.app.registry;
   let products=owners.get(ctx.scope);if(products===undefined){products=new WeakMap();owners.set(ctx.scope,products);}

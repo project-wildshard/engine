@@ -21,13 +21,13 @@ const download = jsonSlot(LEVEL_DOWNLOAD_SLOT, 'device'), previous = download.re
 beforeAll(() => { download.write('shardfile'); expect(runtimePacksOn()).toBe(false); });
 afterAll(() => { download.write(previous); });
 
-function fixture(slug: string, host?: 'world.assembly' | 'world.forest-page') {
+function fixture(slug: string, host?: 'world.assembly' | 'world.scene-page') {
   const scope = new Scope(`hostless:${slug}`), handles = new SceneHandles();
   const source = emptyShardfile({ slug, name: 'Hostless scenes', author: 'Fixture', revision: 1, seed: 7 });
   source.spawn.x = 0; source.spawn.z = 0;
   const features: ClientFeatureRow[] = [{ kind: 'world.scenes' }];
   if (host === 'world.assembly') features.push({ kind: host, library: 'fixture', catalogue: 'models.json', rows: { stages: [{ kind: 'fixed-draws', id: 'fixture.draws' }] } });
-  if (host === 'world.forest-page') features.push({ kind: host, file: 'forest.json' });
+  if (host === 'world.scene-page') features.push({ kind: host, file: 'forest.json' });
   const plan = parseClientPlan({ version: 1, features });
   const sections = new Map<string, unknown>([['client/plan', plan], ['world/scenes', { version: 1, libraries: [], materials: [], steps: [] }]]);
   const product = createShardFolder({ slug, revision: 1, shardfile: source, sections, files: new Map(),
@@ -86,7 +86,7 @@ test.each(['far-reach', 'driftwood-isle', 'sunscar-dunes'])(
   },
 );
 
-test.each(['world.assembly', 'world.forest-page'] as const)(
+test.each(['world.assembly', 'world.scene-page'] as const)(
   '%s remains the only driver when a scenes plan already has a host', async host => {
     const f = fixture('fixture-hosted', host);
     try {

@@ -9,6 +9,8 @@ import { hasHeldEquipment, heldEquipmentRows, rangedLoadout } from '../src/share
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
 
+/** The held sections the format has deleted (HA14 delete): asked for by name. */
+const loose = (product: unknown): { readonly has: (name: string) => boolean } => product as { readonly has: (name: string) => boolean };
 const LAUNCHER = 'items/held/launcher/crossbow.json', FIREARM = 'items/held/firearm/lever.json';
 
 // Pine r39 (`items` on) ships the split itself: no held sections, the rows' documents in their place. The readers'
@@ -16,7 +18,7 @@ const LAUNCHER = 'items/held/launcher/crossbow.json', FIREARM = 'items/held/fire
 // carrying the sections, the case asserts the on side: the documents pass their class contracts and the readers read them.
 test('Pine’s held equipment and loadout read from its item rows', async () => {
   const product = await loadHeadlessFolder(builtFolder('pine-hollow'));
-  expect(product.has('held/equipment') || product.has('held/loadout'), 'the pin ships no held sections').toBe(false);
+  expect(loose(product).has('held/equipment') || loose(product).has('held/loadout'), 'the pin ships no held sections').toBe(false);
   const held = new Map(product.shardfile.items.rows.flatMap(row => row.held === undefined ? [] : [[row.id, row.held] as const]));
   expect(held.get('weapon.crossbow')).toBe(LAUNCHER);
   expect(held.get('weapon.lever')).toBe(FIREARM);

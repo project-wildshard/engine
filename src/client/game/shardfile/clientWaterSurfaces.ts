@@ -8,7 +8,7 @@ import { gpuOnlyTrees } from '@wildshard/engine/core/gpuOnly';
 import { createOwnedGeometry, ownedGeometryGrid } from '@wildshard/engine/models/ownedGeometry';
 import { jsonSlot } from '@wildshard/engine/saves/slots';
 import type { BakedSource } from '@wildshard/format/bakedTiles';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import { WaterSurface,waterSurfaceLook } from '../systems/looks/waterSurface';
 import type { ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
@@ -19,7 +19,7 @@ import { readContent } from '@wildshard/engine/boot/contentRead';
 import { waterLevelDriver } from '@wildshard/engine/world/water/levelDriver';
 import { pageWaterClock } from './water';
 
-type WaterRow = Extract<ClientFeatureRow,{kind:'world.water'}>['rows'][number];
+type WaterRow = Extract<FeatureRowInput,{kind:'world.water'}>['rows'][number];
 const gridWaterTrim = jsonSlot('debug.waterGridTrim', 'device');
 // One zone's r9 admitted ocean graph discards outside the square in undeformed rest coordinates.
 const OCEAN_REST_CLIP_GRAPH = '531b31281edc9827d92138d16af6e4c88a7fbc45c5a78a35343d8a4fae716be3';
@@ -131,7 +131,7 @@ async function drawRow(ctx:ShardContext,water:WaterRow,check:()=>void,prepared?:
 }
 const owners=new WeakMap<Scope,WeakMap<ShardFolder,ReadonlyMap<string,WaterSurface>>>();
 /** Z1 binds the existing water-surface host to declared product geometry and graph looks. */
-export async function installClientWaterSurfaces(ctx:ShardContext,row:ClientFeatureRow):Promise<void>{
+export async function installClientWaterSurfaces(ctx:ShardContext,row:FeatureRowInput):Promise<void>{
   if(row.kind!=='world.water')throw new Error('Invalid water feature');
   const scope=ctx.scope,product=ctx.product,read=product.file,root=ctx.root,game=ctx.game;
   const check=():void=>{if(scope.disposed||scope.disposing||ctx.scope!==scope||ctx.product!==product||product.file!==read||ctx.root!==root||ctx.game!==game)throw new Error('Water construction owner left or changed');};

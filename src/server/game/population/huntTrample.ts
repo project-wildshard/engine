@@ -3,7 +3,7 @@
 // least the row's speed and within its range of the nearest player presses the grass under it (radius by its scale,
 // strength by its speed, the push along its heading). It keeps no memory and reads only each body's own words, so one
 // call answers every body (up to 64, the manager's limit), outside any group step, and its AS twin is that one call.
-// With no law lent the frame runs its own loop, unchanged.
+// HA17 (lane ha17-8): the host's own loop is deleted; the plan's `hunt` names the brain that answers it.
 
 /** The words: a header (the row), then each body's (`in`, what the frame packs; `out`, what the law writes). A body of
  *  no trampling kind has a NaN radius; flags are 0 or 1. */
@@ -80,15 +80,3 @@ export function brainHuntTrampleLaw(program: HuntTrampleProgram): HuntTrampleLaw
     }
   } };
 }
-
-let lent: (() => HuntTrampleLaw) | undefined;
-/** A test lends the hunt a trample law: every wildlife frame that stands while it is lent asks it, in place of its own
- *  loop. Returns the call that takes it back. */
-export function lendHuntTrampleLaw(law: () => HuntTrampleLaw): () => void {
-  if (lent !== undefined) throw new Error('A hunt trample law is already lent');
-  lent = law;
-  return () => { lent = undefined; };
-}
-/** The law a wildlife frame stands with: a lent one, else its own (the plan's brain, HA17 ha17-8), else none (the frame's
- *  own loop, the `riding.hunt` host's). */
-export function standingHuntTrampleLaw(own?: () => HuntTrampleLaw): HuntTrampleLaw | null { return lent !== undefined ? lent() : own === undefined ? null : own(); }

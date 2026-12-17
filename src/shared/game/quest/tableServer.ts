@@ -65,7 +65,20 @@ const COUNTERS = 'quests/achievements.json';
 /** The quest table rows a composition reads, each under the host row's field that names it (row 0 of each). */
 const TABLE_READS = [['table', 'interactions'], ['steps', 'stepRules'], ['deaths', 'deaths'], ['readings', 'readings'], ['lead', 'leads'],
   ['contracts', 'contracts']] as const;
-const tableAt = (...path: string[]): { readonly section: string; readonly path: readonly string[] } => ({ section: SECTION, path: ['quests', ...path] });
+/** A read of the quest table, as a host row names it (a native plan read's shape). */
+interface TableRead { readonly section: string; readonly path: string[] }
+const tableAt = (...path: string[]): TableRead => ({ section: SECTION, path: ['quests', ...path] });
+/** HOST-AUDIT HA19 (lane deletes-22): the reward director's chapter and the kill steps, the engine's own host rows. Only the
+ *  quest table's `servers` row stands them (format 0.120 names no `quest.chapter` or `quest.kill-steps` host), so they
+ *  are typed here, not borrowed from the native plan. */
+export interface QuestChapterHostRow { readonly host: 'quest.chapter'; readonly id: string; readonly rows: TableRead; readonly reward: unknown }
+export interface QuestKillStepsHostRow { readonly host: 'quest.kill-steps'; readonly rows: TableRead; readonly counters: { readonly file: string } }
+export type QuestTableOwnRow = QuestChapterHostRow | QuestKillStepsHostRow;
+/** The quest family's rows the table stands: the engine's own two, and the composition, which the native plan admits. */
+type QuestCompositionHostRow = { readonly host: 'quest.composition' } & Readonly<Record<string, unknown>>;
+export type QuestTableHostRow = QuestTableOwnRow | QuestCompositionHostRow;
+/** Whether a table row is one of the engine's own (not a native plan row). */
+export function isQuestTableOwnRow(row: QuestTableHostRow): row is QuestTableOwnRow { return row.host === 'quest.chapter' || row.host === 'quest.kill-steps'; }
 
 /**
  * HOST-AUDIT HA19 (lane quest-wasm-3, format 0.118): the quest family's host row, from the quest table alone, when its
@@ -75,7 +88,7 @@ const tableAt = (...path: string[]): { readonly section: string; readonly path: 
  * section plays as before.
  */
 export function tableQuestHost(section: unknown): Record<string, unknown> | undefined {
-  return tableQuestHosts(section)?.find(row => row['host'] === 'quest.composition');
+  return tableQuestHosts(section)?.find((row): row is QuestCompositionHostRow => row.host === 'quest.composition');
 }
 
 /** The interaction source's interactables, which a composition reads when the table has no `interactions` row. */
@@ -92,17 +105,17 @@ interface FrameReward { readonly director: string; readonly channels: unknown }
  * placed `spots`, the row's props, the interaction source's interactables where the table has no `interactions` row,
  * and the row's `nativeFeats` and `restoring` switches. Undefined without a frame.
  */
-export function tableQuestHosts(section: unknown): readonly Record<string, unknown>[] | undefined {
+export function tableQuestHosts(section: unknown): readonly QuestTableHostRow[] | undefined {
   const parts = tableServer(section);
   if (parts?.frame === undefined) return undefined;
   const quests = (section as TableRows)?.quests ?? {}, has = (key: string): boolean => (quests[key]?.length ?? 0) > 0;
   if (has('spots') && parts.spots !== undefined) throw new Error('Quest table declares both placed spots and its server row\'s spot table');
   const reward = (parts.frame as { readonly reward?: FrameReward }).reward;
-  const chapter = reward === undefined || !has('directors') ? [] : [{ host: 'quest.chapter', id: reward.director, rows: tableAt('directors', '0', 'director'), reward: reward.channels }];
-  const kills = parts.kills === undefined ? [] : [{ host: 'quest.kill-steps', rows: serverAt('kills'), counters: { file: COUNTERS } }];
+  const chapter: QuestChapterHostRow[] = reward === undefined || !has('directors') ? [] : [{ host: 'quest.chapter', id: reward.director, rows: tableAt('directors', '0', 'director'), reward: reward.channels }];
+  const kills: QuestKillStepsHostRow[] = parts.kills === undefined ? [] : [{ host: 'quest.kill-steps', rows: serverAt('kills'), counters: { file: COUNTERS } }];
   const spots = has('spots') ? { spots: tableAt('spots'), placed: true } : parts.spots === undefined ? {} : { spots: serverAt('spots'), readSpots: true };
   const source = !has('interactions') && has('interactionSources') ? { table: tableAt(...SOURCE_INTERACT) } : {};
-  const composition = { host: 'quest.composition', rows: serverAt('frame'), ...spots, counters: { file: COUNTERS },
+  const composition = { host: 'quest.composition' as const, rows: serverAt('frame'), ...spots, counters: { file: COUNTERS },
     ...Object.fromEntries(TABLE_READS.filter(([, key]) => has(key)).map(([field, key]) => [field, tableAt(key, '0')])), ...source,
     ...parts.props === undefined ? {} : { props: serverAt('props') }, ...parts.nativeFeats === true ? { nativeFeats: true } : {},
     ...parts.restoring === true ? { restoring: true } : {},

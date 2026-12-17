@@ -1,24 +1,11 @@
 // HOST-AUDIT HA14 (G7): the held arms from `combat/items` `arms` and the rows' `held` documents, in place of the one-zone
 // `held/slots.json`. The pinned arsenal (a blade with its passes, a bow, a polearm and a firearm) is rewritten as arms over
-// item rows whose held documents carry the same bytes under `items/held/<class>/`; the world that reads the arms runs tick
-// for tick with the one that reads the file, keys its save on the same slot ids, and restores the file world's save.
-// oxlint-disable-next-line import/no-nodejs-modules -- The native proof reads the shipped product bytes and physics module.
-import { readFileSync } from 'node:fs';
+// item rows whose held documents carry the same bytes under `items/held/<class>/`. HA14's delete: no world reads the file,
+// so the world proof (the arms world tick for tick with the file world, each restoring the other's save) is retired.
 import { expect, test } from 'vitest';
 import { parseHeldSlots, type HeldSlotsRows } from '@wildshard/format/heldArms';
 import type { ItemArms } from '@wildshard/format/itemArms';
 import { armsSlots, readHeldSlots, type ArmsItems } from '../src/shared/game/shardfile/armsSlots';
-import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
-import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
-import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
-import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
-import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { serializeSimSnapshot, snapshotSimHost, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
-import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
-import { canonicalSimDigest } from '../src/test/engine/simState';
-import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
-import { NearColliders } from '../src/shared/engine/physics/nearColliders';
-import { builtFolder } from '../src/test/game/builtFolder';
 
 const SLOTS_FILE = 'held/slots.json';
 
@@ -39,18 +26,6 @@ function asArms(slots: HeldSlotsRows): { arms: ItemArms; held: Map<string, strin
     ...(selection.initial === undefined ? {} : { initial: selection.initial }), mount: [...slots.mount], refills: [...slots.refills],
     upgrades: slots.upgrades as ItemArms['upgrades'] };
   return { arms, held, moved };
-}
-
-/** `product` on arms: the items section declares them, each slot's row names its held document, and the slots file is gone. */
-function onArms(product: ShardFolder, slots: HeldSlotsRows): ShardFolder {
-  const { arms, held, moved } = asArms(slots), shard = product.shardfile;
-  const rows = shard.items.rows.map(row => held.has(row.id) ? { ...row, held: held.get(row.id) } : row);
-  const from = (name: string): string => moved.get(name) ?? name;
-  return { ...product, shardfile: { ...shard, items: { ...shard.items, arms, rows } } as typeof shard,
-    hasFile: (name: string): boolean => name !== SLOTS_FILE && product.hasFile(from(name)),
-    file: (name: string) => name === SLOTS_FILE ? Promise.reject(new Error('no slots file')) : product.file(from(name)),
-    json: (<T>(name: string): Promise<T> => name === SLOTS_FILE ? Promise.reject(new Error('no slots file')) : product.json<T>(from(name))) as ShardFolder['json'],
-    url: (name: string): string => product.url(from(name)) };
 }
 
 test('arms project onto the slot grammar the file wrote, with each row’s held document in the slot’s place', () => {
@@ -81,71 +56,12 @@ test('arms project onto the slot grammar the file wrote, with each row’s held 
   expect(() => armsSlots({ arms, rows: items.rows.slice(1) })).toThrow(/weapon.sword/);
 });
 
-test('a product with arms reads them before any slots file; one without reads the file', async () => {
+test('a product with arms reads them; one without is refused, and the slots file is never read (HA14 delete)', async () => {
   const file = { version: 1, id: 'old.arsenal' }, read: string[] = [];
   const product = (items: ArmsItems) => ({ shardfile: { items }, json: <T>(name: string): Promise<T> => { read.push(name); return Promise.resolve(file as T); } });
   await expect(readHeldSlots(product({ rows: [] }), SLOTS_FILE)).rejects.toThrow();
-  expect(read).toEqual([SLOTS_FILE]);
+  expect(read).toEqual([]);
   const arms = { id: 'new.arsenal', slots: [{ id: 'bow', item: 'weapon.bow' }], primary: 'bow', extras: [], unlock: [], mount: [], refills: [], upgrades: [] };
   const rows = await readHeldSlots(product({ arms, rows: [{ id: 'weapon.bow', kind: 'weapon', held: 'items/held/bow/bow.json' }] }), SLOTS_FILE);
-  expect([rows.id, read.length]).toEqual(['new.arsenal', 1]);
+  expect([rows.id, read.length]).toEqual(['new.arsenal', 0]);
 });
-
-async function shipped() {
-  const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
-  const descriptor = outputDescriptor(shard);
-  if (descriptor === undefined) throw new Error('Missing admitted output');
-  const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
-  return { product, assets, rapier };
-}
-
-/** HOST-AUDIT HA14 (lane f114-pins2): the way back, for a pin that ships its arms (Nalati r30, `arms` on): its arms as the
- *  slots file they project to (`armsSlots`), and its items declaring none, so the world reads the file. */
-function offArms(product: ShardFolder): ShardFolder {
-  const shard = product.shardfile, slots = armsSlots(shard.items);
-  if (slots === undefined) throw new Error('The product declares no arms');
-  const text = JSON.stringify(slots), { arms: _arms, ...items } = shard.items;
-  return { ...product, shardfile: { ...shard, items } as typeof shard,
-    hasFile: (name: string): boolean => name === SLOTS_FILE || product.hasFile(name),
-    file: (name: string) => name === SLOTS_FILE ? Promise.resolve(new TextEncoder().encode(text)) : product.file(name),
-    json: (<T>(name: string): Promise<T> => name === SLOTS_FILE ? Promise.resolve(JSON.parse(text) as T) : product.json<T>(name)) as ShardFolder['json'] };
-}
-
-test('a world on items.arms plays tick for tick as the slots file’s, and each restores the other’s save', async () => {
-  const fixture = await shipped(), onFile = fixture.product.hasFile(SLOTS_FILE);
-  const slots = onFile ? parseHeldSlots(await fixture.product.json(SLOTS_FILE)) : await readHeldSlots(fixture.product, SLOTS_FILE);
-  // before Nalati r30 the pin reads its slots file and the arms are written from it; from r30 the pin is on arms
-  const filed = onFile ? fixture.product : offArms(fixture.product), armed = onFile ? onArms(fixture.product, slots) : fixture.product;
-  const ns = slots.id.split('.')[0] ?? slots.id, id = `${ns}.weapons`;
-  const open = (product: ShardFolder, snapshot?: string): Promise<NativeHeadlessResident> =>
-    createNativeHeadlessResident({ shard: product.shardfile, assets: fixture.assets, rapier: fixture.rapier, product }, snapshot, { room: true, near: new NearColliders() });
-  const before = await open(filed), after = await open(armed);
-  let restored: NativeHeadlessResident | undefined;
-  try {
-    expect(after.host.adapters.get(id), 'the arms stand their step under the arms id').toBeDefined();
-    expect(canonicalSimDigest(snapshotSimHost(after.host)), 'boot').toBe(canonicalSimDigest(snapshotSimHost(before.host)));
-    const swap = (index: number): HeadlessCommand => ({ kind: 'script', actorId: `${ns}.weapon.swap`, value: index });
-    const stand = (live: NativeHeadlessResident, extra: Partial<Extract<HeadlessCommand, { kind: 'player' }>> = {}): HeadlessCommand =>
-      ({ kind: 'player', moveX: 0, moveZ: 0, yaw: leadPlayer(live.host).yaw, ...extra });
-    const play = (live: NativeHeadlessResident): string[] => {
-      const digests: string[] = [], run = (ticks: number, commands: (l: NativeHeadlessResident) => readonly HeadlessCommand[]): void => {
-        for (let tick = 0; tick < ticks; tick++) live.step(commands(live));
-        digests.push(canonicalSimDigest(snapshotSimHost(live.host)));
-      };
-      run(60, l => [stand(l)]); run(70, l => [stand(l, { heavy: {} })]); run(1, l => [stand(l)]); run(30, l => [stand(l)]);
-      run(1, l => [stand(l), swap(1)]); run(3, l => [stand(l, { swing: true })]); run(30, l => [stand(l)]);
-      run(1, l => [stand(l), swap(2)]); run(1, l => [stand(l, { swing: true })]); run(30, l => [stand(l)]);
-      return digests;
-    };
-    expect(play(after)).toEqual(play(before));
-    const saved = after.host.adapters.get(id)?.snapshot();
-    expect(typeof saved === 'string' && (JSON.parse(saved) as { slot: string }).slot, 'the save keys on the slot id').toBe('polearm');
-    // the file world's save restores on arms, and the arms world's on the file
-    restored = await open(armed, serializeSimSnapshot(snapshotSimHostBytes(before.host)));
-    expect(canonicalSimDigest(snapshotSimHost(restored.host))).toBe(canonicalSimDigest(snapshotSimHost(before.host)));
-    restored.dispose();
-    restored = await open(filed, serializeSimSnapshot(snapshotSimHostBytes(after.host)));
-    expect(canonicalSimDigest(snapshotSimHost(restored.host))).toBe(canonicalSimDigest(snapshotSimHost(after.host)));
-  } finally { restored?.dispose(); after.dispose(); before.dispose(); }
-}, 600_000);

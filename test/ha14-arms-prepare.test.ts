@@ -24,8 +24,9 @@ test('declared arms stand in for the slots file the claims row still names', () 
   expect(() => admitClientPlan(plan, product(true, [LIBRARY]))).not.toThrow();
 });
 
-test('with no arms the slots file is still required, and the library always', () => {
+test('with no arms the plan is refused, slots file or not, and the library is always required', () => {
   expect(() => admitClientPlan(plan, product(false, [LIBRARY]))).toThrow('Held slot preparation requires its declared world sources');
   expect(() => admitClientPlan(plan, product(true, []))).toThrow('Held slot preparation requires its declared world sources');
-  expect(() => admitClientPlan(plan, product(false, [SLOTS, LIBRARY]))).not.toThrow();
+  // HA14 delete: the slots file alone no longer stands an arsenal
+  expect(() => admitClientPlan(plan, product(false, [SLOTS, LIBRARY]))).toThrow('Held slot preparation requires its declared world sources');
 });

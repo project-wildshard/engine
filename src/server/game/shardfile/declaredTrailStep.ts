@@ -14,10 +14,10 @@ const POST_LOOK_FILE = 'look/post.json';
 /** One player's trail: the stamp's radius (m) and strength, and the speed (m/s) above which a push is a teleport. */
 export interface DeclaredTrail { readonly radius: number; readonly strength: number; readonly speedLimit: number }
 
-/** HA17: a native world with a roster tramples its grass field by the page's trail rows, unless its plan still names the
- *  `riding.trample` host, which then keeps its own rows. */
+/** HA17: a native world with a roster tramples its grass field by the page's trail rows (the `riding.trample` host that
+ *  held them is deleted). */
 export function standsDeclaredTrail(hosts: readonly string[]): boolean {
-  return hosts.includes('riding.roster') && !hosts.includes('riding.trample');
+  return hosts.includes('riding.roster');
 }
 /** A painted world's grass rows, read structurally (`look.painted` and look/post.json's `painted` are the same row). */
 type PaintedGrass = { readonly painted?: { readonly grass?: { readonly rows?: unknown } } } | undefined;

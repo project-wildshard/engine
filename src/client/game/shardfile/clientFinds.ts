@@ -1,5 +1,5 @@
 import { parseFindsCatalogue } from '@wildshard/format/findsCatalogue';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import { createFindsCatalogue } from '../../../shared/game/bag/findsCatalogue';
 import { renderFinds } from '../bag/bag';
 import { boundQuestState } from '../../../shared/game/quest/boundState';
@@ -8,7 +8,7 @@ import { undeclaredAtlasIcons } from '../shard/declaredIcons';
 
 /** Client-only Bag projection from admitted sticker rows and the actual quest
  * flag owner. Content supplies ids and metadata, never a render/read callback. */
-export async function installClientFinds(ctx:ShardContext,input:ClientFeatureRow):Promise<void>{
+export async function installClientFinds(ctx:ShardContext,input:FeatureRowInput):Promise<void>{
   if(input.kind!=='bag.finds')throw new Error('Invalid finds feature');
   const rows=parseFindsCatalogue(await ctx.product.json<unknown>(input.file)),flags=boundQuestState(ctx.scope,input.quest).flags;
   // HOST-AUDIT HA28: the blob's atlas icons name cells a `ui/ui` icons row declares

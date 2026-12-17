@@ -26,14 +26,15 @@ describe('clientPlan.ts read statically', () => {
     expect(unresolvedRoots(plan.shared)).toEqual([]);
     // Client plan types stay out of the runtime roots. The cooked reader owns admission.
     expect(plan.shared.filter(row => row.typeOnly).map(row => row.module).sort()).toEqual([
-      '@wildshard/format/src/format/clientPlan.ts', '@wildshard/format/src/format/sections.ts',
-      'src/client/game/shard/context.ts', 'src/shared/engine/app/scope.ts',
+      '@wildshard/format/src/format/sections.ts', 'src/client/game/shard/context.ts', 'src/shared/engine/app/scope.ts',
+      // HOST-AUDIT HA19 (lane gaps): the plan's row types are the engine's own, the derived page rows among them
+      'src/shared/game/shardfile/engineFeatureRow.ts',
     ]);
     expect(plan.shared.find(row => row.module === 'src/client/game/shardfile/cookedDocument.ts'))
       .toMatchObject({ bindings: ['readClientPlan'], typeOnly: false });
   });
   test('a kind roots only its own entry: hooks sharing a target merge, other kinds keep their bindings', () => {
-    expect(plan.kinds.get('world.forest-page')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['enterClientForestPage', 'installClientForestPage'] }]);
+    expect(plan.kinds.get('world.scene-page')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['enterClientForestPage', 'installClientForestPage'] }]);
     expect(plan.kinds.get('page.life')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['installClientPageLife'] }]);
     expect(plan.kinds.get('strings.register')).toEqual([]);
   });
@@ -45,7 +46,10 @@ describe('the section-host table', () => {
     const body = index.slice(index.indexOf('export interface PlatformSections {'), index.indexOf('export type PlatformSectionName'));
     const names = [...body.matchAll(/^ {2}'([^']+)':/gmu)].map(match => match[1]);
     expect(names.length).toBeGreaterThan(60);
-    expect(Object.keys(SECTION_HOSTS).sort()).toEqual(names.sort());
+    // the sections format 0.121 deletes, which 0.120 still declares: the engine hosts none of them
+    const deleted = new Set(['collections/displays', 'held/equipment', 'held/gear', 'held/loadout', 'look/colour-functions', 'look/toon',
+      'models/island-library', 'player/stealth', 'server/boss', 'server/patrol', 'server/quest', 'server/riding']);
+    expect(Object.keys(SECTION_HOSTS).sort()).toEqual(names.filter(name => !deleted.has(name ?? '')).sort());
   });
   test('every host is a side-first module exporting its binding', () => {
     expect(sectionHostRows().every(row => row.module.startsWith('src/') || row.module.startsWith('@wildshard/format/'))).toBe(true);
@@ -66,8 +70,8 @@ describe('product roots', () => {
       ['section:view/modules', '@wildshard/format/src/format/scriptContract.ts', ['ViewModulesSchema', 'admitScriptContract']],
       ['section:held/arms', 'src/client/game/loadout/claims.ts', ['HeldClaims']],
       ['section:held/arms', 'src/client/game/systems/viewmodel/heldView.ts', ['HeldView']],
-      ['kind:world.meadow', 'src/client/game/shardfile/clientMeadow.ts', ['installClientMeadow']],
-      ['kind:world.forest-page', 'src/client/game/shardfile/clientForestPage.ts', ['enterClientForestPage', 'installClientForestPage']],
+      ['kind:world.grass-field', 'src/client/game/shardfile/clientMeadow.ts', ['installClientMeadow']],
+      ['kind:world.scene-page', 'src/client/game/shardfile/clientForestPage.ts', ['enterClientForestPage', 'installClientForestPage']],
       ['kind:world.scenes', 'src/client/game/shardfile/streamingView.ts', ['StreamingCamera']],
       ['kind:world.scenes', 'src/client/game/shardfile/tileDriver.ts', ['cameraCone', 'folderTileRing', 'followResidentTiles', 'noteTileBytes', 'residentTiles']],
       ['kind:world.scenes', 'src/client/game/shardfile/worldScenes.ts', ['installWorldScenes']],
@@ -75,8 +79,8 @@ describe('product roots', () => {
     ]);
     expect(roots.roots.filter(root => root.from === '@client-plan').map(({ module, bindings }) => ({ module, bindings })))
       .toEqual(plan.shared.filter(root => !root.typeOnly).map(({ module, bindings }) => ({ module, bindings })));
-    // world.meadow is the loadFeature member shape, world.forest-page inline destructuring, world.scenes Promise.all.
-    expect(['world.meadow', 'world.forest-page', 'world.scenes', 'world.dressing'].map(kind => plan.kindShapes.get(kind)))
+    // world.grass-field is the loadFeature member shape, world.scene-page inline destructuring, world.scenes Promise.all.
+    expect(['world.grass-field', 'world.scene-page', 'world.scenes', 'world.dressing'].map(kind => plan.kindShapes.get(kind)))
       .toEqual([['member'], ['destructure'], ['all'], ['destructure']]);
     expect(unresolvedRoots(roots.modules)).toEqual([]);
   });
@@ -106,6 +110,6 @@ describe('product roots', () => {
   test('an unknown kind or section refuses', () => {
     expect(() => folderRootsFrom({ slug: 'x', sections: ['client/plan'], kinds: ['world.nowhere'] }, plan)).toThrow('unknown client/plan kind world.nowhere');
     expect(() => folderRootsFrom({ slug: 'x', sections: ['world/nowhere'], kinds: [] }, plan)).toThrow('unknown section world/nowhere');
-    expect(() => folderRootsFrom({ slug: 'x', sections: [], kinds: ['world.meadow'] }, plan)).toThrow('without a client/plan section');
+    expect(() => folderRootsFrom({ slug: 'x', sections: [], kinds: ['world.grass-field'] }, plan)).toThrow('without a client/plan section');
   });
 });

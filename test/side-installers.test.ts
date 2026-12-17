@@ -33,7 +33,8 @@ const SIDED = ['driftwood-isle', 'far-reach', 'nalati-grasslands', 'nine-dragon-
 const pins = (JSON.parse(readFileSync('test/pins/shardfiles.json', 'utf8')) as { shards: readonly { slug: string }[] }).shards.map(pin => pin.slug);
 
 test('every SS2 server key has an installer entry, and every entry is an SS2 key', () => {
-  const keys = new Set([...Object.values(CLIENT_FEATURE_SIDES), ...Object.values(WORLD_ASSEMBLY_STAGE_SIDES)].flatMap(entry => entry.side === 'view' ? [] : [entry.server]));
+  // HA20's delete: no `stealth` server half (format 0.120 still names its key; 0.121 does not)
+  const keys = new Set([...Object.values(CLIENT_FEATURE_SIDES), ...Object.values(WORLD_ASSEMBLY_STAGE_SIDES)].flatMap(entry => entry.side === 'view' || entry.server === 'stealth' ? [] : [entry.server]));
   expect([...keys].sort()).toEqual(Object.keys(SERVER_INSTALLERS).sort());
 });
 

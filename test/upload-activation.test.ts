@@ -126,19 +126,13 @@ describe('the real game activation gate', () => {
     await expect(gameActivationClient({staging: {url: 'https://external.example', token}}, 'b1', read).activate(published, 'staging')).rejects.toThrow('loopback');
   });
 
-  // ONE-FORMAT OF18c: a plain upload to production may not hand the page's objects to the window.
-  const debugPlan = {clientPlan: {features: [{kind: 'debug.expose', name: 'fixture.debug'}, {kind: 'world.scenes'}]}};
+  // ONE-FORMAT OF18c's production refusal went with debug.expose (gaps-2, D3): the format refuses the kind outright, so
+  // the activation places a production upload as it places a staging one.
+  const plan = {clientPlan: {features: [{kind: 'world.scenes'}]}};
   const onProduction = {channel: 'production', read: () => Promise.resolve({...placed, channel: 'production' as const})};
-  it('refuses a production upload whose client plan exposes debug objects, by name, before placing it', async () => {
-    const place = vi.fn();
-    const activate = uploadActivator(ports({...onProduction, preload: () => Promise.resolve(debugPlan), place}));
-    await expect(activate({...notice, channel: 'production'})).rejects.toThrow('debug.expose is refused on production: fixture.debug');
-    expect(place).not.toHaveBeenCalled();
-  });
-
-  it('places the same upload on staging, and a production upload without debug.expose', async () => {
-    await expect(uploadActivator(ports({preload: () => Promise.resolve(debugPlan)}))(notice)).resolves.toMatchObject({preloaded: true});
-    const plain = uploadActivator(ports({...onProduction, preload: () => Promise.resolve({clientPlan: {features: [{kind: 'world.scenes'}]}})}));
+  it('places the same upload on staging and on production', async () => {
+    await expect(uploadActivator(ports({preload: () => Promise.resolve(plan)}))(notice)).resolves.toMatchObject({preloaded: true});
+    const plain = uploadActivator(ports({...onProduction, preload: () => Promise.resolve(plan)}));
     await expect(plain({...notice, channel: 'production'})).resolves.toMatchObject({preloaded: true});
   });
 });

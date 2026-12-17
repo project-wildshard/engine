@@ -21,8 +21,6 @@ const projectionRows = v.strictObject({ signal: v.pipe(v.string(), v.minLength(1
   states: v.pipe(v.record(v.string(), finite), v.maxEntries(16)),
   bondedState: v.string(), brokenState: v.exactOptional(v.string()),
   adoption: v.exactOptional(v.strictObject({ variant: v.string(), scale: v.pipe(finite, v.minValue(.000001)) })) });
-const point = v.tuple([finite, finite, finite]);
-const projectionSaved: v.GenericSchema<BoundedEliteProjectionInput, BoundedEliteProjection> = v.strictObject({ laneT: finite, runT: finite, lastState: v.string(), elapsed: v.optional(finite, 0), laneFrom: point, laneTo: point });
 /** The original admitted numeric programme, lent without an alternate module or clock. */
 export interface NativeEliteProgram {
   readonly project: (signal: string, fields: Readonly<Record<string, number>>) => Readonly<Record<string, number>>;
@@ -33,39 +31,6 @@ export interface NativeEliteBond { readonly scope: Scope; readonly phase: string
 export interface NativeEliteFrame {
   state: string; phase2: boolean; engaged: boolean; bonded: boolean; same: boolean; health: number;
   at: readonly [number, number, number]; player: readonly [number, number, number];
-}
-/** The borrowed controller keeps its historical raw state string and ten-Hz
- * continuation. Every decision still comes from its original admitted guest. */
-export class NativeEliteProjection {
-  private readonly rows; private readonly project; private readonly program: NativeEliteProgram; private readonly scope: Scope; private state: v.InferOutput<typeof projectionSaved> = { laneT: 0, runT: 0, lastState: '', elapsed: 0, laneFrom: [0,0,0], laneTo: [0,0,0] };
-  private readonly effects = { signature: false, lead: false, adopt: false };
-  constructor(input: unknown, program: NativeEliteProgram, scope: Scope) {
-    this.program = program; this.scope = scope;
-    if (!isJsonData(input)) throw new Error('Elite projection requires plain JSON');
-    this.rows = v.parse(projectionRows, input); this.project = program.project; this.live();
-  }
-  private live(): void {
-    if (this.scope.disposed || this.scope.disposing || typeof this.project !== 'function' || this.program.project !== this.project) throw new Error('Retired or replaced elite projection');
-  }
-  advance(dt: number, frame: NativeEliteFrame, _body?: unknown): Readonly<{ signature: boolean; lead: boolean; adopt: boolean }> {
-    this.live(); const state = this.state, effects = this.effects; effects.signature = false; effects.lead = false; effects.adopt = false;
-    state.elapsed += dt; if (state.elapsed + 1e-9 < .1) return effects;
-    const result = this.program.project(this.rows.signal, { dt: state.elapsed, state: this.rows.states[frame.state] ?? 0, previousState: this.rows.states[state.lastState] ?? 0,
-      laneT: state.laneT, runT: state.runT, phase2: Number(frame.phase2), engaged: Number(frame.engaged), bonded: Number(frame.bonded), same: Number(frame.same), health: frame.health });
-    this.live(); state.elapsed = 0; state.lastState = frame.state; state.laneT = result['laneT'] ?? state.laneT; state.runT = result['runT'] ?? state.runT;
-    if (result['capture'] === 1) { state.laneFrom = [...frame.at]; state.laneTo = [...frame.player]; }
-    effects.signature = result['signature'] === 1; effects.lead = result['lead'] === 1; effects.adopt = result['adopt'] === 1; return effects;
-  }
-  /** The charge lane a page draws, as `behaviour/eliteViews.as` does: from its start to 3 m short of its target, 3 m wide, fading in over half a second. */
-  lane(): readonly [number, number, number, number, number, number] | null {
-    const { laneT, laneFrom: [x, , z], laneTo: [toX, , toZ] } = this.state;
-    if (laneT <= 0) return null;
-    const dx = toX - x, dz = toZ - z, distance = Math.hypot(dx, dz) || 1, k = Math.max(0, distance - 3) / distance;
-    return [x, z, x + dx * k, z + dz * k, 3, 0.55 * Math.min(1, laneT * 2)];
-  }
-  snapshot(): v.InferOutput<typeof projectionSaved> { this.live(); return structuredClone(this.state); }
-  prepareRestore(input: unknown): () => void { this.live(); const state = v.parse(projectionSaved, input); return () => { this.live(); this.state = state; }; }
-  restore(input: unknown): void { this.prepareRestore(input)(); }
 }
 const definition: v.GenericSchema<BoundedEliteDefinitionInput, BoundedEliteDefinition> = v.object({ id: HandleIdSchema, lair: v.object({ x: finite, z: finite, r: finite }),
   awareR: finite, engageR: finite, leashR: finite, rule: v.picklist(['always', 'dusk', 'night', 'storm']), respawnMin: finite, drop: v.optional(v.object({ skin: v.nullable(v.string()) })) });
@@ -205,7 +170,8 @@ export class NativeEliteRoster {
       || index !== this.borrowedIndex || typeof group.leadAway !== 'function') throw new Error('Missing projected elite owners');
     // HA18 (lane elites-4): a herd elite its product names a brain for runs by it (a lent one, a test's, wins)
     const loan = eliteBrainLoan(row.def.id, this.kernelOwner?.eliteBrains);
-    const controller = loan === undefined ? new NativeEliteProjection(profile, program, this.scope) : herdBrainProjection(this.host, loan, profile.states);
+    if (loan === undefined) throw new Error(`Elite ${row.def.id} has no brain row (HA18: the herd projection is deleted)`);
+    const controller = herdBrainProjection(this.host, loan, profile.states);
     const member: NativeEliteMember = { row, controller, animal: null, phase2: false, pack: null, adopted: false, detached: false };
     this.projected.push({ group, lead: method(group, 'leadAway'), readers: readers(group, ['leaderState','leader']), program, project: method(program, 'project'), core, won: method(core, 'won') });
     const live = (): void => { this.validate(); if (this.guards?.[binding.group] !== group) throw new Error('Replaced projected elite group'); };
@@ -257,41 +223,6 @@ export class NativeEliteRoster {
   bindPopulation(population: NativeElitePopulation): void { this.validate(); if (!this.installed) throw new Error('Uninstalled elite roster'); this.lifecycle?.bindPopulation(population); }
 }
 
-/** Complete admitted data, independent of validator implementation metadata. */
-interface BoundedEliteProjectionInputFields {
-    laneT: number;
-    runT: number;
-    lastState: string;
-    elapsed?: number | undefined;
-    laneFrom: [
-        number,
-        number,
-        number
-    ];
-    laneTo: [
-        number,
-        number,
-        number
-    ];
-}
-type BoundedEliteProjectionInput = { [Key in keyof BoundedEliteProjectionInputFields]: BoundedEliteProjectionInputFields[Key] };
-interface BoundedEliteProjectionFields {
-    laneT: number;
-    runT: number;
-    lastState: string;
-    elapsed: number;
-    laneFrom: [
-        number,
-        number,
-        number
-    ];
-    laneTo: [
-        number,
-        number,
-        number
-    ];
-}
-type BoundedEliteProjection = { [Key in keyof BoundedEliteProjectionFields]: BoundedEliteProjectionFields[Key] };
 type BoundedEliteDefinitionInput = BoundedEliteDefinition;
 interface BoundedEliteDefinitionFields {
     id: string;

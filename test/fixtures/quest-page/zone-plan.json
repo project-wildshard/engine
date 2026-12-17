@@ -15,10 +15,6 @@
    "kind": "held.ranged-feel"
   },
   {
-   "kind": "debug.expose",
-   "name": "harness.shard.pine-hollow"
-  },
-  {
    "kind": "content.catalogue",
    "quests": true,
    "finishes": true,
@@ -64,9 +60,9 @@
    "spawn": "night"
   },
   {
-   "kind": "world.forest-page",
+   "kind": "world.scene-page",
    "file": "world/forest-page.json",
-   "cave": {
+   "interior": {
     "file": "world/cave-interior.json",
     "cap": {
      "shard": null,
@@ -114,10 +110,6 @@
    "kind": "held.ranged-feel"
   },
   {
-   "kind": "debug.expose",
-   "name": "harness.shard.pine-hollow"
-  },
-  {
    "kind": "content.catalogue",
    "quests": true,
    "finishes": true,
@@ -145,9 +137,9 @@
    ]
   },
   {
-   "kind": "world.forest-page",
+   "kind": "world.scene-page",
    "file": "world/forest-page.json",
-   "cave": {
+   "interior": {
     "file": "world/cave-interior.json",
     "cap": {
      "shard": null,

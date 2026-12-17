@@ -1,4 +1,4 @@
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../shardfile/engineFeatureRow';
 import { legacyAdventureNames,legacyAdventureCosmetics,legacyAdventureBond } from './legacyRecords';
 import { AdventurePersistenceSchema } from '@wildshard/format/namedJsonContracts';
 import * as v from 'valibot';
@@ -97,15 +97,13 @@ export function bindAdventurePersistence(ctx: Pick<ShardContext, 'app' | 'scope'
   return persistence;
 }
 
-/** Install the existing saved-record owner from its admitted client-plan row (`state.records` or `state.adventure`). */
-export async function installClientAdventurePersistence(ctx: ShardContext, feature: ClientFeatureRow): Promise<void> {
+/** Install the existing saved-record owner from its admitted client-plan row (`state.records`). */
+export function installClientAdventurePersistence(ctx: ShardContext, feature: FeatureRowInput): void {
   const scope = ctx.scope, ended = (): boolean => scope.disposed || scope.disposing;
-  if ((feature.kind !== 'state.adventure' && feature.kind !== 'state.records') || ended()) throw new Error('Invalid adventure persistence feature');
+  if (feature.kind !== 'state.records' || ended()) throw new Error('Invalid adventure persistence feature');
   const world = ctx.game.runtime?.world;
   if (world === undefined || world === null) throw new Error('Adventure persistence requires its world identity');
-  const product = ctx.product, runtime = ctx.game.runtime;
-  const input = await declaredSavedRecords(feature, name => product.json<unknown>(name)); // HA21: the row's policy, else its file's
-  if (ctx.scope !== scope || ended() || ctx.product !== product || ctx.game.runtime !== runtime || runtime?.world !== world) throw new Error('Adventure persistence owner changed during admission');
+  const product = ctx.product, input = declaredSavedRecords(feature); // HA21: the row's policy, no file read to wait on
   const owner = bindAdventurePersistence(ctx, product.shardfile, input, world.chunk.slug);
   if (feature.id !== undefined) publishEntryOwner(ctx.scope, 'adventure', feature.id, owner);
 }

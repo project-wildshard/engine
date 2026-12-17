@@ -1,5 +1,4 @@
 import * as v from 'valibot';
-import { Vector3 } from 'three';
 import { isJsonData } from '@wildshard/format/json';
 import { HandleIdSchema } from '@wildshard/format/sceneRefs';
 import { Scope } from '@wildshard/engine/app/scope';
@@ -7,12 +6,9 @@ import type { SimHost } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { TerrainField } from '@wildshard/engine/level/data';
 import type { V2EnvironmentColumns } from '@wildshard/engine/script/observationColumnsV2';
-import { StalkerBrain, readPouncerSpec, readHowlerSpec, type PouncerContext, type PouncerLedge } from '@wildshard/engine/ai/stalker';
+import { readPouncerSpec, readHowlerSpec, type PouncerContext, type PouncerLedge } from '@wildshard/engine/ai/stalker';
 import type { PackBrain } from '@wildshard/engine/ai/pack';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
-import { canReach } from '@wildshard/engine/ai/reach';
-import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
-import { ELITE_MOMENTS, eliteGroundWord, eliteMomentWord, sayFightView } from '@wildshard/engine/sim/shardRows';
 import { eliteBrainLoan, howlerBrainController, pouncerBrainController, type EliteBrainController, type EliteBrainLoan } from './eliteBrain';
 
 const finite = v.pipe(v.number(), v.finite()), handle = HandleIdSchema;
@@ -39,8 +35,7 @@ export interface NativeEliteKernelLoans {
   readonly eliteBrains?: (id: string) => (() => EliteBrainLoan) | undefined;
 }
 /** A roster member's controller: the native kernel, or (HA18, lane elites-2) its law run by an in-step brain. */
-export type NativeEliteController = StalkerBrain<AnimalSim> | EliteBrainController;
-const silent = (): void => undefined;
+export type NativeEliteController = EliteBrainController;
 function method<O extends object>(owner: O, key: keyof O): unknown { return owner[key]; }
 function freezeRows<T>(value: T): T {
   if (typeof value === 'object' && value !== null) { for (const child of Object.values(value)) freezeRows(child); Object.freeze(value); }
@@ -57,9 +52,7 @@ export class NativeEliteKernels {
   private readonly players; private readonly combat; private readonly rng;
   private readonly methods: readonly unknown[];
   private readonly loans: NativeEliteKernelLoans;
-  private readonly head = new Vector3(); private readonly direction = new Vector3(); private readonly knocked = { x: 0, z: 0 };
   private readonly created = new WeakMap<object, { readonly id: string; readonly state: NativeEliteKernelState }>();
-  private readonly braced = new WeakSet();
   constructor(input: unknown, loans: NativeEliteKernelLoans) {
     this.loans = loans;
     if (!isJsonData(input)) throw new Error('Elite kernels require plain JSON rows');
@@ -106,68 +99,17 @@ export class NativeEliteKernels {
       // HA18 (lane elites-3): a howler (Kokbori) reads the environment her kernel read
       const brained = row.profile.pattern === 'pouncer' ? pouncerBrainController(pieces)
         : howlerBrainController({ ...pieces, environment: () => { this.validate(); return this.environment; } });
-      this.created.set(brained, { id, state }); this.braced.add(brained); return brained;
+      this.created.set(brained, { id, state }); return brained;
     }
-    return this.create(id, state);
-  }
-  /** The member's native kernel. */
-  create(id: string, state: NativeEliteKernelState): StalkerBrain<AnimalSim> {
-    this.validate();
-    const row = this.rows.find(candidate => candidate.id === id); if (row === undefined) throw new Error('Missing elite kernel row');
-    // Native restore replaces physics after installing controllers; each contact
-    // pins the current owner through both reach checks and damage delivery.
-    // Each elite deals with the player nearest it, read as it acts: a stored player would pin one member of the room.
-    const foe = () => { const at = state.animal?.position ?? row.lair; return nearestOnGround(this.players, at.x, at.z); };
-    let striking: AnimalSim | null = null, physics = this.host.physics, struck = foe();
-    const hit = { source: 'env' as const, sourceTags: [`elite.${id}`, 'feel.blow', 'cover.checked'] as `${string}.${string}`[], target: struck.health,
-      amount: 0, point: this.head, dir: this.direction, cause: { kind: '', label: '' } };
-    const reach = (): boolean => {
-      this.validate();
-      if (this.host.physics !== physics) throw new Error('Replaced elite contact physics owner');
-      const allowed = striking !== null && canReach(striking, struck.position, physics);
-      if (this.host.physics !== physics) throw new Error('Replaced elite contact physics owner');
-      return allowed;
-    };
-    const deliver = (): void => { this.validate(); if (reach()) this.combat.hit(hit); };
-    const contactPorts = { canReach: reach, hit: deliver };
-    const hurt = (actor: AnimalSim, amount: number): void => {
-      this.validate(); physics = this.host.physics; striking = actor; struck = nearestOnGround(this.players, actor.position.x, actor.position.z); hit.target = struck.health; hit.amount = amount; hit.point = actor.position; hit.cause.kind = actor.kind; hit.cause.label = actor.label;
-      const name = row.contacts.find(contact => contact.amount === amount)?.strike ?? row.fallbackStrike;
-      const strike = this.strikes.find(candidate => candidate.id === name); if (strike === undefined) throw new Error('Missing elite contact row');
-      this.contacts.contact(strike, { ...contactPorts, actor, target: struck.position });
-    };
-    const common = { player: { get position() { return foe().position; } }, lair: row.lair, phase2: () => state.phase2, signature: () => { this.validate(); this.lifecycle.signature(id); } };
-    // A page on a server steps no kernel: what it would paint and play is said, and nothing here reads it.
-    const ground = eliteGroundWord(id), word = eliteMomentWord(id);
-    let tellTime = 0, telling = false;
-    const tells = { setTime: (t: number): void => { tellTime = t; }, lane: silent, ring: (x: number, z: number, radius: number, strength: number): void => { telling = true; sayFightView(this.host, ground, [x, z, radius, strength, tellTime]); },
-      hide: (): void => { if (telling) sayFightView(this.host, ground, []); telling = false; } };
-    const moment = (name: typeof ELITE_MOMENTS[number], at?: { readonly x: number; readonly y: number; readonly z: number }): void => { sayFightView(this.host, word, [ELITE_MOMENTS.indexOf(name), at?.x ?? 0, at?.y ?? 0, at?.z ?? 0]); };
-    const profile = row.profile;
-    const controller = profile.pattern === 'pouncer' ? new StalkerBrain<AnimalSim>({ pattern: profile.pattern, spec: profile.spec, ports: {
-      ...common, ledges: this.ledges, heightAt: (x, z) => { this.validate(); return this.terrain.heightAt(x, z); }, awareRadius: row.awareRadius, ring: tells,
-      isHead: (actor, point) => actor.headWorld(this.head).distanceTo(point) < actor.dims.headRadius * actor.scale + .12,
-      hurt, knock: (dx, dz) => {
-        this.validate(); const d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, length = Math.hypot(x, z) || 1;
-        const speed = row.knockdown.speed * Math.max(row.knockdown.min, Math.min(row.knockdown.max, 1));
-        this.knocked.x = x / length * speed; this.knocked.z = z / length * speed;
-        foe().dashAt(this.knocked.x, this.knocked.z, row.knockdown.seconds);
-      }, opened: () => { moment('opened'); }, growl: at => { moment('growl', at); },
-    } }) : new StalkerBrain<AnimalSim>({ pattern: profile.pattern, spec: profile.spec, ports: {
-      ...common, pack: () => state.pack, environment: () => this.environment, random: () => this.rng.stream('ai').next(), rings: tells,
-      hurt, regrouped: () => { moment('regrouped'); }, interrupted: () => { moment('interrupted'); }, closed: () => { moment('closed'); }, howl: at => { moment('howl', at); },
-    } });
-    this.created.set(controller, { id, state }); return controller;
+    throw new Error(`Elite ${id} has no brain row (HA18: the native elite kernels are deleted)`);
   }
   /** Preserve the selected kernel's original phase transition at the core slot. */
   enterPhase2(id: string, controller: NativeEliteController, state: NativeEliteKernelState): void {
     this.validate(); const entry = this.created.get(controller), row = this.rows.find(candidate => candidate.id === id);
     if (entry?.id !== id || entry.state !== state || row === undefined) throw new Error('Foreign elite phase binding');
-    if (this.brained(controller)) controller.phase();
-    else if (row.profile.pattern === 'howler') controller.enterPhase2(state.animal);
+    controller.phase();
   }
   /** Pure original-controller admission for a surrounding whole-bank restore. */
-  private brained(controller: NativeEliteController): controller is EliteBrainController { return this.braced.has(controller); }
   validateController(id: string, controller: NativeEliteController, state: NativeEliteKernelState): void {
     this.validate(); const entry = this.created.get(controller);
     if (entry?.id !== id || entry.state !== state) throw new Error('Foreign elite kernel binding');
@@ -175,12 +117,7 @@ export class NativeEliteKernels {
   bind(id: string, controller: NativeEliteController, state: NativeEliteKernelState, actor: AnimalSim): void {
     this.validateController(id, controller, state); const row = this.rows.find(candidate => candidate.id === id);
     if (row === undefined || state.animal !== actor || this.host.entities.get(actor.entityId) !== actor) throw new Error('Foreign elite kernel binding');
-    if (this.brained(controller)) { controller.bind(actor); return; }
-    this.brains.set(actor, {
-      think: (body, context) => { if (this.scope.disposed || this.scope.disposing) return; this.validate(); if (body !== actor) throw new Error('Foreign elite body'); if (row.profile.pattern === 'pouncer') controller.decidePouncer(body, context); else controller.decideHowler(body, context); },
-      act: body => { if (this.scope.disposed || this.scope.disposing) return; this.validate(); if (body !== actor) throw new Error('Foreign elite body'); controller.act(body); },
-    });
-    actor.combatActor().damageMul = request => { if (this.scope.disposed || this.scope.disposing) return 1; this.validate(); return controller.damage(actor, request.point); };
+    controller.bind(actor);
   }
 }
 

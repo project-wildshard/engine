@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { EngineFeatureRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../shard/context';
 import { dressingInstaller } from './clientPlan';
 import { withSceneDressing } from './sceneDressingRow';
@@ -9,8 +9,8 @@ import { withSceneDressing } from './sceneDressingRow';
 // compares the installed rows and what the dressing step reads and draws from either plan, call by call.
 const tiers = { phone: 'world/dressings/one-phone.json', desktop: 'world/dressings/one-desktop.json' };
 const product = (dressing: typeof tiers | undefined) => ({ has: (name: string) => name === 'world/scenes', section: () => ({ version: 1, steps: [], dressing }) });
-const scenes = { kind: 'world.scenes' } as const satisfies ClientFeatureRow;
-const named = { kind: 'world.dressing' } as const satisfies ClientFeatureRow;
+const scenes = { kind: 'world.scenes' } as const satisfies EngineFeatureRow;
+const named = { kind: 'world.dressing' } as const satisfies EngineFeatureRow;
 
 test('declared dressing tiers stand the dressing row; a named row stays the only one', () => {
   expect(withSceneDressing([scenes], product(tiers))).toEqual([scenes, named]);
@@ -19,7 +19,7 @@ test('declared dressing tiers stand the dressing row; a named row stays the only
   expect(withSceneDressing([scenes], { has: () => false, section: () => { throw new Error('no section'); } })).toEqual([scenes]);
 });
 
-async function drawn(rows: readonly ClientFeatureRow[]): Promise<unknown[]> {
+async function drawn(rows: readonly EngineFeatureRow[]): Promise<unknown[]> {
   const log: unknown[] = [], ctx = {} as ShardContext;
   Object.assign(ctx, { product: { section: () => ({ dressing: tiers }), json: (file: string) => { log.push(['read', file]); return Promise.resolve({ file }); } },
     debug: { expose: (name: string, value: unknown) => { log.push(['expose', name, value]); } } });

@@ -41,7 +41,6 @@ import { mountSeatOf } from '../riding/mountSeat';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { nativeTamingOf } from '../riding/nativeTaming';
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
-import { nativeStealthOf } from '../stealth/nativeStealth';
 import { heldArrowTargets, heldContacts } from './nativeHeldTargets';
 import { serverPlan } from '../shardfile/serverPlan';
 
@@ -132,8 +131,9 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
     // On the wire a start is the command that made it, and what it lands says so: a page lets go of a swing no one owns.
     let seq=0,pressing=false,chained:number|null=null,swing=0;
     const started=(heavy:boolean):void=>{player.swung(swing,heavy);};
-    // SS4: the page's stealth hears every weapon fire and scales the bow's hits and the javelin's flight by the sneak shot.
-    const fired=():void=>{nativeStealthOf(host)?.of(player).noteShot();},sneak=():number=>nativeStealthOf(host)?.of(player).sneakMultiplier()??1;
+    // HOST-AUDIT HA20: the old stealth host is deleted, so no fire opens a sneak window and no hit is scaled here; the
+    // senses' ambush scales blows (`damage.modify`, worldSenses.ts)
+    const fired=():void=>undefined,sneak=():number=>1;
     let slot=slots.selection.initial??bowSlot.id,queued=false,aim=0,pitch=0,ammo=thrown.carried,bolts=bow.base.quiver,weaponsEnabled=true;
     let shots=0,letdowns=0,fullDraws=0,aimOn=false,aimBlend=0,passes=0,passDamage=melee.damage,thrusts=0,throws=0,recovered=0;
     const scope=first?host.scope:host.scope.child(`held:${player.id}`),moves:string[]=[],draw=new BowDraw(bow.base.draw),decision=new HeldDecision(blade.program,scope),pass=new MountedPassLaw(decision);

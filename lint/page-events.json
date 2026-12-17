@@ -54,7 +54,7 @@
    "bus": "page",
    "listeners": [
     "src/client/engine/combat/view/rangedFeel.ts",
-    "src/client/game/shardfile/clientStealthEntry.ts"
+    "src/client/game/shardfile/clientPlayEntry.ts"
    ],
    "producers": [
     {
@@ -71,7 +71,7 @@
    "bus": "page",
    "listeners": [
     "src/client/engine/telemetry/runtime.ts",
-    "src/client/game/shardfile/clientStealthEntry.ts"
+    "src/client/game/shardfile/clientPlayEntry.ts"
    ],
    "producers": [
     {

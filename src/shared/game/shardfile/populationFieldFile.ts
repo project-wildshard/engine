@@ -1,15 +1,12 @@
-// HOST-AUDIT HA13 (lane ha13): a page's population field (its grass, pond and drift) is the file its plan's grass row
-// names: the generic `world.grass-field` row, or the old `world.meadow` row. A product whose plan names neither keeps the
-// old exact name, which only a native riding roster reads (the delete drops it once no served head needs it).
-export const MEADOW_FILE = 'world/meadow.json';
+// HOST-AUDIT HA13 (lane ha13): a page's population field (its grass, pond and drift) is the file its plan's
+// `world.grass-field` row names. The old `world.meadow` row and the exact name `world/meadow.json` are deleted.
 
 /** A product as far as this reads it. */
 export interface PlanSource { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown }
-const FIELD_KINDS: ReadonlySet<unknown> = new Set(['world.grass-field', 'world.meadow']);
 
-/** The population field file the product's plan names. */
-export function populationFieldFile(product: PlanSource): string {
+/** The population field file the product's plan names, if it names one. */
+export function populationFieldFile(product: PlanSource): string | undefined {
   const plan = product.has('client/plan') ? product.section('client/plan') as { readonly features?: readonly { readonly kind?: unknown; readonly file?: unknown }[] | null } : undefined;
-  const row = plan?.features?.find(feature => FIELD_KINDS.has(feature.kind));
-  return typeof row?.file === 'string' ? row.file : MEADOW_FILE;
+  const row = plan?.features?.find(feature => feature.kind === 'world.grass-field');
+  return typeof row?.file === 'string' ? row.file : undefined;
 }

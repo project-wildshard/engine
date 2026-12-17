@@ -31,12 +31,12 @@ describe('the shell by name, format charged (HR4, HA0 d, e)', () => {
       .toEqual(['src/client/game/feature/a.ts', 'src/client/game/session/hudExtra.ts', 'src/client/game/session/play.ts']);
   });
   test('the real pinned format package: its published files are what the ruler follows', () => {
-    expect(reader.format.published('src/format/stealth.ts')).toBe(true);
-    expect(reader.format.published('src/format/stealth.test.ts')).toBe(false);
-    const stealth = reader.read('@wildshard/format/src/format/stealth.ts');
-    expect(stealth.lines).toBeGreaterThan(0);
-    expect(stealth.imports.every(module => !module.startsWith('node_modules/'))).toBe(true);
-    expect(layerOf('@wildshard/format/src/format/stealth.ts')).toBe('format');
+    expect(reader.format.published('src/format/senses.ts')).toBe(true);
+    expect(reader.format.published('src/format/senses.test.ts')).toBe(false);
+    const senses = reader.read('@wildshard/format/src/format/senses.ts');
+    expect(senses.lines).toBeGreaterThan(0);
+    expect(senses.imports.every(module => !module.startsWith('node_modules/'))).toBe(true);
+    expect(layerOf('@wildshard/format/src/format/senses.ts')).toBe('format');
   });
   test('every named shell control module exists and the app entry reaches it', () => {
     const shellReach = reach(SHELL_ROOTS, reader);

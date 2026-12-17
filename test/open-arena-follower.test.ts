@@ -20,7 +20,7 @@ const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
 
-const data = parseArenaScriptData({ ...await nalatiPin.product.json(TITAN_FIGHT as 'combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json(TITAN_GEOMETRY as 'combat/titan-geometry.json'));
+const data = parseArenaScriptData({ ...await nalatiPin.product.json<Record<string, unknown>>(TITAN_FIGHT), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json(TITAN_GEOMETRY as 'combat/fight-geometry/titan.json'));
 /** The rows as a brain's module leaves them: the fight's and the clocks' events name nothing the program holds. */
 const gone = (rows: ArenaScriptData): ArenaScriptData => {
   const away = <S extends Readonly<Record<string, string>>>(signals: S): S => Object.fromEntries(Object.entries(signals).map(([event, signal]) => [event, `${signal}.gone`])) as S;

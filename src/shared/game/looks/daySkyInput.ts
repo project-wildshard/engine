@@ -148,7 +148,7 @@ function photoCurves(sky: DaySky): Json {
 }
 
 /** The look sections the leftovers repair reads. */
-const LOOKS = ['look/keyed-sky', 'look/toon'] as const;
+const LOOKS = ['look/keyed-sky'] as const; // HA7's delete (lane ha7-5): no look/toon
 
 /** The product's `world/days` section with the format's `ha6-sky-leftovers` repair applied in memory: a product cooked
  *  before that repair (an older pin) still holds its leftovers only in its look section. A repaired one comes back as

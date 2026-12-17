@@ -3,13 +3,17 @@
 // here, so a pin with no plan file reads as the plan the engine builds for it (`writtenPlan`, `standingHosts`).
 import { NATIVE_ASSEMBLY_FILE, type NativeAssemblyPlan } from '@wildshard/format/nativeAssembly';
 import { standingHosts } from '../../server/game/shardfile/nativeAssembly';
+import { isPlanFeature, isRosterRow } from '../../server/game/shardfile/nativeAssemblyHosts';
+import { STAND_HOSTS } from '../../shared/game/shardfile/encounterStands';
 import type { ShardFolder } from '../../shared/game/shardfile/shardFolder';
 
 const WORLD = 'server/world';
 /** The family sections a native world's hosts stand from (`nativeAssembly.ts` HOST_SECTIONS). */
-const FAMILIES: ReadonlySet<string> = new Set(['server/quest', 'server/riding', 'server/boss', 'server/patrol']);
+const FAMILIES: ReadonlySet<string> = new Set(['server/quest', 'server/boss', 'server/patrol']);
 interface Sections { has(name: string): boolean; section(name: string): unknown }
 const sections = (product: ShardFolder): Sections => product as unknown as Sections;
+/** D32: the fight hosts an encounter row's stand holds; no plan file names them. */
+const STANDS: ReadonlySet<string> = new Set(Object.values(STAND_HOSTS));
 
 /** True while a pinned product still ships `server/native-assembly.json` (a writer before FP16b, FP16c and FP16f). */
 export function shipsPlanFile(product: ShardFolder): boolean { return product.hasFile(NATIVE_ASSEMBLY_FILE); }
@@ -41,6 +45,9 @@ export function withPlanFile(product: ShardFolder, plan: NativeAssemblyPlan): Sh
 export async function foldedPlan(product: ShardFolder): Promise<{ readonly product: ShardFolder; readonly plan: NativeAssemblyPlan }> {
   const folds = [...FAMILIES].some(name => sections(product).has(name));
   if (shipsPlanFile(product) && !folds) return { product, plan: await shippedPlan(product) };
-  const plan: NativeAssemblyPlan = { ...await shippedPlan(product), features: [...await standingHosts(product)] };
+  // HOST-AUDIT HA19 (lane deletes-22, f114-refit): the quest table's rows stay out of the plan file (no kept plan file
+  // names a quest host); the folded product keeps its quest table, which stands them again. D32 (f114-refit): so do the
+  // fight hosts its encounters' stands hold
+  const plan: NativeAssemblyPlan = { ...await shippedPlan(product), features: (await standingHosts(product)).filter(isPlanFeature).filter(row => !isRosterRow(row) && !row.host.startsWith('quest.') && !STANDS.has(row.host)) };
   return { plan, product: withPlanFile(product, plan) };
 }

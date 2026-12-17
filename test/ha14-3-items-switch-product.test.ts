@@ -9,10 +9,13 @@ import { heldEquipmentRows, rangedLoadout } from '../src/shared/game/shardfile/h
 
 const { WS_HA14_PINE_OFF: OFF, WS_HA14_PINE_ON: ON } = process.env;
 const MOVED = ['held/equipment', 'held/gear', 'held/loadout'] as const;
+/** The pins this reads ship the held sections the format has deleted (HA14's delete): read them by name. */
+const loose = (product: unknown): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
+  product as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
 
 test.skipIf(OFF === undefined || ON === undefined)('Pine with items on reads the held rows, loadout and gear of items off', async () => {
   const off = await loadHeadlessFolder(OFF ?? ''), on = await loadHeadlessFolder(ON ?? '');
-  for (const name of MOVED) expect([off.has(name), on.has(name)], name).toEqual([true, false]);
+  for (const name of MOVED) expect([loose(off).has(name), loose(on).has(name)], name).toEqual([true, false]);
   const held = Object.fromEntries(on.shardfile.items.rows.flatMap(row => row.held === undefined ? [] : [[row.id, row.held]]));
   expect(held).toEqual({ 'weapon.crossbow': 'items/held/launcher/crossbow.json', 'weapon.lever': 'items/held/firearm/lever.json' });
   for (const file of Object.values(held)) {
@@ -22,5 +25,5 @@ test.skipIf(OFF === undefined || ON === undefined)('Pine with items on reads the
   expect(await heldEquipmentRows(on)).toEqual(await heldEquipmentRows(off));
   expect(rangedLoadout(on)).toEqual(rangedLoadout(off));
   const equipment = on.section('explore/catalogue').entries.find(row => row.kind === 'equipment');
-  expect(equipment !== undefined && 'gear' in equipment ? equipment.gear : undefined).toEqual(off.section('held/gear'));
+  expect(equipment !== undefined && 'gear' in equipment ? equipment.gear : undefined).toEqual(loose(off).section('held/gear'));
 });

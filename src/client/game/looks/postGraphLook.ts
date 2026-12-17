@@ -231,11 +231,10 @@ function lookRowsOf(shardfile: Shardfile | undefined): { readonly value: unknown
 export async function postGraphLook(product: { readonly slug: string; readonly shardfile?: Shardfile; readonly json: (name: string) => Promise<unknown>; readonly file?: (name:string)=>Promise<Uint8Array> }, source: { readonly file: string; readonly field: readonly string[] }): Promise<LookStrategy> {
   const json=product.json,readFile=product.file,tier=TIER;
   const live=():void=>{if(product.json!==json||product.file!==readFile)throw new Error('Painted world product reader changed');};
-  // The format's registered checks admit these two complete post-graph rows.
-  const schema = source.file === 'look/post.json' && source.field.length === 0
-    ? '@wildshard/format/postGraphLook#PostGraphLookSchema'
-    : source.file === 'weapons/jian-row.json' && source.field.length === 2 && source.field[0] === 'look' && source.field[1] === 'post'
-      ? '@wildshard/format/heldJianDocument#HeldJianDocumentSchema' : undefined;
+  // The format's registered checks admit this complete post-graph row (HA7's delete, lane ha7-4: look/post.json is gone;
+  // a level's post-graph look is `look/look`'s rows).
+  const schema = source.file === 'weapons/jian-row.json' && source.field.length === 2 && source.field[0] === 'look' && source.field[1] === 'post'
+    ? '@wildshard/format/heldJianDocument#HeldJianDocumentSchema' : undefined;
   // HA7 (lane ha7-4): the look's own rows (`declaredRender` LOOK_ROWS) join into the row a look/post.json file held
   const rows = source.file === LOOK_ROWS_FILE ? lookRowsOf(product.shardfile) : undefined;
   const cooked = rows !== undefined || schema === undefined || product.shardfile === undefined || readFile === undefined ? undefined

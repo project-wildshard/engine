@@ -17,17 +17,16 @@ const product = (files: Record<string, unknown>, section?: unknown): Product => 
 
 test('nal-quests: a chapter view reads its table rows as its files', async () => {
   const table = await chapterViewParts(product({}, SECTION), { table: 'tulpar' });
-  const files = await chapterViewParts(product(FILES), { chapterView: 'quests/content.json', story: 'quests/chapters.json' });
   expect(table.story).toBe(STORY);
   expect(table.carried).toBe(CARRIED);
   expect(table.content).toBe(VIEW);
-  expect(files).toEqual({ content: FILES['quests/content.json'], story: STORY, carried: CARRIED });
+  await expect(chapterViewParts(product(FILES), { chapterView: 'quests/content.json', story: 'quests/chapters.json' })).rejects.toThrow(/no quest table row/u);
   await expect(chapterViewParts(product({}, SECTION), { table: 'other' })).rejects.toThrow(/chapterViews row other/u);
 });
 
 test('nal-quests: the server finds the view in the table where the content file stood', async () => {
   expect((await productChapterView(product({}, SECTION)))?.content).toBe(VIEW);
-  expect((await productChapterView(product(FILES)))?.content).toBe(FILES['quests/content.json']);
+  expect(await productChapterView(product(FILES))).toBeUndefined();
   expect(await productChapterView(product({}, { quests: {} }))).toBeUndefined();
   expect(await serverDiscoveries(product({}, SECTION))).toEqual([{ id: 'camp', area: { id: 'camp', label: 'Camp', r: 6, x: 4, z: 5 } }]);
 });
@@ -35,6 +34,6 @@ test('nal-quests: the server finds the view in the table where the content file 
 test('nal-quests: a view row\'s entry stands its plan row, which the plan may not name too', () => {
   const rows = withTablePages([], SECTION);
   expect(rows).toEqual([{ kind: 'quest.chapter-view', table: 'tulpar', ...ENTRY }]);
-  const planned: ClientFeatureRow = { kind: 'quest.chapter-view', chapterView: 'c.json', story: 's.json', ...ENTRY };
+  const planned: ClientFeatureRow = { kind: 'quest.chapter-view', table: 'tulpar', ...ENTRY };
   expect(() => withTablePages([planned], SECTION)).toThrow(/both its table entry and a plan row/u);
 });

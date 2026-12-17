@@ -2,7 +2,7 @@
 // `held/equipment` and `held/loadout` sections. Each `combat/items` row names its held document (`held`,
 // `items/held/<class>/<id>.json`): the launcher class carries the launcher rows, their tuning and the held rig; the
 // firearm class's cartridge form carries the firearm rows and their tuning. The ranged loadout is `loadout.ranged`.
-// The sections are read first while a pinned zone still ships them; the HA14 delete drops that branch.
+// HOST-AUDIT HA14 delete: the sections are no longer read.
 import * as v from 'valibot';
 import { HeldEquipmentSchema, type HeldEquipmentRows } from '@wildshard/format/heldEquipment';
 import { HeldFirearmDocumentSchema, HeldLauncherDocumentSchema, isFirearmRowsDocument } from '@wildshard/format/heldClassDocuments';
@@ -19,13 +19,12 @@ export function heldDocumentsOf(product: Pick<ShardFolder, 'shardfile'>, heldCla
 
 /** Whether the shard has a held presentation: the section, or an item row's launcher document. */
 export function hasHeldEquipment(product: Pick<ShardFolder, 'has' | 'shardfile'>): boolean {
-  return product.has('held/equipment') || heldDocumentsOf(product, 'launcher').length > 0;
+  return heldDocumentsOf(product, 'launcher').length > 0;
 }
 
 /** The held presentation rows: the `held/equipment` section, or one rigged launcher document and one cartridge firearm
  *  document assembled into the same rows. */
 export async function heldEquipmentRows(product: HeldProduct): Promise<HeldEquipmentRows> {
-  if (product.has('held/equipment')) return v.parse(HeldEquipmentSchema, product.section('held/equipment'));
   const launchers = await Promise.all(heldDocumentsOf(product, 'launcher').map(async file => v.parse(HeldLauncherDocumentSchema, await product.json<unknown>(file))));
   const firearms = await Promise.all(heldDocumentsOf(product, 'firearm').map(async file => v.parse(HeldFirearmDocumentSchema, await product.json<unknown>(file))));
   const [launcher, ...extraLaunchers] = launchers, [firearm, ...extraFirearms] = firearms.filter(isFirearmRowsDocument);
@@ -36,5 +35,5 @@ export async function heldEquipmentRows(product: HeldProduct): Promise<HeldEquip
 
 /** The ranged loadout: the `held/loadout` section, or the items' `loadout.ranged`. */
 export function rangedLoadout(product: Pick<ShardFolder, 'has' | 'section' | 'shardfile'>): LoadoutRows | undefined {
-  return product.has('held/loadout') ? product.section('held/loadout') : product.shardfile.items.loadout.ranged;
+  return product.shardfile.items.loadout.ranged;
 }

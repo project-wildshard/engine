@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { EngineFeatureRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../shard/context';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { installClientPhase, pageHomes } from './clientPlan';
@@ -12,9 +12,9 @@ import { withSetBindings } from './setBindRow';
 // step is handed from either plan, call by call.
 const bind = { placed: ['hut', 'wreck'], groups: [{ id: 'wreck', placed: ['wreck'] }], quest: 'one.quest' };
 const rows = [{ place: 'hut', id: 'hut', name: 'Hut', file: 'world/sets/hut.json', pois: [], x: 0, z: 0, r: 4 }];
-const sets = { kind: 'world.sets', rows } as const satisfies ClientFeatureRow;
-const named = { kind: 'world.bind-sets', ...bind } as const satisfies ClientFeatureRow;
-const bound = { ...sets, bind } as unknown as ClientFeatureRow;
+const sets = { kind: 'world.sets', rows } as const satisfies EngineFeatureRow;
+const named = { kind: 'world.bind-sets', ...bind } as const satisfies EngineFeatureRow;
+const bound = { ...sets, bind } as unknown as EngineFeatureRow;
 
 test('a sets bind stands the binding row; none stands nothing; both refuse', () => {
   expect(withSetBindings([bound])).toEqual([bound, named]);
@@ -24,7 +24,7 @@ test('a sets bind stands the binding row; none stands nothing; both refuse', () 
   expect(() => withSetBindings([bound, bound])).toThrow('Named-place binding is declared twice');
 });
 
-async function handed(features: readonly ClientFeatureRow[]): Promise<unknown[]> {
+async function handed(features: readonly EngineFeatureRow[]): Promise<unknown[]> {
   const scope = new Scope('set-bind-row'), log: unknown[] = [];
   const product = { slug: 'one', shardfile: { runtime: null, budgets: { tier: 'small' } } } as unknown as ShardContext['product'];
   const spy = vi.spyOn(places, 'bindEnteredClientPlaceSets').mockImplementation((_ctx, row) => { log.push(row); return Promise.resolve(); });

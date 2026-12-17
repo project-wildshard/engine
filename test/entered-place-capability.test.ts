@@ -7,9 +7,14 @@ import { installClientPhase, admitClientPlan, pageHomes } from '../src/client/ga
 import * as places from '../src/client/game/shardfile/clientPlaceSets';
 import * as continuation from '../src/client/game/quest/continuation';
 import { emptyShardfile } from '../src/shared/host/author';
+import type { BindSetsRow } from '../src/shared/game/shardfile/engineFeatureRow';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
-const binding = { kind: 'world.bind-sets', placed: ['orchard.pier'], groups: [{ id: 'shore', placed: ['orchard.pier'] }] };
+// HOST-AUDIT HA13 (ha13-3's delete, lane f114): the format has no `world.bind-sets` kind; a plan's `world.sets` row
+// carries the binding as `bind`, and the engine stands its own binding row from it (setBindRow.ts)
+const bind = { placed: ['orchard.pier'], groups: [{ id: 'shore', placed: ['orchard.pier'] }] };
+const binding = { kind: 'world.bind-sets', ...bind } as const satisfies BindSetsRow;
+const sets = (row: object) => ({ kind: 'world.sets', rows: [], bind: { ...bind, ...row } });
 function fixture(tier?: 'small' | 'large') {
   const scope = new Scope('place-capability');
   const source = emptyShardfile({ slug: 'orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 7 });
@@ -20,13 +25,14 @@ function fixture(tier?: 'small' | 'large') {
 }
 
 test('finite binding rows refuse paths, callbacks and duplicate group identities', () => {
-  for (const row of [{ ...binding, placed: [{ owner: 'world', path: ['pier'] }] },
-    { ...binding, groups: [{ id: 'shore', placed: [] }, { id: 'shore', placed: [] }] },
-    { ...binding, run: () => undefined }]) expect(() => parseClientPlan({ version: 1, features: [row] })).toThrow();
+  for (const row of [sets({ placed: [{ owner: 'world', path: ['pier'] }] }),
+    sets({ groups: [{ id: 'shore', placed: [] }, { id: 'shore', placed: [] }] }),
+    sets({ run: () => undefined })]) expect(() => parseClientPlan({ version: 1, features: [row] })).toThrow();
+  // format 0.121 refuses the binding kind itself (0.120 still names it; the engine stands its own row either way)
+  expect(binding.kind).toBe('world.bind-sets');
   const f = fixture();
   try {
-    expect(() => admitClientPlan({ version: 1, features: [binding] }, f.product)).toThrow('declared sets');
-    expect(() => admitClientPlan({ version: 1, features: [{ kind: 'world.sets', rows: [] }, { ...binding, quest: 'missing' }] }, f.product)).toThrow('declared quest');
+    expect(() => admitClientPlan({ version: 1, features: [sets({ quest: 'missing' })] }, f.product)).toThrow('declared quest');
   } finally { f.scope.dispose(); }
 });
 
@@ -54,7 +60,8 @@ test('unordered declared play waits for the actual binding before continuation',
   });
   const effects = vi.spyOn(continuation, 'installQuestContinuationFile').mockImplementation(() => { order.push('continue'); return Promise.resolve(); });
   try {
-    const plan = pageHomes(parseClientPlan({ version: 1, features: [{ kind: 'quest.continuation', file: 'continuation.json' }, binding] }).features);
+    // HOST-AUDIT HA19 (lane dw-quest-rows, D30): the continuation is the row a page entry stands, not a plan row
+    const plan = pageHomes([{ kind: 'quest.continuation', table: 'page' }, binding]);
     const running = installClientPhase(f.ctx, plan, 'play', f.scope, 'entered');
     await reached; expect(order).toEqual(['bind:start']);
     if (finish === undefined) throw new Error('Missing binding completion'); finish();

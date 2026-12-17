@@ -18,16 +18,18 @@ import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import { PageWildlifeView, installClientWildlife } from '../src/client/game/population/wildlifeFeature';
 import { clientWildlife } from '../src/shared/game/population/wildlifeOwner';
-import { parseClientPlan } from '@wildshard/format/clientPlan';
+import { PageHerdSchema } from '@wildshard/format/creatures';
+import { safeParse } from 'valibot';
+import type { PageHerdRow } from '../src/shared/game/shardfile/engineFeatureRow';
 import { liveWildlife as frozenWildlife } from './fixtures/livePlains';
 const headlessAssembly = { constants: { pageWildlife: frozenWildlife } };
 import { admittedSheepFolder, liveHerdFiles } from './fake/admittedSheep';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
-// HOST-AUDIT HA15 (lane f114-pins2): the row names the files Nalati's page herd names (its wildlife rows, crowd body and binary).
-const feature = parseClientPlan({ version: 1, features: [{ kind: 'population.wildlife', file: liveHerdFiles.file,
+// HOST-AUDIT HA15 (lane ha15-5): the plan kind is deleted; the camps' page herd stands the engine's own row
+const feature: PageHerdRow | undefined = { kind: 'population.wildlife', file: liveHerdFiles.file,
   crowd: { json: liveHerdFiles.crowd.json, binary: liveHerdFiles.crowd.binary }, navSteer: true,
-  frame: { id: 'orchard.wildlife', after: ['orchard.places'], before: ['engine.creatures.update'] } }] }).features[0];
+  frame: { id: 'orchard.wildlife', after: ['orchard.places'], before: ['engine.creatures.update'] } };
 
 test('declared wildlife waits for animals, owns one frame and retires its hook', async () => {
   if (feature?.kind !== 'population.wildlife') throw new Error('Missing feature');
@@ -44,7 +46,9 @@ test('declared wildlife waits for animals, owns one frame and retires its hook',
     sky: legacyDouble<NonNullable<ShardRuntime['world']>['sky']>({}), chunk: legacyDouble<NonNullable<ShardRuntime['world']>['chunk']>({ seed: 7 }),
     player: legacyDouble<Player>({ position: new Vector3(), yaw: .4, crouching: true }) }) });
   const real = admittedSheepFolder(), encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
-  const metadata = {...real.metadata,draws:real.metadata.draws.map(row=>({...row,slot:feature.crowd.binary,file:feature.crowd.binary}))};
+  // the crowd body (look/crowd-bodies/<id>)
+  const body = real.metadata;
+  const metadata = {...body,draws:body.draws.map(row=>({...row,slot:feature.crowd.binary,file:feature.crowd.binary}))};
   const readJson = vi.fn<ShardFolder['file']>(hash=>Promise.resolve(hash==='wet'?nalatiWetBlock.bytes:hash==='population'?encode(rows):hash==='crowd'?encode(metadata):real.bytes));
   const fixture = createShardFolder({ slug: 'orchard', revision: 1, shardfile: emptyShardfile({ slug: 'orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 7 }), sections: new Map(), files: new Map([[nalatiWetBlock.file,fixtureFolderFile(nalatiWetBlock.file,{hash:'wet',url:'/wet'})],[feature.file, fixtureFolderFile(feature.file,{ hash: 'population', url: '/population' })], [feature.crowd.json, fixtureFolderFile(feature.crowd.json,{ hash: 'crowd', url: '/crowd' })], [feature.crowd.binary,{hash:'body',url:'/body'}]]), read: readJson,jsonCheck:fixtureJsonCheck });
   const ctx = legacyDouble<ShardContext>({ answer:(name,handler)=>{application.events.answer(name,handler,scope);}, scope, app: application, game: legacyDouble<ShardContext['game']>({ runtime }), system: row => { systems.push(row); },
@@ -103,9 +107,11 @@ test('declared wildlife waits for animals, owns one frame and retires its hook',
 
 test('wildlife rows refuse callbacks and reflected ordering knobs', () => {
   if (feature?.kind !== 'population.wildlife') throw new Error('Missing feature');
-  for (const row of [{ ...feature, frame: { id: 'orchard.frame', after: [], before: [], rank: 2 } },
-    { ...feature, file: () => 'actors/wildlife.json' }, { ...feature, owner: 'borrowed', path: ['population'] }])
-    expect(() => parseClientPlan({ version: 1, features: [row] })).toThrow();
+  const { kind: _kind, ...herd } = feature;
+  expect(safeParse(PageHerdSchema, herd).success).toBe(true);
+  for (const row of [{ ...herd, frame: { id: 'orchard.frame', after: [], before: [], rank: 2 } },
+    { ...herd, file: () => 'actors/wildlife.json' }, { ...herd, owner: 'borrowed', path: ['population'] }])
+    expect(safeParse(PageHerdSchema, row).success).toBe(false);
 });
 
 test('wildlife retains joint/bound guards and refuses retired fixed-draw intake', async () => {

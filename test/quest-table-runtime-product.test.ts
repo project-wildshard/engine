@@ -3,6 +3,7 @@ import * as v from 'valibot';
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { tableDeaths, tableKit, tableLead, tableLeadWalk, tableReadings, tableStepRules } from '../src/shared/game/quest/tableRuntime';
+import { legacyServerQuest } from '../src/test/game/questChain';
 
 // HOST-AUDIT HA19 (lane ha19-2, format 0.117): a zone built with its runtime parts in the quest table against the same
 // zone built with its runtime document: the server composition and the page read the same step rules, deaths,
@@ -19,7 +20,7 @@ test.skipIf(ON === undefined || OFF === undefined)('HA19 runtime parts: the tabl
   const doc = v.parse(QuestRuntimeDocumentSchema, JSON.parse(new TextDecoder().decode(await off.file('quests/runtime.json'))));
   expect(on.hasFile('quests/runtime.json'), 'the table build ships no runtime document').toBe(false);
   const table = on.section('quests/quests');
-  const host = (on.section('server/quest') as unknown as { hosts: Record<string, unknown>[] }).hosts.find(row => row['host'] === 'quest.composition') ?? {};
+  const host = legacyServerQuest(on)?.hosts.find(row => row['host'] === 'quest.composition') ?? {};
   expect(host['document']).toBeUndefined();
   const read = (name: string): unknown => { const ref = host[name] as Read; expect(ref.section).toBe('quests/quests'); return at(table, ref.path); };
   expect(canon(tableStepRules(read('steps')))).toBe(canon(doc.steps));

@@ -76,9 +76,9 @@ function authored<Row extends ToonLightingRow | string | undefined>(own: Row): R
   return own;
 }
 
-/** `look/toon`'s own lighting row, when the shard has the section and it names one. */
-function lookToonLighting(product: ToonLightingSource): ToonLightingRow | undefined {
-  return authored(product.has('look/toon') ? product.section('look/toon').lighting : undefined);
+/** The toon look's own lighting row: none since HA7's delete (lane ha7-5) took `look/toon`; the light is the style's. */
+function lookToonLighting(_product: ToonLightingSource): ToonLightingRow | undefined {
+  return undefined;
 }
 
 /** The shard's toon lighting: `look/toon`'s own, else the style's toon preset (`toonLightingRow`). */

@@ -23,7 +23,7 @@ const FIGHTS = liveFights('nalati-grasslands'), TITAN_FIGHT = fightFile(FIGHTS, 
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
 
-const data = parseArenaScriptData({ ...await nalatiPin.product.json(TITAN_FIGHT as 'combat/titan-fight.json'), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json(TITAN_GEOMETRY as 'combat/titan-geometry.json'));
+const data = parseArenaScriptData({ ...await nalatiPin.product.json<Record<string, unknown>>(TITAN_FIGHT), programs: { attack: programs.attack, wind: programs.wind } }, await nalatiPin.product.json(TITAN_GEOMETRY as 'combat/fight-geometry/titan.json'));
 const centre = data.arena.center, radius = data.place.arenaRadius, still: SimCommand = { moveX: 0, moveZ: 0, yaw: 0 };
 const tick = (host: SimHost, count = 1): void => { for (let i = 0; i < count; i++) host.step(new Map([...host.players.keys()].map(id => [id, still]))); };
 function until(host: SimHost, done: () => boolean, limit = 2400): void {

@@ -1,4 +1,4 @@
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { FeatureRowInput } from '../../../shared/game/shardfile/engineFeatureRow';
 import type { ShardContext } from '../shard/context';
 import { Grass } from '@wildshard/engine/world/Grass';
 import { macrotask } from '@wildshard/engine/boot/plan';
@@ -23,13 +23,13 @@ export async function installPageMeadow(ctx:ShardContext,input:unknown):Promise<
 }
 
 /** The world plan selects the field; the native host publishes its real views. HOST-AUDIT HA13 (lane ha13): the generic
- *  `world.grass-field` row names the field as `world.meadow` did; `draw` is a port so a test can read what it draws. */
-export async function installClientMeadow(ctx: ShardContext, feature: ClientFeatureRow): Promise<void> {
+ *  `world.grass-field` row names the field (the deleted `world.meadow` did); `draw` is a port so a test can read what it draws. */
+export async function installClientMeadow(ctx: ShardContext, feature: FeatureRowInput): Promise<void> {
   await installMeadowRow(ctx, feature, installPageMeadow);
 }
 /** The row's field, read and drawn by `draw`. */
-export async function installMeadowRow(ctx: ShardContext, feature: ClientFeatureRow, draw: (ctx: ShardContext, input: unknown) => Promise<PageMeadow>): Promise<void> {
-  if (feature.kind !== 'world.meadow' && feature.kind !== 'world.grass-field') throw new Error('Invalid meadow feature');
+export async function installMeadowRow(ctx: ShardContext, feature: FeatureRowInput, draw: (ctx: ShardContext, input: unknown) => Promise<PageMeadow>): Promise<void> {
+  if (feature.kind !== 'world.grass-field') throw new Error('Invalid meadow feature');
   const result = await draw(ctx, await ctx.product.json(feature.file)), runtime = ctx.game.runtime;
   if (runtime === undefined) throw new Error('Meadow requires its native runtime');
   Object.assign(runtime.objects, result);

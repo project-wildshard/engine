@@ -6,7 +6,6 @@ import type {IncomingMessage, ServerResponse} from 'node:http';
 import * as v from 'valibot';
 import {UploadActivationSchema, type UploadActivation, type UploadActivationAck} from '@wildshard/engine/game/shardfile/uploadActivation';
 import type {PlacementFile} from '@wildshard/engine/game/grid/placementRows';
-import {refuseProductionDebug} from '@wildshard/engine/game/shardfile/productionDebug';
 import type {PlacedCell} from './gridCells';
 
 export interface UploadActivationPorts {
@@ -40,7 +39,6 @@ export function uploadActivator(ports: UploadActivationPorts): (notice: UploadAc
     const shardVersion = rows[0]?.shardVersion;
     const loaded = shardVersion === undefined ? await ports.preload(notice.slug, notice.hash)
       : await ports.preload(notice.slug, notice.hash, shardVersion);
-    if (ports.channel === 'production') refuseProductionDebug(loaded?.clientPlan);
     for (const row of rows) ports.place(loaded?.shardVersion === undefined ? row : {...row, shardVersion: loaded.shardVersion}, placement.cells);
     const instances = rows.map(row => row.instance);
     await ports.open(instances);

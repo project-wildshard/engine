@@ -5,6 +5,7 @@ import { admitClientPlan } from '../src/client/game/shardfile/clientPlan';
 
 // HOST-AUDIT HA3: a wildlife population stands from the shard's own `population.wildlife` plan row. The engine no longer
 // synthesises one from the files alone (ONE-FORMAT OF29e's fallback); every pinned shard with the files declares its row.
+// HA15's delete (D25/D26): the format has no `population.wildlife` kind; `actors/creatures`' page herd stands it (withPageHerd).
 const FILES = { file: 'actors/wildlife.json', crowd: { json: 'actors/herd.json', binary: 'actors/herd.bin' } } as const;
 function product(files: readonly string[]) {
   const source = emptyShardfile({ slug: 'steppe', name: 'Steppe', author: 'Fixture', revision: 1, seed: 7 });
@@ -14,10 +15,10 @@ function product(files: readonly string[]) {
 }
 const all = [FILES.file, FILES.crowd.json, FILES.crowd.binary];
 
-test('a plan naming its wildlife keeps its own row', () => {
+test('a plan naming a wildlife row is refused: the kind is deleted', () => {
   const own = { kind: 'population.wildlife', file: FILES.file, crowd: { ...FILES.crowd }, navSteer: false,
     frame: { id: 'shard.steppe.wildlife', after: [], before: [] } };
-  expect(admitClientPlan({ version: 1, features: [own] }, product(all)).features.filter(row => row.kind === 'population.wildlife')).toEqual([own]);
+  expect(() => admitClientPlan({ version: 1, features: [own] as never }, product(all))).toThrow('population.wildlife');
 });
 
 test('wildlife files with no plan row stand no population', () => {

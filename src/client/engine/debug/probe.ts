@@ -445,9 +445,8 @@ export function installProbe<W extends ProbeWorld>(world: W, deps: ProbeDeps): E
     await new Promise<void>((resolve) => { app.engineScope.raf(() => { resolve(); }); });
   };
   const handles: EngineProbe['shard'] = { slug: world.game.level.id };
-  // HOST-AUDIT S52 (lane gaps-2): a zone's `harness.shard.<level>` row while one is served; else the engine's own
-  // `harness.objects` (the runtime's objects)
-  const exposed = app.debug.snapshot(), authored: unknown = exposed[`harness.shard.${world.game.level.id}`] ?? exposed['harness.objects'];
+  // HOST-AUDIT S52 (lane gaps-2): the engine's own `harness.objects` (the runtime's objects); no zone row names a handle
+  const authored: unknown = app.debug.snapshot()['harness.objects'];
   if (authored !== null && typeof authored === 'object') Object.assign(handles, authored);
   // Harness parity captures the actual boot. Ordinary boots pay no scene/HUD/shader walk
   // unless a diagnostic consumer explicitly asks for the snapshot.

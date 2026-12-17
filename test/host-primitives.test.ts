@@ -50,11 +50,12 @@ test('OF17b1: a native-assembly product names the families its native features j
   expect(productPrimitives(base(), ['no.such.host'])).toEqual(['collision', 'plumbing']);
 });
 
-// ONE-FORMAT CC40b3: taming joins riding. Nalati's riding hosts (HA17 deleted `riding.mounted`) and the cooked taming feature its section installs
+// ONE-FORMAT CC40b3: taming joins riding. Nalati's riding hosts (HA17 deleted `riding.mounted` and `riding.trample`) and the cooked taming feature its section installs
 // (`withSectionTaming`) each register under the one riding family, never a family of their own.
 test('CC40b3: Nalati\'s riding hosts and section taming register under riding', () => {
-  const riding = ['riding.roster', 'riding.trample', 'riding.environment', 'riding.groups', 'riding.hunt'];
-  for (const host of [...riding, 'riding.taming', 'taming.entry', 'riding.session']) expect(productPrimitives(base(), [host])).toEqual(['collision', 'plumbing', 'riding']);
-  const nalati = ['collision', 'day.declared', ...riding.slice(0, 4), 'riding.elites', 'riding.hunt', 'riding.taming', 'boss.arena', 'riding.elites-ready', 'held.arms', 'encounter.patrol', 'boss.open-arena'];
+  // HOST-AUDIT HA17 D (ha17-6, ha17-8, ha17-9): the groups, the hunt and the elites are the plan's, no host rows
+  const riding = ['riding.roster'];
+  for (const host of [...riding, 'riding.taming']) expect(productPrimitives(base(), [host])).toEqual(['collision', 'plumbing', 'riding']);
+  const nalati = ['collision', 'day.declared', ...riding, 'riding.taming', 'boss.arena', 'held.arms', 'encounter.patrol', 'boss.open-arena'];
   expect(productPrimitives(base(), nalati).filter(name => name === 'riding')).toEqual(['riding']);
 });
