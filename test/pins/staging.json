@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "ef0f94fd4f48e9d873ee2ae7ea29915314fa93a37927da644efeec3fe3a13a10",
+  "catalogueHash": "31ac129f876774013d723b53a95c970f0cd0b8918daad98cbd28ef7b22d790ab",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -658,16 +658,16 @@
       {
         "slug": "nalati-grasslands",
         "name": "Nalati Grasslands",
-        "uploadNumber": 25,
-        "shardVersion": "0.0.24",
-        "hash": "05dba733e3553702484d101cd33ce4fc93ef120759ccc35d04b7eea50ebf85f5"
+        "uploadNumber": 26,
+        "shardVersion": "0.0.25",
+        "hash": "f573b854a68e1f4f67cb4ea96039d2dfd2a73e6716f130060bbaa06bc689aa26"
       },
       {
         "slug": "nine-dragon-stack",
         "name": "Nine Dragon Stack",
-        "uploadNumber": 22,
-        "shardVersion": "0.0.21",
-        "hash": "d6850ce5982a0f9d7e366e2020fe3f92a6193e1b241add2a31a08cece38a8a73"
+        "uploadNumber": 24,
+        "shardVersion": "0.0.23",
+        "hash": "77f5820a1c45d2da75383289069885e67af695c3ed29bfa2566c2a6a0a6ce773"
       },
       {
         "slug": "open-plot-alien-plain",
@@ -850,17 +850,17 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 25,
-      "shardVersion": "0.0.24",
-      "hash": "05dba733e3553702484d101cd33ce4fc93ef120759ccc35d04b7eea50ebf85f5",
-      "bytes": 210520064
+      "uploadNumber": 26,
+      "shardVersion": "0.0.25",
+      "hash": "f573b854a68e1f4f67cb4ea96039d2dfd2a73e6716f130060bbaa06bc689aa26",
+      "bytes": 210519552
     },
     {
       "slug": "nine-dragon-stack",
-      "uploadNumber": 22,
-      "shardVersion": "0.0.21",
-      "hash": "d6850ce5982a0f9d7e366e2020fe3f92a6193e1b241add2a31a08cece38a8a73",
-      "bytes": 147428864
+      "uploadNumber": 24,
+      "shardVersion": "0.0.23",
+      "hash": "77f5820a1c45d2da75383289069885e67af695c3ed29bfa2566c2a6a0a6ce773",
+      "bytes": 147517440
     },
     {
       "slug": "open-plot-alien-plain",

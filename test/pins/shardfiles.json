@@ -31,10 +31,10 @@
     },
     {
       "slug": "nine-dragon-stack",
-      "uploadNumber": 21,
-      "shardVersion": "0.0.20",
-      "hash": "f2660c16f02957648027a4b5b3afceaa701a1fd43f663b1967abb25f426e1535",
-      "bytes": 147517952
+      "uploadNumber": 24,
+      "shardVersion": "0.0.23",
+      "hash": "77f5820a1c45d2da75383289069885e67af695c3ed29bfa2566c2a6a0a6ce773",
+      "bytes": 147517440
     },
     {
       "slug": "open-plot-alien-plain",
