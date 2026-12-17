@@ -33,7 +33,7 @@ index cb4bb163f765e1f2f90532d0ab4a759ad6cdc806..c431532f646ba50972d255e241d123dc
  
  /** The shard's toon lighting: `look/toon`'s own, else the style's toon preset (`toonLightingRow`). */
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index ce051d89d40f5f5f543d3ead0c7c2709efeaa94c..530413aeefb003c0f48142f58b6a02459cb8bc41 100644
+index ce051d89d40f5f5f543d3ead0c7c2709efeaa94c..30668b72118ff94893d5c2d299fccdf51d184556 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -102,7 +102,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
@@ -45,8 +45,18 @@ index ce051d89d40f5f5f543d3ead0c7c2709efeaa94c..530413aeefb003c0f48142f58b6a0245
      if (row.kind !== 'world.updates') throw new Error('Invalid world updates feature');
      const { installWorldUpdates } = await import('./worldUpdates');
      installWorldUpdates(ctx, row.rows);
+@@ -556,6 +556,9 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
+         if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
+       }
+       // HOST-AUDIT HA20: a senses shard keeps `stealth.entry` (night, riding, a shot's landing) with no `player/stealth`
++      // HOST-AUDIT HA7 (lane ha7-5, the delete): a toon-look update follows the toon look the look/look rows draw
++      if (row.kind === 'world.updates' && row.rows.some(update => update.kind === 'toon-look') && toonLookOf(product.shardfile.look) === undefined)
++        throw new Error('A toon-look world update needs the look/look toon rows');
+       const required = row.kind === 'stealth.entry' && product.has('actors/senses') ? [] : row.kind === 'world.updates' && (!row.rows.some(update => update.kind === 'toon-look') || toonLookOf(product.shardfile.look) !== undefined) ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
+       for (const name of required) {
+         if (!product.has(name)) throw new Error(`Missing feature section ${name}`);
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index 718f74d0d980c56906b28a3afebd3d0ff845fb34..31cfe8f2dd6d074810d0c27a6d90123856717655 100644
+index c3c2cd84b376793eebfeefd443cb27cc46f83a21..b8389e08e158a4daa294b6b21cdabbfa6215416d 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -29,7 +29,6 @@ export const SECTION_HOSTS = Object.freeze({
@@ -96,10 +106,10 @@ index 5990d2b7f5b539235e3dc54fe225ccad5ae0b6ab..4b9d016db50d58639180001732cd56cc
    return parseToonLook(input);
  }
 diff --git a/test/ha7-toon.test.ts b/test/ha7-toon.test.ts
-index c80b293770cb273490db1473571227b96b521d84..e0d512e733da8f1b309078313cf8f8f106ce459d 100644
+index 2fcda00a2ab85c483417b74f71c752457ff7cb6c..e0d512e733da8f1b309078313cf8f8f106ce459d 100644
 --- a/test/ha7-toon.test.ts
 +++ b/test/ha7-toon.test.ts
-@@ -1,98 +1,42 @@
+@@ -1,104 +1,42 @@
 -// HOST-AUDIT HA7 (`look/toon`, G5, lane ha7-5): a toon section's rest (fog, shadow rig, ground, sky dome and puffs) has
 -// generic homes on `look/look`: `look.style.fog`, `look.style.shadows`, `look.ground` and `look.backdrop` (format 0.118;
 -// `ha7-toon` fills them). On every pinned product with a toon look, the product with the rows and no section must draw
@@ -123,6 +133,7 @@ index c80b293770cb273490db1473571227b96b521d84..e0d512e733da8f1b309078313cf8f8f1
 -import { toonSkyDay } from '../src/shared/game/looks/daySkyInput';
  import { hasToonLook, toonLookRow, type ToonLookProduct } from '../src/shared/game/looks/toonLookSource';
  import { builtFolder } from '../src/test/game/builtFolder';
+-import { FROZEN_TOON, frozenToon } from './fixtures/frozenToon';
  
  interface PinRow { readonly slug: string }
  type Json = Record<string, unknown>;
@@ -143,18 +154,22 @@ index c80b293770cb273490db1473571227b96b521d84..e0d512e733da8f1b309078313cf8f8f1
    const pins = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards;
 -  const step = FORMAT_MIGRATIONS.find(row => row.id === 'ha7-toon');
 -  if (step === undefined) throw new Error('the pinned format has no ha7-toon step');
--  return pins.flatMap(pin => {
+-  // Driftwood r28 ships its toon look as rows: the section they join back into, beside a look without them, is the toon
+-  // subject (test/fixtures/frozenToon.ts)
+-  const frozen = frozenToon();
+-  const subjects = [...pins.flatMap(pin => {
 -    const folder = builtFolder(pin.slug), file = join(folder, 'sections/look/toon.json');
--    if (!existsSync(file)) return [];
--    const sections = new Map<string, unknown>([['look/look', read(join(folder, 'sections/look/look.json'))], ['look/toon', read(file)],
--      ['world/days', read(join(folder, 'sections/world/days.json'))]]);
+-    return existsSync(file) ? [{ slug: pin.slug, folder, look: read(join(folder, 'sections/look/look.json')), toon: read(file), days: read(join(folder, 'sections/world/days.json')) }] : [];
+-  }), { slug: FROZEN_TOON, folder: frozen.folder, look: frozen.look, toon: frozen.bare, days: frozen.days }];
+-  return subjects.map(({ slug, folder, look, toon, days }) => {
+-    const sections = new Map<string, unknown>([['look/look', structuredClone(look)], ['look/toon', structuredClone(toon)], ['world/days', structuredClone(days)]]);
 -    const shard = { index: read(join(folder, 'shard.json')) as Json, sections, mounts: new Map<string, unknown>() };
 -    for (const id of REPAIRS) { const repair = FORMAT_MIGRATIONS.find(row => row.id === id); if (repair?.repairs?.(shard) === true) repair.apply(shard); }
--    const before = productOf(pin.slug, new Map(structuredClone([...sections])));
--    if (step.repairs?.(shard) !== true) throw new Error(`${pin.slug}: ha7-toon repairs nothing`);
+-    const before = productOf(slug, new Map(structuredClone([...sections])));
+-    if (step.repairs?.(shard) !== true) throw new Error(`${slug}: ha7-toon repairs nothing`);
 -    step.apply(shard);
 -    sections.delete('look/toon');
--    return [{ slug: pin.slug, folder, before, after: productOf(pin.slug, sections) }];
+-    return { slug, folder, before, after: productOf(slug, sections) };
 -  });
 -}
 -
@@ -182,7 +197,8 @@ index c80b293770cb273490db1473571227b96b521d84..e0d512e733da8f1b309078313cf8f8f1
 -  for (const { slug, folder, before, after } of pins) {
 -    expect(hasToonLook(after), slug).toBe(true);
 -    const was = toonLookRow(before), now = toonLookRow(after);
--    expect(now.id, slug).not.toBe(was.id);
+-    // the rows' look takes the rows' id, not the section's (the joined section already has the rows' id)
+-    if (slug !== FROZEN_TOON) expect(now.id, slug).not.toBe(was.id);
 -    expect(drawnToonLook(after, now), slug).toEqual(drawnToonLook(before, was));
 -    expect(JSON.stringify(drawnToonLook(after, now)), slug).toBe(JSON.stringify(drawnToonLook(before, was)));
 -    const text = shaders(folder, before);
@@ -217,4 +233,68 @@ index c80b293770cb273490db1473571227b96b521d84..e0d512e733da8f1b309078313cf8f8f1
 +  const product = productOf(new Map<string, unknown>([['look/look', { look: { style: { lighting: { preset: 'toon' } } } }]]));
    expect(hasToonLook(product)).toBe(false);
    expect(() => toonLookRow(product)).toThrow(/look\/look rows/u);
+ });
+diff --git a/test/toon-lighting-own-or-style.test.ts b/test/toon-lighting-own-or-style.test.ts
+index 8dd511c4f800776b97424aeeab747a54b2cbe3e1..51ccf73e38dff7b1d96095a4794974bb1759a087 100644
+--- a/test/toon-lighting-own-or-style.test.ts
++++ b/test/toon-lighting-own-or-style.test.ts
+@@ -32,28 +32,24 @@ test('HA7: a toon look names its own lighting, else the style\'s toon preset; ne
+   expect(styleToonLighting({ preset: 'toon' }, 'fixture')?.initial).toEqual({ uToonLift: [0, 0, 0], uToonRim: [0, 0, 0], uCloudShadow: 0, uToonNight: 0, uSeaLevel: -10000, uCloudTime: 0 });
+ });
+ 
+-test('HA7: the look, sky, held arms, streamed cover and world updates read one lighting in either shape', () => {
+-  const named = product(OWN, undefined), styled = product(undefined, PRESET);
+-  // the look and its sky (toonLightingRow over look/toon's row), world updates (shardToonLighting)
+-  expect(shardToonLighting(named)).toBe(OWN);
++test('HA7 delete: the look, sky, held arms, streamed cover and world updates read the style\'s one lighting', () => {
++  const styled = product(undefined, PRESET);
++  // the look and its sky, world updates (shardToonLighting): the style's preset; a look/toon row is no longer read
+   expect(shardToonLighting(styled).id).toBe(STYLED);
+-  // the held arms: while the look names its own, theirs, else the look's; once the look's is the style's, the style's
+-  const other: ToonLightingRow = { ...OWN, id: 'fixture.arms-light' };
+-  expect(ownOrShardToonLighting(undefined, named)).toBe(OWN);
+-  expect(ownOrShardToonLighting(other, named)).toBe(other);
++  expect(shardToonLighting(product(OWN, PRESET)).id).toBe(STYLED);
++  expect(() => shardToonLighting(product(OWN, undefined))).toThrow('look/look style.lighting is not the toon preset');
++  // the held arms: once the look's light is the style's, the style's
+   expect(ownOrShardToonLighting(OWN, styled).id).toBe(STYLED);
+   expect(ownOrShardToonLighting(undefined, styled).id).toBe(STYLED);
+   // with no toon look light at all, the arms' own
+   expect(ownOrShardToonLighting(OWN, product(undefined, undefined))).toBe(OWN);
+   // the streamed cover: as the arms
+-  expect(coverToonLighting(undefined, named)).toBe(OWN.id);
+-  expect(coverToonLighting(other.id, named)).toBe(other.id);
+   expect(coverToonLighting(OWN.id, styled)).toBe(STYLED);
+   expect(coverToonLighting(undefined, styled)).toBe(STYLED);
+   expect(coverLighting(OWN.id, undefined)).toBe(OWN.id);
+   expect(() => coverLighting(undefined, undefined)).toThrow('names no lighting');
+-  // every uniform the readers share is equal between the two shapes
+-  expect(values(shardToonLighting(styled))).toEqual(values(shardToonLighting(named)));
++  // the preset lights the uniforms the row it stands for named
++  expect(values(shardToonLighting(styled))).toEqual(values(OWN));
+   expect(toonLighting(shardToonLighting(styled))).toBe(toonLighting(ownOrShardToonLighting(undefined, styled)));
+ });
+ 
+@@ -73,5 +69,4 @@ test('HA7: an authored row taking a preset id is refused by name', () => {
+   const taken: ToonLightingRow = { ...OWN, id: `${STYLE_TOON_LIGHTING}:fixture` };
+   expect(() => ownOrShardToonLighting(taken, product(OWN, undefined))).toThrow('takes an id the engine keeps for style presets');
+   expect(() => coverToonLighting(taken.id, product(undefined, PRESET))).toThrow('takes an id the engine keeps for style presets');
+-  expect(() => shardToonLighting(product(taken, undefined))).toThrow('takes an id the engine keeps for style presets');
+ });
+diff --git a/test/world-updates-encounters.test.ts b/test/world-updates-encounters.test.ts
+index 4b8f6b68c70f712ddf701e815f4edde1123cb452..c6e594e6e882ccdc2cd1724b26a8282657d55e76 100644
+--- a/test/world-updates-encounters.test.ts
++++ b/test/world-updates-encounters.test.ts
+@@ -69,10 +69,10 @@ test('retirement and method replacement refuse before another native frame',()=>
+ });
+ 
+ 
+-test('non-toon update rows need no toon section while toon rows still require it',()=>{
++test('non-toon update rows need no toon look while toon rows still require one (HA7 delete: the look/look rows)',()=>{
+  const source=emptyShardfile({slug:'orchard',name:'Orchard',author:'Fixture',revision:1,seed:1});
+  const product=createShardFolder({slug:'orchard',revision:1,shardfile:source,sections:new Map(),files:new Map(),read:()=>Promise.reject(new Error('No reads'))});
+  const plain={version:1,features:[{kind:'world.updates',rows:[{kind:'wind',system:'orchard.wind',before:[]}]}]};
+  expect(admitClientPlan(plain,product).features).toEqual(plain.features);
+- expect(()=>admitClientPlan({version:1,features:[{kind:'world.updates',rows:[{kind:'toon-look',system:'orchard.toon',look:'missing',before:[]}]}]},product)).toThrow('look/toon');
++ expect(()=>admitClientPlan({version:1,features:[{kind:'world.updates',rows:[{kind:'toon-look',system:'orchard.toon',look:'missing',before:[]}]}]},product)).toThrow('A toon-look world update needs the look/look toon rows');
  });

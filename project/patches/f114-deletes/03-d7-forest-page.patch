@@ -251,10 +251,10 @@ index aca491506094f9f920d4aa0bc2b130ff73531c32..4a7a60704a0fd5fd9d00a1d2608cfcf1
      "cap": {
       "shard": null,
 diff --git a/test/host-ruler-roots.test.ts b/test/host-ruler-roots.test.ts
-index ecffe6b4325666f21a35e62a2d0d4495bced144c..a0f9c19c8b8c85e2f336bc14c50c46c3a541f99c 100644
+index 3272545b7a44a51b4d9f9c023ce922f63fa4b46f..d28ba0275d02306ff94fc6e17d7937db5e089855 100644
 --- a/test/host-ruler-roots.test.ts
 +++ b/test/host-ruler-roots.test.ts
-@@ -32,7 +32,7 @@ describe('clientPlan.ts read statically', () => {
+@@ -34,7 +34,7 @@ describe('clientPlan.ts read statically', () => {
        .toMatchObject({ bindings: ['readClientPlan'], typeOnly: false });
    });
    test('a kind roots only its own entry: hooks sharing a target merge, other kinds keep their bindings', () => {
@@ -263,7 +263,7 @@ index ecffe6b4325666f21a35e62a2d0d4495bced144c..a0f9c19c8b8c85e2f336bc14c50c46c3
      expect(plan.kinds.get('page.life')).toEqual([{ module: 'src/client/game/shardfile/clientForestPage.ts', bindings: ['installClientPageLife'] }]);
      expect(plan.kinds.get('strings.register')).toEqual([]);
    });
-@@ -66,7 +66,7 @@ describe('product roots', () => {
+@@ -68,7 +68,7 @@ describe('product roots', () => {
        ['section:held/arms', 'src/client/game/loadout/claims.ts', ['HeldClaims']],
        ['section:held/arms', 'src/client/game/systems/viewmodel/heldView.ts', ['HeldView']],
        ['kind:world.meadow', 'src/client/game/shardfile/clientMeadow.ts', ['installClientMeadow']],
@@ -272,7 +272,7 @@ index ecffe6b4325666f21a35e62a2d0d4495bced144c..a0f9c19c8b8c85e2f336bc14c50c46c3
        ['kind:world.scenes', 'src/client/game/shardfile/streamingView.ts', ['StreamingCamera']],
        ['kind:world.scenes', 'src/client/game/shardfile/tileDriver.ts', ['cameraCone', 'folderTileRing', 'followResidentTiles', 'noteTileBytes', 'residentTiles']],
        ['kind:world.scenes', 'src/client/game/shardfile/worldScenes.ts', ['installWorldScenes']],
-@@ -74,8 +74,8 @@ describe('product roots', () => {
+@@ -76,8 +76,8 @@ describe('product roots', () => {
      ]);
      expect(roots.roots.filter(root => root.from === '@client-plan').map(({ module, bindings }) => ({ module, bindings })))
        .toEqual(plan.shared.filter(root => !root.typeOnly).map(({ module, bindings }) => ({ module, bindings })));

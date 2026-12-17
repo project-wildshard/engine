@@ -11,7 +11,7 @@ index 0000000000000000000000000000000000000000..bfa8a4946bb0c21fa09c4b4843662611
 +not move: the same `state/state` fields. It waits for a `saves`-on Nalati in production: the r24 pin still names the
 +old row, so the chapter tests on that pin (net-chapters, chapter-records) go red until the pin moves. Lane ha21.
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index df45762507258e141eec2ee3de237f5bb9d30afc..25ae2e4f33f2074b79ac6b1a01dffb03f61a25da 100644
+index b776ace1c84748137fe0fbcb9ca1a4e82d9f5af7..275d62dd87be6f5fef35b47866e8072abd0839d6 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -68,9 +68,9 @@ function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident

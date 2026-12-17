@@ -12,7 +12,7 @@ index 224dc10faaec1f54fbaeea9cc09183db3c2365e5..8b733d58ff535c2728ccc1da9e112470
      "src/client/game/shardfile/clientTimedEncounters.ts": "client",
      "src/client/game/shardfile/clientTrails.ts": "client",
 diff --git a/lint/host-register.json b/lint/host-register.json
-index 6fdd6a3c610242016b8712d0ef7e08ac2b3f49c5..e7f1a247f859bda3040ca73f266acbc827a0bdcd 100644
+index 1ca92935e0fe5817f58d59133ce4feef22223b85..7569dea1dad8a4e0addace5c21b1b2b74db91d1c 100644
 --- a/lint/host-register.json
 +++ b/lint/host-register.json
 @@ -77,7 +77,10 @@
@@ -26,7 +26,7 @@ index 6fdd6a3c610242016b8712d0ef7e08ac2b3f49c5..e7f1a247f859bda3040ca73f266acbc8
 +    {"key":"src/client/game/shardfile/clientStealthEntry.ts#installClientStealthEntry","from":{"source":"host-bar","line":315,"selector":"game/client/shardfile/clientStealthEntry#installClientStealthEntry"},"reason":"deleted by HOST-AUDIT HA20 (lane ha20): stealth.entry is a retired kind; play.entry and actors/senses carry it"}
    ],
    "counts": {
-     "products.single-shard-server-hosts": 13,
+     "products.single-shard-server-hosts": 10,
 @@ -326,9 +329,6 @@
      {"key":"src/client/game/shardfile/clientRuntimeHooks.ts#installClientRuntimeHooks","verdict":"game","decision":"G571","users":["driftwood-isle","nine-dragon-stack"],"from":[{"source":"host-bar","line":224,"selector":"game/client/shardfile/clientRuntimeHooks#installClientRuntimeHooks"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G571 day-one host (test 1 waived), not yet approved one by one (G595)"},
      {"key":"src/client/game/shardfile/clientRuntimeHooks.ts#RuntimeBoundsRows","verdict":"game","decision":"G614","users":["driftwood-isle","nine-dragon-stack"],"from":[{"source":"host-bar","line":293,"selector":"game/client/shardfile/clientRuntimeHooks#RuntimeBoundsRows"}],"note":"G614 Jake-approved host"},
@@ -37,6 +37,28 @@ index 6fdd6a3c610242016b8712d0ef7e08ac2b3f49c5..e7f1a247f859bda3040ca73f266acbc8
      {"key":"src/client/game/shardfile/clientTimedEncounters.ts#installClientTimedEncounters","verdict":"game","decision":"G677","users":["nalati-grasslands"],"from":[{"source":"host-bar","line":315,"selector":"game/client/shardfile/clientTimedEncounters#installClientTimedEncounters"}],"note":"G677 Jake-approved host"},
      {"key":"src/client/game/shardfile/clientViewProgram.ts#installViewProgram","verdict":"game","decision":"G600","users":["driftwood-isle","nalati-grasslands","nine-dragon-stack","pine-hollow"],"from":[{"source":"host-bar","line":115,"selector":"game/client/shardfile/clientViewProgram#installViewProgram"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G600: not a \"Jake-approved host:\" line"},
      {"key":"src/client/game/shardfile/clientViewProgram.ts#preflightViewLends","verdict":"game","decision":"G600","users":["driftwood-isle","nalati-grasslands","nine-dragon-stack","pine-hollow"],"from":[{"source":"host-bar","line":115,"selector":"game/client/shardfile/clientViewProgram#preflightViewLends"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G600: not a \"Jake-approved host:\" line"},
+diff --git a/lint/page-events.json b/lint/page-events.json
+index 821d41319f35afdb068bb09d89d16ed8341c70a8..5a6199d56fbf2c4b8bb4806144337110fbf71281 100644
+--- a/lint/page-events.json
++++ b/lint/page-events.json
+@@ -54,7 +54,7 @@
+    "bus": "page",
+    "listeners": [
+     "src/client/engine/combat/view/rangedFeel.ts",
+-    "src/client/game/shardfile/clientStealthEntry.ts"
++    "src/client/game/shardfile/clientPlayEntry.ts"
+    ],
+    "producers": [
+     {
+@@ -71,7 +71,7 @@
+    "bus": "page",
+    "listeners": [
+     "src/client/engine/telemetry/runtime.ts",
+-    "src/client/game/shardfile/clientStealthEntry.ts"
++    "src/client/game/shardfile/clientPlayEntry.ts"
+    ],
+    "producers": [
+     {
 diff --git a/project/journal/2026-12-16-ha20-stealth-entry-delete.md b/project/journal/2026-12-16-ha20-stealth-entry-delete.md
 new file mode 100644
 index 0000000000000000000000000000000000000000..3f55a6401290daf99e758bbcd3b77661a52b0438
@@ -55,7 +77,7 @@ index 0000000000000000000000000000000000000000..3f55a6401290daf99e758bbcd3b77661
 +retires with the host. The page's StealthController and the
 +`player/stealth` section stay for a later delete.
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index f37d6b5971f97739c6a55d6ba23289bd693c0fbf..df45762507258e141eec2ee3de237f5bb9d30afc 100644
+index db96431ad6b2057cbab02a961d5024cc59287135..b776ace1c84748137fe0fbcb9ca1a4e82d9f5af7 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -242,15 +242,10 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
@@ -91,11 +113,14 @@ index f37d6b5971f97739c6a55d6ba23289bd693c0fbf..df45762507258e141eec2ee3de237f5b
      if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
      for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);
      const prepare = plan.features.find(row => row.kind === 'held.claims.prepare'), install = plan.features.find(row => row.kind === 'held.claims.install');
-@@ -555,8 +550,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
+@@ -555,11 +550,10 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
          tableQuestSpawn(product.section('quests/quests'), row.spawn);
          if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
        }
 -      // HOST-AUDIT HA20: a senses shard keeps `stealth.entry` (night, riding, a shot's landing) with no `player/stealth`
+       // HOST-AUDIT HA7 (lane ha7-5, the delete): a toon-look update follows the toon look the look/look rows draw
+       if (row.kind === 'world.updates' && row.rows.some(update => update.kind === 'toon-look') && toonLookOf(product.shardfile.look) === undefined)
+         throw new Error('A toon-look world update needs the look/look toon rows');
 -      const required = row.kind === 'stealth.entry' && product.has('actors/senses') ? [] : row.kind === 'world.updates' && (!row.rows.some(update => update.kind === 'toon-look') || toonLookOf(product.shardfile.look) !== undefined) ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
 +      const required = row.kind === 'world.updates' && (!row.rows.some(update => update.kind === 'toon-look') || toonLookOf(product.shardfile.look) !== undefined) ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
        for (const name of required) {
@@ -279,6 +304,19 @@ index bafc6af820dfbf631fd27aec70a53064ede68bab..00000000000000000000000000000000
 -    bindShotReactions(ctx, row.landing.exclusion, player, population, riding, valid);
 -  });
 -}
+diff --git a/src/server/game/shardfile/installedSides.ts b/src/server/game/shardfile/installedSides.ts
+index 53f574be4ee78c108313884f6ccf37c536ead066..726c005e9207c06f863e087004de421ab3ed6c39 100644
+--- a/src/server/game/shardfile/installedSides.ts
++++ b/src/server/game/shardfile/installedSides.ts
+@@ -5,7 +5,7 @@ import type { SimHost } from '@wildshard/engine/sim';
+ /** Every server key shard-format's SS2 side table (`featureSides`) names for a `both` or `server` kind. */
+ export type ServerInstallerKey = 'arenaRoom' | 'collision' | 'fallFloor' | 'harvest' | 'heldArms' | 'heldRanged' | 'keepsakes'
+   | 'loadout' | 'melee' | 'movers' | 'places' | 'portalRide' | 'poseViews' | 'questComposition' | 'questHost' | 'ropeDecks' | 'saves' | 'slots'
+-  | 'stealth' | 'windElite';
++  | 'windElite';
+ 
+ const installed = new WeakMap<SimHost, Set<ServerInstallerKey>>();
+ 
 diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
 index d964ecd6a4962cfacf0331dbfc0b863f563e3b49..038d487ed5c289930b0ef746e68ab47c92684bd6 100644
 --- a/src/server/game/shardfile/nativeAssemblyHosts.ts
@@ -312,6 +350,27 @@ index d964ecd6a4962cfacf0331dbfc0b863f563e3b49..038d487ed5c289930b0ef746e68ab47c
      }
      case 'encounter.patrol': {
        if (at.ports.room !== true) return () => undefined;
+diff --git a/src/server/game/shardfile/worldSenses.ts b/src/server/game/shardfile/worldSenses.ts
+index 437d8aabdbf4a7b14c6c0c6ef6ad6b9a9760235c..667bf9f5e47883fcf3c514165de731714376e53b 100644
+--- a/src/server/game/shardfile/worldSenses.ts
++++ b/src/server/game/shardfile/worldSenses.ts
+@@ -27,7 +27,6 @@ import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
+ import { scenePages } from '../../../shared/game/shardfile/scenePages';
+ import { spawnAbsent } from './declaredSpawnWhen';
+ import { hostDay } from './declaredClimate';
+-import { registerInstalled } from './installedSides';
+ import { bakedWorldField, type WorldFieldSampler } from '../../../shared/game/shardfile/worldFieldSample';
+ 
+ declare module '../../../client/engine/events/maps' {
+@@ -155,8 +154,6 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
+     },
+   };
+   worlds.set(host, world);
+-  // SS3: the senses carry the stealth a `stealth.entry` feature names, its server half included
+-  registerInstalled(host, 'stealth');
+   lights.set(host, (x, y, z) => {
+     const inside = pages.interiorAt(x, y, z);
+     return inside !== undefined && !inside.light.sun ? Math.min(1, inside.light.intensity) : PHASE_LIGHT[hostDay(host)?.dayPhase ?? 'day'] ?? 1;
 diff --git a/src/server/game/stealth/nativeStealth.ts b/src/server/game/stealth/nativeStealth.ts
 index 4fe167640cab245e9f5f6b0ab4e468e2bc39aa79..1e6047091e1e72535dfbf8ecf274f74819330015 100644
 --- a/src/server/game/stealth/nativeStealth.ts
@@ -432,6 +491,18 @@ index dfb49537caafd30044b044b7ef3f0eabbd4dd1ab..3606d547e4659de04ef4de66b85c3d53
      let slot=slots.selection.initial??bowSlot.id,queued=false,aim=0,pitch=0,ammo=thrown.carried,bolts=bow.base.quiver,weaponsEnabled=true;
      let shots=0,letdowns=0,fullDraws=0,aimOn=false,aimBlend=0,passes=0,passDamage=melee.damage,thrusts=0,throws=0,recovered=0;
      const scope=first?host.scope:host.scope.child(`held:${player.id}`),moves:string[]=[],draw=new BowDraw(bow.base.draw),decision=new HeldDecision(blade.program,scope),pass=new MountedPassLaw(decision);
+diff --git a/src/server/host/installers.ts b/src/server/host/installers.ts
+index c7695323b8b6337ec5d0b0710bbaf7ca0ab3da8c..441179f2fbc13b69870c60e18965a80c40ac5eb2 100644
+--- a/src/server/host/installers.ts
++++ b/src/server/host/installers.ts
+@@ -31,7 +31,6 @@ export const SERVER_INSTALLERS: Readonly<Record<ServerInstallerKey, string>> = O
+   ropeDecks: 'ropeDecks.ts `installRopeDecks`',
+   saves: 'quest/serverChapters.ts (each player\'s feat counts and bond), quest/chapterRecords.ts (the open arena\'s boss record)',
+   slots: 'native assembly `encounter.patrol` slots (a room)',
+-  stealth: 'native assembly `held.arms` stealth (a room, SS4), or a shard\'s `actors/senses` (game/shardfile/worldSenses.ts, HA20)',
+   windElite: 'native assembly `encounter.patrol` wind elite (a room)',
+ });
+ 
 diff --git a/test/client-play-entry.test.ts b/test/client-play-entry.test.ts
 index 8ad2b43fade19d04a26313d02141093753820b29..e11c61f3038323c44fb7730aa13bf2b927d19923 100644
 --- a/test/client-play-entry.test.ts

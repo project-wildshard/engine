@@ -47,7 +47,7 @@ index c2c2e44436baf50d3b23bf2543101d88736af1e7..8dfc5d669737c8f92a0938b0d507c02a
        entries.push(...(await PosedDraw.library(product, row.file)).models);
      } else if (row.kind === 'posed') {
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index 7c390da69820a40fc8a99ebc8cec6aab1bee08a6..f37d6b5971f97739c6a55d6ba23289bd693c0fbf 100644
+index 8ea3019a8945a72082ff40a08eb6a5b882c668e9..db96431ad6b2057cbab02a961d5024cc59287135 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -483,7 +483,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
@@ -60,7 +60,7 @@ index 7c390da69820a40fc8a99ebc8cec6aab1bee08a6..f37d6b5971f97739c6a55d6ba23289bd
        if (!plan.features.some(feature => feature.kind === 'world.sets')) throw new Error('Named-place binding requires its declared sets');
        if (row.quest !== undefined && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.id === row.quest)) throw new Error('Named-place binding requires its declared quest');
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index ef6cbb387eaf8ab2956087495669a0cc1e118011..eb682ab78b166b4c162af9bb7d80820c13800fb3 100644
+index 803c56b1a914c85ac0c16741c48ed6eb8c22b60b..41624221fae93546e3a6eddfbf7aed79f4dd8025 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -72,10 +72,7 @@ export const SECTION_HOSTS = Object.freeze({
@@ -168,61 +168,27 @@ index afc08c66626efd51fa3027dc5ff13c0c325731f0..075caea019a58d2e599c13807884a237
 +  return product.shardfile.items.loadout.ranged;
  }
 diff --git a/test/ha14-2-held-items.test.ts b/test/ha14-2-held-items.test.ts
-index 9de7d600bd497d5eb5ffb5a4d3a35bc69492b9c0..90c7b0974464efb6f4882ae27f0ca83721715f3f 100644
+index 4dc5f9386259fb9a5a414d307c99fcd3ffc86b36..17c328c0e675623e1ee04ce91fd03eec9520cff1 100644
 --- a/test/ha14-2-held-items.test.ts
 +++ b/test/ha14-2-held-items.test.ts
-@@ -4,7 +4,8 @@
- // readers give the same rows from either, and the documents pass their class contracts.
- import { expect, test } from 'vitest';
- import { validateRegisteredJson } from '@wildshard/format/registeredJson';
--import type { HeldEquipmentRows } from '@wildshard/format/heldEquipment';
-+import { HeldEquipmentSchema, type HeldEquipmentRows } from '@wildshard/format/heldEquipment';
-+import * as v from 'valibot';
- import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
- import { hasHeldEquipment, heldEquipmentRows, rangedLoadout } from '../src/shared/game/shardfile/heldItems';
+@@ -9,6 +9,8 @@ import { hasHeldEquipment, heldEquipmentRows, rangedLoadout } from '../src/share
  import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
-@@ -12,13 +13,16 @@ import { builtFolder } from '../src/test/game/builtFolder';
+ import { builtFolder } from '../src/test/game/builtFolder';
  
++/** The held sections the format has deleted (HA14 delete): asked for by name. */
++const loose = (product: unknown): { readonly has: (name: string) => boolean } => product as { readonly has: (name: string) => boolean };
  const LAUNCHER = 'items/held/launcher/crossbow.json', FIREARM = 'items/held/firearm/lever.json';
- const MOVED = new Set(['held/equipment', 'held/loadout']);
-+/** The pins this reads ship the held sections the format has deleted (HA14's delete): read them by name. */
-+const loose = (product: unknown): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
-+  product as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
  
- /** The pinned product as Pine's `items` switch writes it: no held sections, the rows' documents in their place. */
- function moved(product: ShardFolder, equipment: HeldEquipmentRows): { product: ShardFolder; documents: Map<string, unknown> } {
-   const { launcher, launcherTuning, firearm, firearmTuning, ...rig } = equipment;
-   const documents = new Map<string, unknown>([[LAUNCHER, { launcher, tuning: launcherTuning, rig }], [FIREARM, { firearm, tuning: firearmTuning }]]);
-   const held: Readonly<Record<string, string>> = { 'weapon.crossbow': LAUNCHER, 'weapon.lever': FIREARM };
--  const items = product.shardfile.items, ranged = product.section('held/loadout');
-+  const items = product.shardfile.items, ranged = loose(product).section('held/loadout') as NonNullable<NonNullable<typeof items.loadout>['ranged']>;
-   const shardfile = { ...product.shardfile, items: { ...items, rows: items.rows.map(row => { const file = held[row.id]; return file === undefined ? row : { ...row, held: file }; }),
-     loadout: { ...items.loadout, ranged } } };
-   const json = (async (name: string) => documents.has(name) ? structuredClone(documents.get(name)) : await product.json(name)) as ShardFolder['json'];
-@@ -27,17 +31,19 @@ function moved(product: ShardFolder, equipment: HeldEquipmentRows): { product: S
- 
- test('Pine’s held equipment and loadout read the same from its item rows', async () => {
+ // Pine r39 (`items` on) ships the split itself: no held sections, the rows' documents in their place. The readers'
+@@ -16,7 +18,7 @@ const LAUNCHER = 'items/held/launcher/crossbow.json', FIREARM = 'items/held/fire
+ // carrying the sections, the case asserts the on side: the documents pass their class contracts and the readers read them.
+ test('Pine’s held equipment and loadout read from its item rows', async () => {
    const product = await loadHeadlessFolder(builtFolder('pine-hollow'));
--  expect(product.has('held/equipment') && product.has('held/loadout'), 'the pin ships the sections').toBe(true);
--  const before = await heldEquipmentRows(product), split = moved(product, before);
-+  expect(loose(product).has('held/equipment') && loose(product).has('held/loadout'), 'the pin ships the sections').toBe(true);
-+  const before = v.parse(HeldEquipmentSchema, loose(product).section('held/equipment')), split = moved(product, before);
-+  expect(hasHeldEquipment(product), 'the delete reads no held/equipment section').toBe(false);
-   for (const [name, document] of split.documents) expect(() => { validateRegisteredJson(name, document); }, name).not.toThrow();
-   expect(hasHeldEquipment(split.product)).toBe(true);
-   expect(await heldEquipmentRows(split.product)).toEqual(before);
--  expect(rangedLoadout(split.product)).toEqual(rangedLoadout(product));
-+  expect(rangedLoadout(split.product)).toEqual(loose(product).section('held/loadout'));
-+  expect(rangedLoadout(product), 'the delete reads no held/loadout section').toBeUndefined();
-   expect(rangedLoadout(split.product)?.launcher.slot).toBe('declared.weapon.crossbow');
- });
- 
- test('a shard with neither the section nor a launcher row has no held equipment', async () => {
--  const product = await loadHeadlessFolder(builtFolder('pine-hollow')), split = moved(product, await heldEquipmentRows(product));
-+  const product = await loadHeadlessFolder(builtFolder('pine-hollow')), split = moved(product, v.parse(HeldEquipmentSchema, loose(product).section('held/equipment')));
-   const bare = { ...split.product, shardfile: { ...split.product.shardfile, items: { ...split.product.shardfile.items,
-     rows: split.product.shardfile.items.rows.map(({ held: _held, ...row }) => row) } } } as ShardFolder;
-   expect(hasHeldEquipment(bare)).toBe(false);
+-  expect(product.has('held/equipment') || product.has('held/loadout'), 'the pin ships no held sections').toBe(false);
++  expect(loose(product).has('held/equipment') || loose(product).has('held/loadout'), 'the pin ships no held sections').toBe(false);
+   const held = new Map(product.shardfile.items.rows.flatMap(row => row.held === undefined ? [] : [[row.id, row.held] as const]));
+   expect(held.get('weapon.crossbow')).toBe(LAUNCHER);
+   expect(held.get('weapon.lever')).toBe(FIREARM);
 diff --git a/test/ha14-3-items-switch-product.test.ts b/test/ha14-3-items-switch-product.test.ts
 index 12b95b4efa0382be41f94e9433aac3030e684349..7f2571a2fa93f25d52ae40c99b252c53d7e15d50 100644
 --- a/test/ha14-3-items-switch-product.test.ts
@@ -265,23 +231,25 @@ index 47bb410fa2548e8a183dd5a5a2568d61d575b738..d1f57224184c05737987ec03155bbb6d
 +  // HA14 delete: the slots file alone no longer stands an arsenal
 +  expect(() => admitClientPlan(plan, product(false, [SLOTS, LIBRARY]))).toThrow('Held slot preparation requires its declared world sources');
  });
-diff --git a/test/held-loadout-platform.test.ts b/test/held-loadout-platform.test.ts
-index d6448ca4dc89ee07946d8d453cd18ba41fd4680b..de3e6723eb8d36db04a7f7142aeed218637b2008 100644
---- a/test/held-loadout-platform.test.ts
-+++ b/test/held-loadout-platform.test.ts
-@@ -13,11 +13,14 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
- import { SaveStore } from '../src/shared/engine/saves/store';
- import { loadoutLegacySlot } from '../src/shared/game/loadout/persistence';
- import { pinePin } from './fixtures/engine-lift/pins';
-+/** The pins this reads ship the held sections the format has deleted (HA14's delete): read them by name. */
-+const loose = (product: unknown): { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown } =>
-+  product as { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown };
+diff --git a/test/held-arms-from-items.test.ts b/test/held-arms-from-items.test.ts
+index d93700cbd0bbde1bd3427cf47db5f68e86104717..f84545418872fbb59a547377beed61144f34c003 100644
+--- a/test/held-arms-from-items.test.ts
++++ b/test/held-arms-from-items.test.ts
+@@ -81,14 +81,14 @@ test('arms project onto the slot grammar the file wrote, with each row’s held
+   expect(() => armsSlots({ arms, rows: items.rows.slice(1) })).toThrow(/weapon.sword/);
+ });
  
- // GR8: called, not read from a scheduler job's output
- const itemRows = pinePin.product.section('combat/items').items;
- // J507: Pine's loadout as its live pin ships it, never a stored copy (r17 names its weapons `declared.<item>`, FP22)
--const pineRows = v.parse(LoadoutSchema, pinePin.product.section('held/loadout'));
-+const pineRows = v.parse(LoadoutSchema, loose(pinePin.product).section('held/loadout'));
+-test('a product with arms reads them before any slots file; one without reads the file', async () => {
++test('a product with arms reads them; one without is refused, and the slots file is never read (HA14 delete)', async () => {
+   const file = { version: 1, id: 'old.arsenal' }, read: string[] = [];
+   const product = (items: ArmsItems) => ({ shardfile: { items }, json: <T>(name: string): Promise<T> => { read.push(name); return Promise.resolve(file as T); } });
+   await expect(readHeldSlots(product({ rows: [] }), SLOTS_FILE)).rejects.toThrow();
+-  expect(read).toEqual([SLOTS_FILE]);
++  expect(read).toEqual([]);
+   const arms = { id: 'new.arsenal', slots: [{ id: 'bow', item: 'weapon.bow' }], primary: 'bow', extras: [], unlock: [], mount: [], refills: [], upgrades: [] };
+   const rows = await readHeldSlots(product({ arms, rows: [{ id: 'weapon.bow', kind: 'weapon', held: 'items/held/bow/bow.json' }] }), SLOTS_FILE);
+-  expect([rows.id, read.length]).toEqual(['new.arsenal', 1]);
++  expect([rows.id, read.length]).toEqual(['new.arsenal', 0]);
+ });
  
- test('existing v1 Pine loadout saves continue with the exact ABI and owned flags', () => {
-   const rows = v.parse(LoadoutSchema, pineRows), documents = new Map<string, string>();
+ async function shipped() {

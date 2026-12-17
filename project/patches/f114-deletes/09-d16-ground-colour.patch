@@ -50,7 +50,7 @@ index fe10e83a7c7e3e5217d660089c5808095b758d00..5b0f54d05782dda547f1cf48a92f947c
      materialColourGraph(material, `${rows.colour}.colour`, colour, true);
      bindPaintedTerrainBake(material, { famTBakeShadow: bake.tBakeShadow, famTBakeMatrix: bake.uBakeMatrix, famTBakeInfo: bake.uBakeInfo,
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index 7107c4cf6763c50a6fcc6c9b307a0d5e53e96d18..718f74d0d980c56906b28a3afebd3d0ff845fb34 100644
+index a27b954bffdae1a84cb0713c80ca0c952e71ff07..c3c2cd84b376793eebfeefd443cb27cc46f83a21 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -29,7 +29,6 @@ export const SECTION_HOSTS = Object.freeze({

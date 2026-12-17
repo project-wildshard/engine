@@ -19,7 +19,7 @@ index 8b733d58ff535c2728ccc1da9e112470188751e1..8c74b22f238b5ff1437f560010232f68
      "src/shared/game/systems/cellField.ts": "shared",
      "src/shared/game/systems/effects/starterEffects.ts": "shared",
 diff --git a/lint/host-register.json b/lint/host-register.json
-index e7f1a247f859bda3040ca73f266acbc827a0bdcd..cf046fa7dd681bec84ef4893676a7bd319c9178d 100644
+index 7569dea1dad8a4e0addace5c21b1b2b74db91d1c..d49f5863a13280e43750f0e316387163bcb2e276 100644
 --- a/lint/host-register.json
 +++ b/lint/host-register.json
 @@ -80,7 +80,8 @@
@@ -31,7 +31,7 @@ index e7f1a247f859bda3040ca73f266acbc827a0bdcd..cf046fa7dd681bec84ef4893676a7bd3
 +    {"key":"src/client/game/stealth/controller.ts","from":{"source":"pending-users","line":2155,"selector":"src/client/game/stealth/controller.ts"},"reason":"deleted by HOST-AUDIT HA20 (lane ha20-2): the page StealthController goes; actors/senses carry stealth"}
    ],
    "counts": {
-     "products.single-shard-server-hosts": 13,
+     "products.single-shard-server-hosts": 10,
 @@ -366,7 +367,6 @@
      {"key":"src/client/game/shardfile/worldSceneTextures.ts#lendWorldSceneTextures","verdict":"game","decision":"G601","users":["brasscap-mesa","driftwood-isle","far-reach","glowfen","mirror-salt","mossgate","nalati-grasslands","nine-dragon-stack","open-plot-alien-plain","open-plot-clockwork-canyon","open-plot-coral-drift","open-plot-desert-ruin","open-plot-ember-forge","open-plot-fossil-badlands","open-plot-frostline-peaks","open-plot-jungle-ziggurat","open-plot-lantern-bayou","open-plot-mosslight-ruins","open-plot-night-market","open-plot-patchwork-fairground","open-plot-saltwind-lighthouse","open-plot-sky-harbor","open-plot-sky-race","open-plot-starfall-observatory","open-plot-thin-ice","pine-hollow","sunscar-dunes"],"from":[{"source":"host-bar","line":266,"selector":"game/client/shardfile/worldSceneTextures#lendWorldSceneTextures"}],"note":"G601 C2 Jake-approved host"},
      {"key":"src/client/game/shardfile/worldSceneWeld.ts","verdict":"game","decision":"G483","users":["brasscap-mesa","driftwood-isle","far-reach","glowfen","mirror-salt","mossgate","nalati-grasslands","nine-dragon-stack","open-plot-alien-plain","open-plot-clockwork-canyon","open-plot-coral-drift","open-plot-desert-ruin","open-plot-ember-forge","open-plot-fossil-badlands","open-plot-frostline-peaks","open-plot-jungle-ziggurat","open-plot-lantern-bayou","open-plot-mosslight-ruins","open-plot-night-market","open-plot-patchwork-fairground","open-plot-saltwind-lighthouse","open-plot-sky-harbor","open-plot-sky-race","open-plot-starfall-observatory","open-plot-thin-ice","pine-hollow","sunscar-dunes"],"from":[{"source":"pending-users","line":1954,"selector":"src/client/game/shardfile/worldSceneWeld.ts"}],"note":"approved feature: world scene assembly"},
@@ -41,7 +41,7 @@ index e7f1a247f859bda3040ca73f266acbc827a0bdcd..cf046fa7dd681bec84ef4893676a7bd3
      {"key":"src/client/game/systems/looks/waterSurface.ts#WaterSurface","verdict":"game","decision":"G571","users":["driftwood-isle","nalati-grasslands","nine-dragon-stack","pine-hollow"],"from":[{"source":"host-bar","line":113,"selector":"game/client/systems/looks/waterSurface#WaterSurface"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G571 day-one host (test 1 waived), not yet approved one by one (G595)"},
      {"key":"src/client/game/systems/npc/figureSkins.ts#atlasFigureSkin","verdict":"game","decision":"G601","users":["brasscap-mesa","driftwood-isle","far-reach","glowfen","mirror-salt","mossgate","nalati-grasslands","nine-dragon-stack","open-plot-alien-plain","open-plot-clockwork-canyon","open-plot-coral-drift","open-plot-desert-ruin","open-plot-ember-forge","open-plot-fossil-badlands","open-plot-frostline-peaks","open-plot-jungle-ziggurat","open-plot-lantern-bayou","open-plot-mosslight-ruins","open-plot-night-market","open-plot-patchwork-fairground","open-plot-saltwind-lighthouse","open-plot-sky-harbor","open-plot-sky-race","open-plot-starfall-observatory","open-plot-thin-ice","pine-hollow","sunscar-dunes"],"from":[{"source":"host-bar","line":298,"selector":"game/client/systems/npc/figureSkins#atlasFigureSkin"}],"note":"G601 C5 Jake-approved host"},
 diff --git a/package.json b/package.json
-index 21031acd0d1f19812bacc656c34f41798dc519ed..ec76103a0cd32809267936b25e580e863b5df1af 100644
+index 94e7bf85226cf333019e11a275dd38872b70c37b..149aabeefd3d27152486311937772ab3afddc9c7 100644
 --- a/package.json
 +++ b/package.json
 @@ -1268,8 +1268,6 @@
@@ -282,7 +282,7 @@ index 7907d7eef5aca733796d73a5c99a325037b78f3b..3c7bb87a79fb27c1b9ae5ed3519320d6
    { file: join(ROOT, 'src/client/engine/ui/styles/elite.css'), prefix: 'ws-elite-', strict: true }, // named elites (src/client/engine/ui/EliteBar.ts, src/client/game/Elite.ts): the named bar, the NEARBY banner, the edge chevron, the minimap skulls
    { file: join(ROOT, 'src/client/engine/ui/styles/explore.css'), prefix: 'ws-x-', strict: true }, // Explore World, the viewer (src/client/engine/explore/Explore.ts), imported by the lazy chunk
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index eb682ab78b166b4c162af9bb7d80820c13800fb3..dfa0d99514c5c6c1990b03e0fd75682a231e4d89 100644
+index 41624221fae93546e3a6eddfbf7aed79f4dd8025..54e2b331323567208068699866e8eb1e8da4984d 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -60,7 +60,6 @@ export const SECTION_HOSTS = Object.freeze({
@@ -293,6 +293,40 @@ index eb682ab78b166b4c162af9bb7d80820c13800fb3..dfa0d99514c5c6c1990b03e0fd75682a
    'view/modules': ['@wildshard/format/scriptContract#ViewModulesSchema', '@wildshard/format/scriptContract#admitScriptContract'],
    'actors/return-scripts': ['src/shared/game/population/returnProgram.ts#ReturnProgram', '@wildshard/format/decisionScripts#parseDecisionScripts'],
    'actors/moves': ['src/server/engine/ai/moves.ts#ActorMoveRunner', '@wildshard/format/actorMoves#parseActorMoves'],
+diff --git a/src/scripts/quarantine-placement-proof.mjs b/src/scripts/quarantine-placement-proof.mjs
+index 4708e8cb83033ace4a1aa19818479aa0cfc3a854..66b87e55f68f0195d26272b7818495e613768873 100644
+--- a/src/scripts/quarantine-placement-proof.mjs
++++ b/src/scripts/quarantine-placement-proof.mjs
+@@ -5,7 +5,7 @@ import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+ import {join,relative,resolve as resolvePath} from 'node:path';
+ import {createEnginePlan} from './engine-ci-plan.ts';
+ 
+-const files=['test/bot-taming.test.ts','test/taming-verbs.test.ts','test/awareness-verbs.test.ts','test/physics-open-plots-headless.test.ts','test/standalone-grid.test.ts'];
++const files=['test/bot-taming.test.ts','test/taming-verbs.test.ts','test/physics-open-plots-headless.test.ts','test/standalone-grid.test.ts'];
+ const base=resolvePath(process.argv[2]??'tmp/quarantine-placement-proof');mkdirSync(base,{recursive:true});
+ const work=mkdtempSync(join(base,'run-')),filename=join(work,'plan.json');
+ try{
+diff --git a/src/scripts/test-folders.json b/src/scripts/test-folders.json
+index 5135a7dc2c8c41a21828eb75f3885df3c0b5cbd1..b3539df9dfe252e57063f18befc416f85cc11c6f 100644
+--- a/src/scripts/test-folders.json
++++ b/src/scripts/test-folders.json
+@@ -75,8 +75,6 @@
+   "test/name-verbs.test.ts": ["nalati-grasslands"],
+   "test/practice-verbs.test.ts": ["nalati-grasslands"],
+   "test/world-verbs.test.ts": ["nalati-grasslands"],
+-  "test/stealth-verbs.test.ts": ["nalati-grasslands"],
+-  "test/awareness-verbs.test.ts": ["nalati-grasslands"],
+   "test/discovery-verbs.test.ts": ["nalati-grasslands"],
+   "test/patrol-intake.test.ts": ["nalati-grasslands"],
+   "test/chapter-verbs.test.ts": ["nalati-grasslands"],
+@@ -274,7 +272,6 @@
+   "test/boss-arena-room.test.ts": [],
+   "test/grapple-platform.test.ts": [],
+   "test/nalati-layout-bake.test.ts": [],
+-  "test/stealth-detection.test.ts": [],
+   "test/held-weapon-laws.test.ts": [],
+   "test/riding-rules.test.ts": ["pine-hollow", "nalati-grasslands"],
+   "test/native-startup.test.ts": [
 diff --git a/src/server/game/stealth/nativeStealth.ts b/src/server/game/stealth/nativeStealth.ts
 index 1e6047091e1e72535dfbf8ecf274f74819330015..18b7989b09189848927b90b5c0ab21d8ed1a6294 100644
 --- a/src/server/game/stealth/nativeStealth.ts

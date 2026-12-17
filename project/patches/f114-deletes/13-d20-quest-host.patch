@@ -1,5 +1,5 @@
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index d544409b38618bbf2a70487b34963f3cfdf87165..ef6cbb387eaf8ab2956087495669a0cc1e118011 100644
+index 675f3b3a8d7b64d3c91249223a4bcd4dc1dbac4d..803c56b1a914c85ac0c16741c48ed6eb8c22b60b 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -32,7 +32,6 @@ export const SECTION_HOSTS = Object.freeze({

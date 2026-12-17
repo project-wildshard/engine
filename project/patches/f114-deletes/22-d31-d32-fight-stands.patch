@@ -19,7 +19,7 @@ index fa0f8c7348f74f3f8c504c9c8318dfff409a7cc3..eaf8fb6fd2952f6bf2b9fc23905683a1
    const arena = entryOwner(ctx.scope, 'arena-room', row.owner), claims = entryOwner(ctx.scope, 'claims', row.claims);
    const kit = claims.pageKit(ctx);
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index 1afa45daf484aac8f367986a138857c3168e9404..03e2c4e73042a5204a64cd7ae26bd5acbb13caac 100644
+index 73a128f2b667d553965c6fc96dd6d157f4d6612e..7f69e5f908eba8987cfd5dfa7a0c426c86146106 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -6,8 +6,8 @@ import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
@@ -33,7 +33,7 @@ index 1afa45daf484aac8f367986a138857c3168e9404..03e2c4e73042a5204a64cd7ae26bd5ac
  import { checkClientPlanModules } from './clientModules';
  import { prepareClientReturnModules } from './clientReturnModules';
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index a9016f1c672f0dfe63fa47a115a58f67153f06fe..af24cb153a35e5a85c77bb65cb0f8d4c0efab378 100644
+index b962b2ba431c5ad7bd3b5a6b3ee20601e69fecbd..52324cc3b9d1688c13d47ed430808b0864002656 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -31,9 +31,8 @@ export const SECTION_HOSTS = Object.freeze({
@@ -49,7 +49,7 @@ index a9016f1c672f0dfe63fa47a115a58f67153f06fe..af24cb153a35e5a85c77bb65cb0f8d4c
    'world/tiles': ['src/client/game/shardfile/clientViews.ts#clientTileViews'],
    'world/terrain': ['src/shared/game/shardfile/clientGround.ts#clientGround'],
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index bfa0b2d712099131a00d5a359b7a15132fe1f205..34ab4931772b16943aa2e2e7715737000a9bff70 100644
+index 6e5a75528f54e676080fe460a6cc65f23a5943a0..c064cbae40e0f7d6cdc1e8950b6c93ad238bfd9d 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -322,12 +322,12 @@ function productFamilies(product: ShardFolder): FamilyRows {
@@ -70,7 +70,7 @@ index bfa0b2d712099131a00d5a359b7a15132fe1f205..34ab4931772b16943aa2e2e771573700
    return families;
  }
 diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
-index 270ad4d4c0f3b0028898d8a822a3c960ab3d8693..72b5f46ed5e832ebf05cbb16ec4eb299559f69b4 100644
+index ad0c7c9328d37a7bf8ad9ef06766ba172f525ed8..8e9f7226ed950b5f73604bc272140c3af763bd84 100644
 --- a/src/server/game/shardfile/nativeAssemblyHosts.ts
 +++ b/src/server/game/shardfile/nativeAssemblyHosts.ts
 @@ -1,3 +1,4 @@

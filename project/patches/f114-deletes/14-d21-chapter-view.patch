@@ -18,7 +18,7 @@ index 8d3091f2d6d55962b6555d027cd050e5d89df8e0..6e2d2049e4b48008f4b0562d50a6be84
 +name: they move to `chapterViewParts` when the pin moves to a head built
 +with `quests` on, before this applies.
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index 530413aeefb003c0f48142f58b6a02459cb8bc41..7c390da69820a40fc8a99ebc8cec6aab1bee08a6 100644
+index 30668b72118ff94893d5c2d299fccdf51d184556..8ea3019a8945a72082ff40a08eb6a5b882c668e9 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -539,7 +539,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC

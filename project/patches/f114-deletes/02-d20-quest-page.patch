@@ -823,10 +823,10 @@ index 0b0ca6abc5443bf6671f65000e58bc93ddca6904..bb43ed1e8271d228583aaf63df44551d
  }
  /** HOST-AUDIT HA19 (lane dw-quests-2): what a composition's own reads add: an interaction source's chest contents (raised
 diff --git a/test/host-ruler-roots.test.ts b/test/host-ruler-roots.test.ts
-index 3d10b3dff9ed76299206f7a1e467bfa9ad9bb071..ecffe6b4325666f21a35e62a2d0d4495bced144c 100644
+index 2afa40de516661a9ff2a671e5c5d112b6eb5be26..3272545b7a44a51b4d9f9c023ce922f63fa4b46f 100644
 --- a/test/host-ruler-roots.test.ts
 +++ b/test/host-ruler-roots.test.ts
-@@ -24,8 +24,9 @@ describe('clientPlan.ts read statically', () => {
+@@ -26,8 +26,9 @@ describe('clientPlan.ts read statically', () => {
      expect(unresolvedRoots(plan.shared)).toEqual([]);
      // Client plan types stay out of the runtime roots. The cooked reader owns admission.
      expect(plan.shared.filter(row => row.typeOnly).map(row => row.module).sort()).toEqual([

@@ -1,3 +1,15 @@
+diff --git a/package.json b/package.json
+index 67e3e4547ec354fca763e1b0634d9dae966ef2ee..94e7bf85226cf333019e11a275dd38872b70c37b 100644
+--- a/package.json
++++ b/package.json
+@@ -1323,7 +1323,6 @@
+     "./host/headless": "./src/server/host/headless.ts",
+     "./host/checkShardfile": "./src/server/host/checkShardfile.ts",
+     "./game/shardfile/uploadActivation": "./src/shared/game/shardfile/uploadActivation.ts",
+-    "./game/shardfile/productionDebug": "./src/shared/game/shardfile/productionDebug.ts",
+     "./game/shardfile/checkReport": "./src/shared/game/shardfile/checkReport.ts",
+     "./host/headlessObservation": "./src/shared/host/headlessObservation.ts",
+     "./host/headlessJourney": "./src/shared/host/headlessJourney.ts",
 diff --git a/project/journal/2026-12-15-gaps-2-debug-delete.md b/project/journal/2026-12-15-gaps-2-debug-delete.md
 new file mode 100644
 index 0000000000000000000000000000000000000000..9c8950c35166cb7d9d209772fb207faf10ab5a65
@@ -123,7 +135,7 @@ index db7c67d753e29956a2660809ba51427150575f7b..00000000000000000000000000000000
 - }finally{scope.dispose();}
 -});
 diff --git a/src/scripts/host-ruler.mjs b/src/scripts/host-ruler.mjs
-index 0ef87d4be70630190c6eae68ccb5fd10d8a2526c..200cd0ba31f6d077089e4d3c2c93bd2f752d77b2 100644
+index 4eba1229c66e5b1a38c80c2b47265086ab8347ca..99c7f7af517b2c9b24bf60470806acfb59f20d0f 100644
 --- a/src/scripts/host-ruler.mjs
 +++ b/src/scripts/host-ruler.mjs
 @@ -247,8 +247,6 @@ export function reach(roots, reader, tables = TABLES, held = new Set()) {
@@ -284,6 +296,33 @@ index fcc4597f96d9a704cd178fa078087b6fa33893bc..aca491506094f9f920d4aa0bc2b130ff
    {
     "kind": "content.catalogue",
     "quests": true,
+diff --git a/test/host-ruler-inventory.test.ts b/test/host-ruler-inventory.test.ts
+index a8cf65d335b4dbc90e90e2681ac3ec0dda68e2ea..6e7a591b03aba303c0b5986dea8175becd19089d 100644
+--- a/test/host-ruler-inventory.test.ts
++++ b/test/host-ruler-inventory.test.ts
+@@ -20,7 +20,7 @@ describe('optional sub-rows (HR7, HA0 c)', () => {
+ 
+   test('two products reach one module; the one setting the option alone is charged its binding', () => {
+     expect(modules.get('src/client/game/shardfile/clientQuestComposition.ts')?.users).toEqual(['option-c', 'option-d']);
+-    expect(c.options).toEqual(['debug.expose.source', 'quest.composition.figures']);
++    expect(c.options).toEqual(['quest.composition.figures']);
+     expect(optionCharges(modules, [c, d], reader)).toEqual([]);
+     expect(charges).toEqual([{ key: 'src/client/game/shardfile/clientQuestComposition.ts#installEntryRangedPage', user: 'option-c', option: 'quest.composition.figures', lines: expect.any(Number) }]);
+     expect(charges[0]!.lines).toBeGreaterThan(2);
+@@ -37,11 +37,11 @@ describe('optional sub-rows (HR7, HA0 c)', () => {
+     expect(reach(['src/client/game/feature/a.ts'], tree, TABLES, edge).has('src/client/game/session/hudExtra.ts')).toBe(false);
+     expect(reach(['src/client/game/feature/a.ts'], tree, TABLES).has('src/client/game/session/hudExtra.ts')).toBe(true);
+   });
+-  test('an option row\'s kind binding roots nothing without its option: debug.expose without a dressing source', () => {
++  test('an option row\'s kind binding roots nothing without its option: no dressing source without one', () => {
+     expect(d.roots).not.toContain('src/client/game/shardfile/sceneDressing.ts');
+   });
+   test('every option the table does not name prints as unmeasured, never free', () => {
+-    expect(d.unmeasuredOptions).toEqual(['debug.expose.name', 'quest.composition.file', 'quest.composition.id']);
++    expect(d.unmeasuredOptions).toEqual(['quest.composition.file', 'quest.composition.id']);
+     const report = rule(['test/fixtures/host-ruler/option-c', 'test/fixtures/host-ruler/option-d'], { today: '2026-11-13', register: [] });
+     const out = formatTable(report);
+     expect(out).toContain('unmeasured option: quest.composition.file (option-c, option-d)');
 diff --git a/test/quest-continuation-entry.test.ts b/test/quest-continuation-entry.test.ts
 index 9ba72ae4e4ff37dc36fa81870e0b3ee2631764d8..cddafe81771559cdfdfad567101662c5432903b1 100644
 --- a/test/quest-continuation-entry.test.ts
@@ -300,3 +339,48 @@ index 9ba72ae4e4ff37dc36fa81870e0b3ee2631764d8..cddafe81771559cdfdfad567101662c5
      await installClientPhase(f.ctx, plan, 'play', f.scope);
      expect(order).toEqual(['continuation', 'tail']);
    } finally { f.scope.dispose(); install.mockRestore(); tail.mockRestore(); }
+diff --git a/test/server-plan.test.ts b/test/server-plan.test.ts
+index 1198f0537397b2ae6e02f82da23a3e1bf9992258..65d8ddfe42d3d81e5e02efd50dcf538d8d08e5a1 100644
+--- a/test/server-plan.test.ts
++++ b/test/server-plan.test.ts
+@@ -3,8 +3,8 @@ import { hasServerPlan, planProduct, rawServerPlan, sectionsPlan, serverPlan, se
+ 
+ /** SHARD-COMPAT HS6c: the server reads its own `server/plan` (format HS6b) and the page's `client/plan` only for a file
+  *  written before the SDK wrote one. */
+-const pagePlan = { version: 1, features: [{ kind: 'debug.expose', name: 'page' }] };
+-const ownPlan = { version: 1, features: [{ kind: 'debug.expose', name: 'server' }] };
++const pagePlan = { version: 1, features: [{ kind: 'world.grass-field', file: 'page.json' }] };
++const ownPlan = { version: 1, features: [{ kind: 'world.grass-field', file: 'server.json' }] };
+ const product = (sections: Record<string, unknown>) => ({
+   has: (name: string) => Object.hasOwn(sections, name),
+   section: ((name: string) => { if (!Object.hasOwn(sections, name)) throw new Error(`no ${name}`); return sections[name]; }) as never,
+diff --git a/test/upload-activation.test.ts b/test/upload-activation.test.ts
+index 0fa63a0275ef6ffa8f2645f3c74132ca51803689..94618e9c57385c3151e93a8300e6a3c3ece74fab 100644
+--- a/test/upload-activation.test.ts
++++ b/test/upload-activation.test.ts
+@@ -126,19 +126,13 @@ describe('the real game activation gate', () => {
+     await expect(gameActivationClient({staging: {url: 'https://external.example', token}}, 'b1', read).activate(published, 'staging')).rejects.toThrow('loopback');
+   });
+ 
+-  // ONE-FORMAT OF18c: a plain upload to production may not hand the page's objects to the window.
+-  const debugPlan = {clientPlan: {features: [{kind: 'debug.expose', name: 'fixture.debug'}, {kind: 'world.scenes'}]}};
++  // ONE-FORMAT OF18c's production refusal went with debug.expose (gaps-2, D3): the format refuses the kind outright, so
++  // the activation places a production upload as it places a staging one.
++  const plan = {clientPlan: {features: [{kind: 'world.scenes'}]}};
+   const onProduction = {channel: 'production', read: () => Promise.resolve({...placed, channel: 'production' as const})};
+-  it('refuses a production upload whose client plan exposes debug objects, by name, before placing it', async () => {
+-    const place = vi.fn();
+-    const activate = uploadActivator(ports({...onProduction, preload: () => Promise.resolve(debugPlan), place}));
+-    await expect(activate({...notice, channel: 'production'})).rejects.toThrow('debug.expose is refused on production: fixture.debug');
+-    expect(place).not.toHaveBeenCalled();
+-  });
+-
+-  it('places the same upload on staging, and a production upload without debug.expose', async () => {
+-    await expect(uploadActivator(ports({preload: () => Promise.resolve(debugPlan)}))(notice)).resolves.toMatchObject({preloaded: true});
+-    const plain = uploadActivator(ports({...onProduction, preload: () => Promise.resolve({clientPlan: {features: [{kind: 'world.scenes'}]}})}));
++  it('places the same upload on staging and on production', async () => {
++    await expect(uploadActivator(ports({preload: () => Promise.resolve(plan)}))(notice)).resolves.toMatchObject({preloaded: true});
++    const plain = uploadActivator(ports({...onProduction, preload: () => Promise.resolve(plan)}));
+     await expect(plain({...notice, channel: 'production'})).resolves.toMatchObject({preloaded: true});
+   });
+ });

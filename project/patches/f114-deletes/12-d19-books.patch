@@ -51,7 +51,7 @@ index c7d52c907e632a935b1b5477e780b73aa59b4561..0ba5202d1c58327cd81863ea309137cd
 +  return read.section('models/displays') as Displays;
  }
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index 31cfe8f2dd6d074810d0c27a6d90123856717655..d544409b38618bbf2a70487b34963f3cfdf87165 100644
+index b8389e08e158a4daa294b6b21cdabbfa6215416d..675f3b3a8d7b64d3c91249223a4bcd4dc1dbac4d 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -21,8 +21,6 @@ export const CLIENT_PLAN_ROOT = '@client-plan';

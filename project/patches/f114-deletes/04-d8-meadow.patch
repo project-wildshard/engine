@@ -251,11 +251,24 @@ index 5bdfc80fa540c17bced758cc3419109b7f71ea66..6b538114280b17b51bffd91d84c3ff6d
  const field = v.parse(v.looseObject({seed: v.number(), world: v.looseObject({res: v.number(), size: v.number()})}), livePopulationField);
  const lattice = (name: string) => ({res: field.world.res, size: field.world.size, values: {type: 'f32', count: field.world.res ** 2, data: {file: `data/geography-${name}.bin`}}});
  /** The geography rows the CI21 extract carried, from the live product. */
+diff --git a/test/host-ruler-inventory.test.ts b/test/host-ruler-inventory.test.ts
+index 6e7a591b03aba303c0b5986dea8175becd19089d..2d229840d46f70fbdb3b4443d2a24ccf16e040c9 100644
+--- a/test/host-ruler-inventory.test.ts
++++ b/test/host-ruler-inventory.test.ts
+@@ -75,7 +75,7 @@ describe('the inventory (HR8, HA1)', () => {
+     for (const [module, use] of report.modules) if (/\.tsx?$/u.test(module)) expect(byModule.get(module)?.users, module).toEqual(use.users);
+   });
+   test('it names the entry table, the register row and the users', () => {
+-    expect(byModule.get('src/client/game/shardfile/clientMeadow.ts')).toMatchObject({ users: ['closure-a'], entry: 'kind world.grass-field, kind world.meadow' });
++    expect(byModule.get('src/client/game/shardfile/clientMeadow.ts')).toMatchObject({ users: ['closure-a'], entry: 'kind world.grass-field' });
+     expect(byModule.get('src/client/game/shardfile/worldScenes.ts')?.entry).toContain('section world/scenes');
+     expect(byModule.get('src/client/game/shardfile/clientForestPage.ts')?.register).toBe('silly G571');
+     expect(byModule.get('src/server/game/shardfile/nativeAssemblyHosts.ts')?.entry).toBe('section held/melee');
 diff --git a/test/host-ruler-roots.test.ts b/test/host-ruler-roots.test.ts
-index a0f9c19c8b8c85e2f336bc14c50c46c3a541f99c..fe9ab8847d5c6cecf307e0e5a199f02d22f8a98e 100644
+index d28ba0275d02306ff94fc6e17d7937db5e089855..10fb44d134e132db3cef315a6a3fc4a024b2e3ae 100644
 --- a/test/host-ruler-roots.test.ts
 +++ b/test/host-ruler-roots.test.ts
-@@ -65,7 +65,7 @@ describe('product roots', () => {
+@@ -67,7 +67,7 @@ describe('product roots', () => {
        ['section:view/modules', '@wildshard/format/src/format/scriptContract.ts', ['ViewModulesSchema', 'admitScriptContract']],
        ['section:held/arms', 'src/client/game/loadout/claims.ts', ['HeldClaims']],
        ['section:held/arms', 'src/client/game/systems/viewmodel/heldView.ts', ['HeldView']],
@@ -264,7 +277,7 @@ index a0f9c19c8b8c85e2f336bc14c50c46c3a541f99c..fe9ab8847d5c6cecf307e0e5a199f02d
        ['kind:world.scene-page', 'src/client/game/shardfile/clientForestPage.ts', ['enterClientForestPage', 'installClientForestPage']],
        ['kind:world.scenes', 'src/client/game/shardfile/streamingView.ts', ['StreamingCamera']],
        ['kind:world.scenes', 'src/client/game/shardfile/tileDriver.ts', ['cameraCone', 'folderTileRing', 'followResidentTiles', 'noteTileBytes', 'residentTiles']],
-@@ -74,8 +74,8 @@ describe('product roots', () => {
+@@ -76,8 +76,8 @@ describe('product roots', () => {
      ]);
      expect(roots.roots.filter(root => root.from === '@client-plan').map(({ module, bindings }) => ({ module, bindings })))
        .toEqual(plan.shared.filter(root => !root.typeOnly).map(({ module, bindings }) => ({ module, bindings })));
@@ -275,7 +288,7 @@ index a0f9c19c8b8c85e2f336bc14c50c46c3a541f99c..fe9ab8847d5c6cecf307e0e5a199f02d
        .toEqual([['member'], ['destructure'], ['all'], ['destructure']]);
      expect(unresolvedRoots(roots.modules)).toEqual([]);
    });
-@@ -93,6 +93,6 @@ describe('product roots', () => {
+@@ -107,6 +107,6 @@ describe('product roots', () => {
    test('an unknown kind or section refuses', () => {
      expect(() => folderRootsFrom({ slug: 'x', sections: ['client/plan'], kinds: ['world.nowhere'] }, plan)).toThrow('unknown client/plan kind world.nowhere');
      expect(() => folderRootsFrom({ slug: 'x', sections: ['world/nowhere'], kinds: [] }, plan)).toThrow('unknown section world/nowhere');

@@ -1,3 +1,14 @@
+diff --git a/.oxlintrc.json b/.oxlintrc.json
+index 5a9d724de42dec0fa7fcfedc790313ffef846c2c..973616a0fa8804dd61a3b865f8104109e7729321 100644
+--- a/.oxlintrc.json
++++ b/.oxlintrc.json
+@@ -242,5 +242,5 @@
+       "rules": { "import/unambiguous": "off" } // ambient module declarations have no import/export by design
+     }
+   ],
+-  "ignorePatterns": ["src/scripts/section-types.mjs", "src/scripts/section-types.d.mts", "src/scripts/git-source-view.mjs", "src/scripts/.kit/agent-parity.mjs", "src/scripts/.kit/agent-sync.mjs", "src/scripts/.kit/scratch-dir.mjs", "src/scripts/.kit/scratch-sweep.mjs", "src/scripts/goldens/capture.mjs", "src/scripts/vendor/basisu/basis_encoder.cjs", ".agents/**", "src/client/engine/audio/audio-aac-pair.test.ts", "src/client/engine/combat/ranged-world-hit.test.ts", "src/client/engine/physics/barrel-plate.test.ts", "src/client/engine/physics/terrain-primitives.test.ts", "src/client/engine/render/graph/graph-post-fog.test.ts", "src/client/engine/render/graph/program-share.test.ts", "src/shared/engine/physics/board-mesh-collision.test.ts", "src/shared/engine/physics/creature-directions.test.ts", "src/shared/engine/physics/script-v2-physics-queries.test.ts", "src/test/game/game-isolated-declarations.test.ts", "src/server/game/grid/grid-entry-fences.test.ts", "test/actor-projection-v2.test.ts", "test/arena-room-fight.test.ts", "test/balbal-program.test.ts", "test/boot-audio-packs.test.ts", "test/client-return-modules.test.ts", "test/client-script-bridge-values.test.ts", "test/client-script-transactions-regression.test.ts", "test/client-stealth-entry.test.ts", "test/client-timed-encounters.test.ts", "test/client-wildlife.test.ts", "test/committed-fast-checks.test.ts", "test/committed-source-tables.test.ts", "test/contract-program-owner.test.ts", "test/contracts-platform.test.ts", "test/debug-authored-rows.test.ts", "test/declared-body-ops.test.ts", "test/elite-native-roster.test.ts", "test/entry-styles.test.ts", "test/fake/admittedSheep.ts", "test/fake/arenaViews.ts", "test/fake/bossArena.ts", "test/fake/portableMath.ts", "test/fixtures/arena-room-program.ts", "test/fixtures/arena-room-setup.ts", "test/fixtures/arenaShapes.ts", "test/fixtures/boar-world.ts", "test/fixtures/channel-quest-author-observation.ts", "test/fixtures/defined-json-value.ts", "test/fixtures/director-modules.ts", "test/fixtures/dormant-herd.ts", "test/fixtures/island-baked-cove.ts", "test/fixtures/island-items.ts", "test/fixtures/island-movers.ts", "test/fixtures/island-page-admission-observation.ts", "test/fixtures/island-rock-author.ts", "test/fixtures/island-trade-native.ts", "test/fixtures/geometry-cache-author-observation.ts", "test/fixtures/half-float-before-control.ts", "test/fixtures/headless/island-optional-run.ts", "test/fixtures/headless/island-story-run.ts", "test/fixtures/headless/island-trade-run.ts", "test/fixtures/headless/plains-chapter-binding-run.ts", "test/fixtures/headless/plains-chapter-one-run.ts", "test/fixtures/headless/plains-flock-run.ts", "test/fixtures/headless/plains-kokpar-run.ts", "test/fixtures/headless/plains-mounted-chain-run.ts", "test/fixtures/headless/plains-mounted-lance-run.ts", "test/fixtures/headless/plains-pasture-session.ts", "test/fixtures/headless/plains-patrol-run.ts", "test/fixtures/headless/plains-polearm-contact-run.ts", "test/fixtures/headless/plains-qara-run.ts", "test/fixtures/headless/plains-sabre-contact-run.ts", "test/fixtures/headless/plains-titan-run.ts", "test/fixtures/headless/plains-weapons-run.ts", "test/fixtures/headless/plains-wolf-fight-run.ts", "test/fixtures/headless/plains-wolf-howl-run.ts", "test/fixtures/headless/forest-story-run.ts", "test/fixtures/headless/titanHandoff.ts", "test/fixtures/item-effects.ts", "test/fixtures/kurgan-oracle/dungeon.ts", "test/fixtures/loot-page.ts", "test/fixtures/plains-ambient-observation.ts", "test/fixtures/plains-balbal-native.ts", "test/fixtures/plains-chapter-native.ts", "test/fixtures/plains-contact-transport.ts", "test/fixtures/plains-discovery.ts", "test/fixtures/plains-king-host.ts", "test/fixtures/plains-king-native.ts", "test/fixtures/plains-king-seal.ts", "test/fixtures/plains-patrol-native.ts", "test/fixtures/plains-qara-native.ts", "test/fixtures/plains-scene-provenance.ts", "test/fixtures/plains-titan-loan.ts", "test/fixtures/plains-titan-native.ts", "test/fixtures/plains-wet.ts", "test/fixtures/native-compiler.mjs", "test/fixtures/nativeCompilers.ts", "test/fixtures/nativeEliteCore.ts", "test/fixtures/nativeEliteKernelOwners.ts", "test/fixtures/nine-native-oracle-compile.mjs", "test/fixtures/nine-native-oracle-inputs.ts", "test/fixtures/nine-native-oracle.ts", "test/fixtures/original-script-order.ts", "test/fixtures/originalBalbal.ts", "test/fixtures/forest-discovery.ts", "test/fixtures/forest-native-oracle-inputs.ts", "test/fixtures/forest-native-oracle.mjs", "test/fixtures/forest-wildlife.ts", "test/fixtures/projectedCreature.ts", "test/fixtures/script-v2-director.ts", "test/fixtures/script-v2-elite.ts", "test/fixtures/script-v2-port.ts", "test/fixtures/script-v2-ports/island-barrels.dual.ts", "test/fixtures/script-v2-ports/island-bridge-sway.dual.ts", "test/fixtures/script-v2-ports/island-captain.dual.ts", "test/fixtures/script-v2-ports/island-director.dual.ts", "test/fixtures/script-v2-ports/island-returns.dual.ts", "test/fixtures/script-v2-ports/forest-blackpaw.dual.ts", "test/fixtures/script-v2-ports/forest-board.dual.ts", "test/fixtures/script-v2-ports/forest-contracts.dual.ts", "test/fixtures/script-v2-ports/forest-director.dual.ts", "test/fixtures/script-v2-ports/forest-elite-geometry.dual.ts", "test/fixtures/script-v2-ports/forest-ghost.dual.ts", "test/fixtures/script-v2-ports/forest-imperial.dual.ts", "test/fixtures/script-v2-ports/forest-ironhide.dual.ts", "test/fixtures/script-v2-ports/forest-king.dual.ts", "test/fixtures/script-v2-ports/forest-life.dual.ts", "test/fixtures/script-v2-ports/forest-night.dual.ts", "test/fixtures/script-v2-ports/forest-shelter.dual.ts", "test/fixtures/script-v2-ports/forest-stag.dual.ts", "test/fixtures/script-v2-projection.ts", "test/fixtures/sky-meadow-native.ts", "test/fixtures/sky-verbs.ts", "test/fixtures/species-barrel-author-observation.ts", "test/fixtures/species-oracle/goldenKingControl.ts", "test/fixtures/spruce-author-observation.ts", "test/fixtures/tamingServices.ts", "test/fixtures/titanInlineWitness.ts", "test/fixtures/view-author-observation.ts", "test/fixtures/weapon-oracle/crossbowProfile.ts", "test/fixtures/weapon-oracle/headlessCrossbow.ts", "test/fixtures/weapon-oracle/leverAction.ts", "test/fixtures/weapon-oracle/leverBridge.ts", "test/fixtures/weapon-oracle/nativeLever.ts", "test/fixtures/weapon-oracle/nativeLongbow.ts", "test/fixtures/weapon-oracle/thrown.ts", "test/fixtures/weatherInlineWitness.ts", "test/fixtures/worldSetup.ts", "test/graph-shadow-offset.test.ts", "test/grass-profile-file-only.test.ts", "test/heavy-lane.test.ts", "test/input-read-trace.test.ts", "test/ktx2-owned-bytes.test.ts", "test/map-binding.test.ts", "test/model-library-transport-lifetime.test.ts", "test/mounted-specimen-factory.test.ts", "test/native-fixture-bundle.test.ts", "test/native-ground-assembly.test.ts", "test/native-roster-returns.test.ts", "test/no-base64.test.ts", "test/packed-specimen-files.test.ts", "test/page-wildlife-view.test.ts", "test/patrol-contact.test.ts", "test/platform-output-reader.test.ts", "test/population-raster.test.ts", "test/portable-bytes-cache.test.ts", "test/portable-math.test.ts", "test/preview-telemetry.test.ts", "test/proof/compatibility/gridReady.mjs", "test/proof/island/run.mjs", "test/proof/island/tape.ts", "test/proof/island/witness.ts", "test/proof/island/worker.ts", "test/proof/cliff/grid-ready.mjs", "test/proof/cliff/run.mjs", "test/proof/cliff/tape.ts", "test/proof/cliff/witness.ts", "test/proof/cliff/worker.ts", "test/proof/plains/chapterOne.ts", "test/proof/plains/chapterTwo.ts", "test/proof/plains/king.ts", "test/proof/plains/nativeAssets.ts", "test/proof/plains/run.mjs", "test/proof/plains/taming.ts", "test/proof/plains/titanCombat.ts", "test/proof/plains/titanTravel.ts", "test/proof/plains/witness.ts", "test/proof/plains/worker.ts", "test/proof/tower/grid-ready.mjs", "test/proof/tower/run.mjs", "test/proof/tower/witness.ts", "test/proof/forest/controller.ts", "test/proof/forest/run.mjs", "test/proof/forest/tape.mjs", "test/proof/forest/witness.ts", "test/proof/desert/boot.mjs", "test/proof/desert/grid-ready.mjs", "test/proof/desert/run.mjs", "test/proof/desert/witness.ts", "test/ranged-cycle.test.ts", "test/regional-exact-restore.test.ts", "test/return-memory-preparation.test.ts", "test/return-program-raw-modules.test.ts", "test/return-projection-template.test.ts", "test/rigged-hull-transport-lifetime.test.ts", "test/script-call-results.test.ts", "test/script-checkpoint-regression.test.ts", "test/script-fixed-memory.test.ts", "test/script-lane-results.test.ts", "test/script-state-revision.test.ts", "test/script-v2-group-bank.test.ts", "test/script-v2-group-members.test.ts", "test/script-v2-group-rng.test.ts", "test/script-v2-wildlife-queries.test.ts", "test/script-v2-world-actions.test.ts", "test/script-virgin-memory.test.ts", "test/seated-figure-file-only.test.ts", "test/shardfile-boundaries.test.ts", "test/specimen-cache-lifetime.test.ts", "test/terrain-triplets.test.ts", "test/test-domain.test.ts", "test/titan-world-commands.test.ts", "test/vitest-module-cache.test.ts", "test/wet-product-loans.test.ts", "test/whole-library-cache.test.ts", "test/world-scene-geometry-cache.test.ts", "test/world-weather-stage.test.ts", "test/declared-entry-targets-debug.test.ts", "test/proof/**", "src/cli/", "src/scripts/", "src/tools/", "src/e2e/", "src/test/", "src/server/*.ts", "src/shared/*.ts", "src/client/*.ts", "src/client/*.tsx", "src/cook/*.ts", ".githooks/**", "**/*.generated.*", "test/fixtures/", ".tsc-layers/", "dist/", "dist-native/", "ios/", "android/", ".native-build/", "node_modules/", "public/", "progress/", "art/", "sources/", "docs/", ".worktrees/"]
++  "ignorePatterns": ["src/scripts/section-types.mjs", "src/scripts/section-types.d.mts", "src/scripts/git-source-view.mjs", "src/scripts/.kit/agent-parity.mjs", "src/scripts/.kit/agent-sync.mjs", "src/scripts/.kit/scratch-dir.mjs", "src/scripts/.kit/scratch-sweep.mjs", "src/scripts/goldens/capture.mjs", "src/scripts/vendor/basisu/basis_encoder.cjs", ".agents/**", "src/client/engine/audio/audio-aac-pair.test.ts", "src/client/engine/combat/ranged-world-hit.test.ts", "src/client/engine/physics/barrel-plate.test.ts", "src/client/engine/physics/terrain-primitives.test.ts", "src/client/engine/render/graph/graph-post-fog.test.ts", "src/client/engine/render/graph/program-share.test.ts", "src/shared/engine/physics/board-mesh-collision.test.ts", "src/shared/engine/physics/creature-directions.test.ts", "src/shared/engine/physics/script-v2-physics-queries.test.ts", "src/test/game/game-isolated-declarations.test.ts", "src/server/game/grid/grid-entry-fences.test.ts", "test/actor-projection-v2.test.ts", "test/arena-room-fight.test.ts", "test/balbal-program.test.ts", "test/boot-audio-packs.test.ts", "test/client-return-modules.test.ts", "test/client-script-bridge-values.test.ts", "test/client-script-transactions-regression.test.ts", "test/client-stealth-entry.test.ts", "test/client-wildlife.test.ts", "test/committed-fast-checks.test.ts", "test/committed-source-tables.test.ts", "test/contract-program-owner.test.ts", "test/contracts-platform.test.ts", "test/debug-authored-rows.test.ts", "test/declared-body-ops.test.ts", "test/elite-native-roster.test.ts", "test/entry-styles.test.ts", "test/fake/admittedSheep.ts", "test/fake/arenaViews.ts", "test/fake/bossArena.ts", "test/fake/portableMath.ts", "test/fixtures/arena-room-program.ts", "test/fixtures/arena-room-setup.ts", "test/fixtures/arenaShapes.ts", "test/fixtures/boar-world.ts", "test/fixtures/channel-quest-author-observation.ts", "test/fixtures/defined-json-value.ts", "test/fixtures/director-modules.ts", "test/fixtures/dormant-herd.ts", "test/fixtures/island-baked-cove.ts", "test/fixtures/island-items.ts", "test/fixtures/island-movers.ts", "test/fixtures/island-page-admission-observation.ts", "test/fixtures/island-rock-author.ts", "test/fixtures/island-trade-native.ts", "test/fixtures/geometry-cache-author-observation.ts", "test/fixtures/half-float-before-control.ts", "test/fixtures/headless/island-optional-run.ts", "test/fixtures/headless/island-story-run.ts", "test/fixtures/headless/island-trade-run.ts", "test/fixtures/headless/plains-chapter-binding-run.ts", "test/fixtures/headless/plains-chapter-one-run.ts", "test/fixtures/headless/plains-flock-run.ts", "test/fixtures/headless/plains-kokpar-run.ts", "test/fixtures/headless/plains-mounted-chain-run.ts", "test/fixtures/headless/plains-mounted-lance-run.ts", "test/fixtures/headless/plains-pasture-session.ts", "test/fixtures/headless/plains-patrol-run.ts", "test/fixtures/headless/plains-polearm-contact-run.ts", "test/fixtures/headless/plains-qara-run.ts", "test/fixtures/headless/plains-sabre-contact-run.ts", "test/fixtures/headless/plains-titan-run.ts", "test/fixtures/headless/plains-weapons-run.ts", "test/fixtures/headless/plains-wolf-fight-run.ts", "test/fixtures/headless/plains-wolf-howl-run.ts", "test/fixtures/headless/forest-story-run.ts", "test/fixtures/headless/titanHandoff.ts", "test/fixtures/item-effects.ts", "test/fixtures/kurgan-oracle/dungeon.ts", "test/fixtures/loot-page.ts", "test/fixtures/plains-ambient-observation.ts", "test/fixtures/plains-balbal-native.ts", "test/fixtures/plains-chapter-native.ts", "test/fixtures/plains-contact-transport.ts", "test/fixtures/plains-discovery.ts", "test/fixtures/plains-king-host.ts", "test/fixtures/plains-king-native.ts", "test/fixtures/plains-king-seal.ts", "test/fixtures/plains-patrol-native.ts", "test/fixtures/plains-qara-native.ts", "test/fixtures/plains-scene-provenance.ts", "test/fixtures/plains-titan-loan.ts", "test/fixtures/plains-titan-native.ts", "test/fixtures/plains-wet.ts", "test/fixtures/native-compiler.mjs", "test/fixtures/nativeCompilers.ts", "test/fixtures/nativeEliteCore.ts", "test/fixtures/nativeEliteKernelOwners.ts", "test/fixtures/nine-native-oracle-compile.mjs", "test/fixtures/nine-native-oracle-inputs.ts", "test/fixtures/nine-native-oracle.ts", "test/fixtures/original-script-order.ts", "test/fixtures/originalBalbal.ts", "test/fixtures/forest-discovery.ts", "test/fixtures/forest-native-oracle-inputs.ts", "test/fixtures/forest-native-oracle.mjs", "test/fixtures/forest-wildlife.ts", "test/fixtures/projectedCreature.ts", "test/fixtures/script-v2-director.ts", "test/fixtures/script-v2-elite.ts", "test/fixtures/script-v2-port.ts", "test/fixtures/script-v2-ports/island-barrels.dual.ts", "test/fixtures/script-v2-ports/island-bridge-sway.dual.ts", "test/fixtures/script-v2-ports/island-captain.dual.ts", "test/fixtures/script-v2-ports/island-director.dual.ts", "test/fixtures/script-v2-ports/island-returns.dual.ts", "test/fixtures/script-v2-ports/forest-blackpaw.dual.ts", "test/fixtures/script-v2-ports/forest-board.dual.ts", "test/fixtures/script-v2-ports/forest-contracts.dual.ts", "test/fixtures/script-v2-ports/forest-director.dual.ts", "test/fixtures/script-v2-ports/forest-elite-geometry.dual.ts", "test/fixtures/script-v2-ports/forest-ghost.dual.ts", "test/fixtures/script-v2-ports/forest-imperial.dual.ts", "test/fixtures/script-v2-ports/forest-ironhide.dual.ts", "test/fixtures/script-v2-ports/forest-king.dual.ts", "test/fixtures/script-v2-ports/forest-life.dual.ts", "test/fixtures/script-v2-ports/forest-night.dual.ts", "test/fixtures/script-v2-ports/forest-shelter.dual.ts", "test/fixtures/script-v2-ports/forest-stag.dual.ts", "test/fixtures/script-v2-projection.ts", "test/fixtures/sky-meadow-native.ts", "test/fixtures/sky-verbs.ts", "test/fixtures/species-barrel-author-observation.ts", "test/fixtures/species-oracle/goldenKingControl.ts", "test/fixtures/spruce-author-observation.ts", "test/fixtures/tamingServices.ts", "test/fixtures/titanInlineWitness.ts", "test/fixtures/view-author-observation.ts", "test/fixtures/weapon-oracle/crossbowProfile.ts", "test/fixtures/weapon-oracle/headlessCrossbow.ts", "test/fixtures/weapon-oracle/leverAction.ts", "test/fixtures/weapon-oracle/leverBridge.ts", "test/fixtures/weapon-oracle/nativeLever.ts", "test/fixtures/weapon-oracle/nativeLongbow.ts", "test/fixtures/weapon-oracle/thrown.ts", "test/fixtures/weatherInlineWitness.ts", "test/fixtures/worldSetup.ts", "test/graph-shadow-offset.test.ts", "test/grass-profile-file-only.test.ts", "test/heavy-lane.test.ts", "test/input-read-trace.test.ts", "test/ktx2-owned-bytes.test.ts", "test/map-binding.test.ts", "test/model-library-transport-lifetime.test.ts", "test/mounted-specimen-factory.test.ts", "test/native-fixture-bundle.test.ts", "test/native-ground-assembly.test.ts", "test/native-roster-returns.test.ts", "test/no-base64.test.ts", "test/packed-specimen-files.test.ts", "test/page-wildlife-view.test.ts", "test/patrol-contact.test.ts", "test/platform-output-reader.test.ts", "test/population-raster.test.ts", "test/portable-bytes-cache.test.ts", "test/portable-math.test.ts", "test/preview-telemetry.test.ts", "test/proof/compatibility/gridReady.mjs", "test/proof/island/run.mjs", "test/proof/island/tape.ts", "test/proof/island/witness.ts", "test/proof/island/worker.ts", "test/proof/cliff/grid-ready.mjs", "test/proof/cliff/run.mjs", "test/proof/cliff/tape.ts", "test/proof/cliff/witness.ts", "test/proof/cliff/worker.ts", "test/proof/plains/chapterOne.ts", "test/proof/plains/chapterTwo.ts", "test/proof/plains/king.ts", "test/proof/plains/nativeAssets.ts", "test/proof/plains/run.mjs", "test/proof/plains/taming.ts", "test/proof/plains/titanCombat.ts", "test/proof/plains/titanTravel.ts", "test/proof/plains/witness.ts", "test/proof/plains/worker.ts", "test/proof/tower/grid-ready.mjs", "test/proof/tower/run.mjs", "test/proof/tower/witness.ts", "test/proof/forest/controller.ts", "test/proof/forest/run.mjs", "test/proof/forest/tape.mjs", "test/proof/forest/witness.ts", "test/proof/desert/boot.mjs", "test/proof/desert/grid-ready.mjs", "test/proof/desert/run.mjs", "test/proof/desert/witness.ts", "test/ranged-cycle.test.ts", "test/regional-exact-restore.test.ts", "test/return-memory-preparation.test.ts", "test/return-program-raw-modules.test.ts", "test/return-projection-template.test.ts", "test/rigged-hull-transport-lifetime.test.ts", "test/script-call-results.test.ts", "test/script-checkpoint-regression.test.ts", "test/script-fixed-memory.test.ts", "test/script-lane-results.test.ts", "test/script-state-revision.test.ts", "test/script-v2-group-bank.test.ts", "test/script-v2-group-members.test.ts", "test/script-v2-group-rng.test.ts", "test/script-v2-wildlife-queries.test.ts", "test/script-v2-world-actions.test.ts", "test/script-virgin-memory.test.ts", "test/seated-figure-file-only.test.ts", "test/shardfile-boundaries.test.ts", "test/specimen-cache-lifetime.test.ts", "test/terrain-triplets.test.ts", "test/test-domain.test.ts", "test/titan-world-commands.test.ts", "test/vitest-module-cache.test.ts", "test/wet-product-loans.test.ts", "test/whole-library-cache.test.ts", "test/world-scene-geometry-cache.test.ts", "test/world-weather-stage.test.ts", "test/declared-entry-targets-debug.test.ts", "test/proof/**", "src/cli/", "src/scripts/", "src/tools/", "src/e2e/", "src/test/", "src/server/*.ts", "src/shared/*.ts", "src/client/*.ts", "src/client/*.tsx", "src/cook/*.ts", ".githooks/**", "**/*.generated.*", "test/fixtures/", ".tsc-layers/", "dist/", "dist-native/", "ios/", "android/", ".native-build/", "node_modules/", "public/", "progress/", "art/", "sources/", "docs/", ".worktrees/"]
+ }
 diff --git a/lint/ci21-engine-tests.json b/lint/ci21-engine-tests.json
 index 13e11baa50b0ae62a28681e52801e25a9af93787..650aeeb7f4b292c56b42f06a7a5869d590eb5473 100644
 --- a/lint/ci21-engine-tests.json
@@ -40,7 +51,7 @@ index 8c74b22f238b5ff1437f560010232f68b1bb8b82..0a80eb3e18b40b91c6e788d1db60fbdc
      "src/server/game/shardfile/declaredSpawnCount.ts": "server",
      "src/server/game/shardfile/declaredSpawnWhen.ts": "server",
 diff --git a/lint/host-register.json b/lint/host-register.json
-index cf046fa7dd681bec84ef4893676a7bd319c9178d..d5073da63fc2680997554e31448c72ee7fa63c5a 100644
+index d49f5863a13280e43750f0e316387163bcb2e276..6bc9943085665661b035ef5aaa9182ab689354d1 100644
 --- a/lint/host-register.json
 +++ b/lint/host-register.json
 @@ -74,6 +74,9 @@
@@ -70,6 +81,19 @@ index cf046fa7dd681bec84ef4893676a7bd319c9178d..d5073da63fc2680997554e31448c72ee
      {"key":"src/client/game/shardfile/clientViewProgram.ts#installViewProgram","verdict":"game","decision":"G600","users":["driftwood-isle","nalati-grasslands","nine-dragon-stack","pine-hollow"],"from":[{"source":"host-bar","line":115,"selector":"game/client/shardfile/clientViewProgram#installViewProgram"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G600: not a \"Jake-approved host:\" line"},
      {"key":"src/client/game/shardfile/clientViewProgram.ts#preflightViewLends","verdict":"game","decision":"G600","users":["driftwood-isle","nalati-grasslands","nine-dragon-stack","pine-hollow"],"from":[{"source":"host-bar","line":115,"selector":"game/client/shardfile/clientViewProgram#preflightViewLends"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G600: not a \"Jake-approved host:\" line"},
      {"key":"src/client/game/shardfile/clientWaterSurfaces.ts","verdict":"game","decision":"G483","users":["driftwood-isle","nalati-grasslands","nine-dragon-stack"],"from":[{"source":"pending-users","line":2397,"selector":"src/client/game/shardfile/clientWaterSurfaces.ts"}],"note":"approved feature: declared runtime entry"},
+diff --git a/package.json b/package.json
+index 149aabeefd3d27152486311937772ab3afddc9c7..f6f5dfb7ca902dffb73a350bd9d99647553df4c2 100644
+--- a/package.json
++++ b/package.json
+@@ -1280,8 +1280,6 @@
+     "./game/quest/flagGates": "./src/shared/game/quest/flagGates.ts",
+     "./game/quest/bodyOps": "./src/server/game/quest/bodyOps.ts",
+     "./game/shardfile/entryOwners": "./src/shared/game/shardfile/entryOwners.ts",
+-    "./game/shardfile/clientTimedEncounters": "./src/client/game/shardfile/clientTimedEncounters.ts",
+-    "./game/shardfile/clientEliteConstruction": "./src/client/game/shardfile/clientEliteConstruction.ts",
+     "./game/shardfile/worldActionsV2": "./src/shared/game/shardfile/worldActionsV2.ts",
+     "./game/systems/cellField": "./src/shared/game/systems/cellField.ts",
+     "./game/quest/continuation": "./src/client/game/quest/continuation.ts",
 diff --git a/src/client/game/riding/client.ts b/src/client/game/riding/client.ts
 index 962c5558653111e3b3fc3f185c97bd0c5f915fd7..3edea47c147152a38fefa022d8546812f8aa71ed 100644
 --- a/src/client/game/riding/client.ts
@@ -221,7 +245,7 @@ index fc0a8e259421a21339dceac44223c82104286f68..fa0f8c7348f74f3f8c504c9c8318dfff
    if (ctx.scope.disposed || ctx.scope.disposing || runtime === undefined) throw new Error('Taming entry owner has ended');
    const ride = entryOwner(ctx.scope, 'riding-view', row.riding);
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index 25ae2e4f33f2074b79ac6b1a01dffb03f61a25da..1afa45daf484aac8f367986a138857c3168e9404 100644
+index 275d62dd87be6f5fef35b47866e8072abd0839d6..73a128f2b667d553965c6fc96dd6d157f4d6612e 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -8,7 +8,7 @@ import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
@@ -410,7 +434,7 @@ index 9005003ad3aa3dab510179ce5fc2601f100b2e92..00000000000000000000000000000000
 -  return night;
 -}
 diff --git a/src/scripts/host-ruler/roots.mjs b/src/scripts/host-ruler/roots.mjs
-index dfa0d99514c5c6c1990b03e0fd75682a231e4d89..a9016f1c672f0dfe63fa47a115a58f67153f06fe 100644
+index 54e2b331323567208068699866e8eb1e8da4984d..b962b2ba431c5ad7bd3b5a6b3ee20601e69fecbd 100644
 --- a/src/scripts/host-ruler/roots.mjs
 +++ b/src/scripts/host-ruler/roots.mjs
 @@ -32,7 +32,6 @@ export const SECTION_HOSTS = Object.freeze({
@@ -422,7 +446,7 @@ index dfa0d99514c5c6c1990b03e0fd75682a231e4d89..a9016f1c672f0dfe63fa47a115a58f67
    'server/patrol': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
    'server/world': ['src/server/game/shardfile/nativeAssembly.ts#prepareNativeAssembly'],
 diff --git a/src/scripts/host-ruler/server-roots.mjs b/src/scripts/host-ruler/server-roots.mjs
-index f72bd9bdf6703b5b8de847452b50c3a249aa1e0e..ec41e201f37b1c735f200d6e86648cd78a179432 100644
+index 88986bd6f18131de1e59674438386ba3d34c449c..76ebed456462884e2671b742d2542bc5046c9aaa 100644
 --- a/src/scripts/host-ruler/server-roots.mjs
 +++ b/src/scripts/host-ruler/server-roots.mjs
 @@ -298,7 +298,7 @@ export function serverRootsFrom(product, table = nativeAssemblyRoots()) {
@@ -432,8 +456,8 @@ index f72bd9bdf6703b5b8de847452b50c3a249aa1e0e..ec41e201f37b1c735f200d6e86648cd7
 -export const HOST_SECTIONS = Object.freeze(['server/quest', 'server/riding', 'server/boss', 'server/patrol']);
 +export const HOST_SECTIONS = Object.freeze(['server/quest', 'server/boss', 'server/patrol']);
  export const WORLD_SECTION = 'server/world';
- 
- /** Read a built product dir's native host ids, as the engine's `prepareNativeAssembly` stands them: the rows its
+ /** HOST-AUDIT HA19 (format 0.118): the quest table, whose `servers` row stands the quest family when it carries a frame. */
+ export const QUEST_TABLE = 'quests/quests';
 diff --git a/src/server/game/boss/captainNative.ts b/src/server/game/boss/captainNative.ts
 index 5f68da9c92883ae3292ee3bbf8d7161a43c2be2c..a349e848da01504e7371744483b7a67d2affc1fb 100644
 --- a/src/server/game/boss/captainNative.ts
@@ -1495,6 +1519,20 @@ index 967977ab85a2799108d85ce450d20950e0428973..2854f9764218ddd6413949955a7e402c
  }
  /** A painted world's grass rows, read structurally (`look.painted` and look/post.json's `painted` are the same row). */
  type PaintedGrass = { readonly painted?: { readonly grass?: { readonly rows?: unknown } } } | undefined;
+diff --git a/src/server/game/shardfile/installedSides.ts b/src/server/game/shardfile/installedSides.ts
+index 726c005e9207c06f863e087004de421ab3ed6c39..5caf28f792a5a338b921f1708079d4749bf71951 100644
+--- a/src/server/game/shardfile/installedSides.ts
++++ b/src/server/game/shardfile/installedSides.ts
+@@ -4,8 +4,7 @@ import type { SimHost } from '@wildshard/engine/sim';
+ 
+ /** Every server key shard-format's SS2 side table (`featureSides`) names for a `both` or `server` kind. */
+ export type ServerInstallerKey = 'arenaRoom' | 'collision' | 'fallFloor' | 'harvest' | 'heldArms' | 'heldRanged' | 'keepsakes'
+-  | 'loadout' | 'melee' | 'movers' | 'places' | 'portalRide' | 'poseViews' | 'questComposition' | 'questHost' | 'ropeDecks' | 'saves' | 'slots'
+-  | 'windElite';
++  | 'loadout' | 'melee' | 'movers' | 'places' | 'portalRide' | 'poseViews' | 'questComposition' | 'questHost' | 'ropeDecks' | 'saves';
+ 
+ const installed = new WeakMap<SimHost, Set<ServerInstallerKey>>();
+ 
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
 index b6a279060c296ab6747cb7321c176a3725c9b717..a321fc30b3385b608e5a6b7f5c4218e8d2acc84b 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
@@ -1742,7 +1780,7 @@ index b6a279060c296ab6747cb7321c176a3725c9b717..a321fc30b3385b608e5a6b7f5c4218e8
    if (standsDeclaredTrail(features.map(row => row.host))) {
      const trail = await declaredTrail(product);
 diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
-index 038d487ed5c289930b0ef746e68ab47c92684bd6..bf940d439b8f3337b7e7e325f6ecbab2647ce775 100644
+index 038d487ed5c289930b0ef746e68ab47c92684bd6..e35ebb7b757abca6dcc7af878fdeb1a5b8db30bc 100644
 --- a/src/server/game/shardfile/nativeAssemblyHosts.ts
 +++ b/src/server/game/shardfile/nativeAssemblyHosts.ts
 @@ -46,7 +46,7 @@ import { installPopulationEnvironment } from '../population/environment';
@@ -1900,7 +1938,22 @@ index 038d487ed5c289930b0ef746e68ab47c92684bd6..bf940d439b8f3337b7e7e325f6ecbab2
        const roster = elites === undefined ? undefined : await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: CaptainKnock }[] }>(product, elites.rows), kernels = roster?.kernels ?? [];
        const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown, roster);
        return run => {
-@@ -389,12 +388,11 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
+@@ -357,13 +356,12 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
+         run.finishPatrol = () => {
+           delete run.finishPatrol;
+           finish();
+-          if (slots !== null) { slots.install(run.host, need(run.bindings, 'Slots need their bindings'), run.context.restoring); registerInstalled(run.host, 'slots'); registerInstalled(run.host, 'poseViews'); }
++          if (slots !== null) { slots.install(run.host, need(run.bindings, 'Slots need their bindings'), run.context.restoring); registerInstalled(run.host, 'poseViews'); }
+           if (ride !== null && elites !== undefined) { captain = ride(run.host, decisions => nativeEliteCore(run.host, elites.conditions, decisions, dayOf(run), need(run.wild, 'A captain needs his environment')), `${row.step}.captain`); if (captain.lair.record !== undefined) need(run.eliteCore, 'A captain needs the world\'s lairs').share(captain.lair.id, captain.lair.record); }
+           if (fly !== null && elites !== undefined) {
+             const env = need(run.wild, 'A wind elite needs its environment'), world = need(run.eliteCore, 'A wind elite needs the world\'s lairs');
+             windElite = fly(run.host, need(run.bindings, 'A wind elite needs its bindings'), () => nativeEliteCore(run.host, elites.conditions, ReturnProgram.native(run.host, bootOf(at).admission), dayOf(run), env), `${row.step}.wind`, () => env.wind);
+             if (windElite.lair.record !== undefined) world.share(windElite.lair.id, windElite.lair.record);
+-            registerInstalled(run.host, 'windElite');
+           }
+         };
+       };
+@@ -389,12 +387,11 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
        };
      }
      case 'riding.taming': {
@@ -1915,6 +1968,19 @@ index 038d487ed5c289930b0ef746e68ab47c92684bd6..bf940d439b8f3337b7e7e325f6ecbab2
      // HOST-AUDIT HA15: the decisions read the bodies the sim stands, a camp's included (a shard of rows keeps its own)
      case 'decisions': return run => { nativeDecisionAuthority(declaresCamps(shard) ? campedShard(shard) : shard, assets, run.host); };
      case 'commands': return run => { run.input = at.ports.bindCommands(run.context, run.host); };
+diff --git a/src/server/host/installers.ts b/src/server/host/installers.ts
+index 441179f2fbc13b69870c60e18965a80c40ac5eb2..d5e5b6173df427359e31bad5f8fa0022493d64a4 100644
+--- a/src/server/host/installers.ts
++++ b/src/server/host/installers.ts
+@@ -30,8 +30,6 @@ export const SERVER_INSTALLERS: Readonly<Record<ServerInstallerKey, string>> = O
+   questHost: 'the runtime-plan declared quest host',
+   ropeDecks: 'ropeDecks.ts `installRopeDecks`',
+   saves: 'quest/serverChapters.ts (each player\'s feat counts and bond), quest/chapterRecords.ts (the open arena\'s boss record)',
+-  slots: 'native assembly `encounter.patrol` slots (a room)',
+-  windElite: 'native assembly `encounter.patrol` wind elite (a room)',
+ });
+ 
+ /** One sided kind in a product: where it is declared, its kind, and the key of the server half it needs. */
 diff --git a/src/shared/game/riding/mountSession.ts b/src/shared/game/riding/mountSession.ts
 index 685d946abda2c9f5731f03fd3bef88f47483edbf..5ae9a00ffda8862204afcd0ba0a850ce316dabd2 100644
 --- a/src/shared/game/riding/mountSession.ts
@@ -2034,6 +2100,30 @@ index e9364c6a12c52a31181228c938c8fef30f89183f..6ef4f5b71a46fd8dc4323a2fdbf8f4a3
  interface Sections { has(name: string): boolean; section(name: string): unknown }
  const sections = (product: ShardFolder): Sections => product as unknown as Sections;
  
+diff --git a/test/aim-target-filter.test.ts b/test/aim-target-filter.test.ts
+index 51764304800a391870114302e4435596f2c29370..4a32ca8e052799628e139de16e943a4541eef4df 100644
+--- a/test/aim-target-filter.test.ts
++++ b/test/aim-target-filter.test.ts
+@@ -28,14 +28,15 @@ describe('OF38c: owners and creatures declare the targets', () => {
+   it('aims past each declared shield once, in species order', () => {
+     expect(declaredAimExclusions(species)).toEqual(shields);
+   });
+-  it("derives Nalati's old list: the night's riders and the open arena, never the room arena", () => {
++  // HOST-AUDIT HA18's delete (D25/D26): `timed.encounters` is no kind, so the night's riders no longer aim from a row
++  it("derives Nalati's old list without the deleted timed kind: the open arena, never the room arena", () => {
+     const features = [{ kind: 'timed.encounters', owner: 'nalati.night' }, { kind: 'arena-room.entry', owner: 'nalati.titan', equipment: 'held-finishes' },
+       { kind: 'arena-room.entry', owner: 'nalati.king' }];
+     // HOST-AUDIT HA15 (lane ha15-5): the ray waits on the page's population owner, whichever row stands it
+-    expect(ownedCombatTargets(features, species, false)?.rows.ray).toEqual({ sources: ['nalati.night', 'nalati.titan'], result: 'copy' });
++    expect(ownedCombatTargets(features, species, false)?.rows.ray).toEqual({ sources: ['nalati.titan'], result: 'copy' });
+     expect(ownedCombatTargets(features, species, true)).toEqual({
+-      rows: { ray: { sources: ['nalati.night', 'nalati.titan'], result: 'copy', requires: 'population.wildlife' }, aim: { exclude: shields, append: ['nalati.titan'] } },
+-      bindings: [{ id: 'nalati.night', kind: 'timed-encounters', owner: 'nalati.night' }, { id: 'nalati.titan', kind: 'arena-room', owner: 'nalati.titan' }] });
++      rows: { ray: { sources: ['nalati.titan'], result: 'copy', requires: 'population.wildlife' }, aim: { exclude: shields, append: ['nalati.titan'] } },
++      bindings: [{ id: 'nalati.titan', kind: 'arena-room', owner: 'nalati.titan' }] });
+   });
+   it('draws nothing when nothing is declared', () => {
+     expect(ownedCombatTargets([{ kind: 'arena-room.entry', owner: 'room' }], [{}], true)).toBeNull();
 diff --git a/test/client-timed-encounters.test.ts b/test/client-timed-encounters.test.ts
 deleted file mode 100644
 index ad58db513c44ce424dde9e757c94d516eaeffc35..0000000000000000000000000000000000000000
@@ -2216,6 +2306,31 @@ index 74e390ff0627c79cd42ee7bc33c209122560e6f2..e57d5f9ce29827c5bde71d39d8b19f83
    expect(standsDeclaredTrail(['held.arms'])).toBe(false);
  });
  
+diff --git a/test/declared-wildlife-plan.test.ts b/test/declared-wildlife-plan.test.ts
+index 4adbb9bcad2dac50bdd8a1ffc3501615889c1885..0c5af56b99fc0f52fdf354aad4e93e26461b8f93 100644
+--- a/test/declared-wildlife-plan.test.ts
++++ b/test/declared-wildlife-plan.test.ts
+@@ -5,6 +5,7 @@ import { admitClientPlan } from '../src/client/game/shardfile/clientPlan';
+ 
+ // HOST-AUDIT HA3: a wildlife population stands from the shard's own `population.wildlife` plan row. The engine no longer
+ // synthesises one from the files alone (ONE-FORMAT OF29e's fallback); every pinned shard with the files declares its row.
++// HA15's delete (D25/D26): the format has no `population.wildlife` kind; `actors/creatures`' page herd stands it (withPageHerd).
+ const FILES = { file: 'actors/wildlife.json', crowd: { json: 'actors/herd.json', binary: 'actors/herd.bin' } } as const;
+ function product(files: readonly string[]) {
+   const source = emptyShardfile({ slug: 'steppe', name: 'Steppe', author: 'Fixture', revision: 1, seed: 7 });
+@@ -14,10 +15,10 @@ function product(files: readonly string[]) {
+ }
+ const all = [FILES.file, FILES.crowd.json, FILES.crowd.binary];
+ 
+-test('a plan naming its wildlife keeps its own row', () => {
++test('a plan naming a wildlife row is refused: the kind is deleted', () => {
+   const own = { kind: 'population.wildlife', file: FILES.file, crowd: { ...FILES.crowd }, navSteer: false,
+     frame: { id: 'shard.steppe.wildlife', after: [], before: [] } };
+-  expect(admitClientPlan({ version: 1, features: [own] }, product(all)).features.filter(row => row.kind === 'population.wildlife')).toEqual([own]);
++  expect(() => admitClientPlan({ version: 1, features: [own] as never }, product(all))).toThrow('population.wildlife');
+ });
+ 
+ test('wildlife files with no plan row stand no population', () => {
 diff --git a/test/elite-native-kernels.test.ts b/test/elite-native-kernels.test.ts
 deleted file mode 100644
 index 2d756fca2399edb8aed47f0787c4e94fb32ffa9e..0000000000000000000000000000000000000000
@@ -4266,7 +4381,7 @@ index 2b83788bc1727fe1955033287d70cccf4b2d2753..46a80867010b72e8cbdaeaa764555928
 +  return schema === undefined ? {} : { jsonSchema: schema };
 +}
 diff --git a/test/fixtures/engine-lift/pins.ts b/test/fixtures/engine-lift/pins.ts
-index 0985c9a21ff6b66697e9c8325b0aa7e7e7be2f33..7b50cb2563bf1dae8c0bcaa757970530bf1b8e5c 100644
+index e26567e1ca48729f0452395ebdc3f6cb18f0e764..70681e2e568cc4915532a44794353ed56e4633d5 100644
 --- a/test/fixtures/engine-lift/pins.ts
 +++ b/test/fixtures/engine-lift/pins.ts
 @@ -21,7 +21,8 @@ async function pin(slug: string) {
@@ -4279,7 +4394,7 @@ index 0985c9a21ff6b66697e9c8325b0aa7e7e7be2f33..7b50cb2563bf1dae8c0bcaa757970530
  export const NALATI_RIDING_PROGRAMS = NALATI_RIDING.programs;
  export const admission = v.parse(v.object({ admission: ReturnProgramSchema }), await nalatiPin.product.json('actors/wildlife.json')).admission;
  export function lendNalatiAdmission(scope: Scope): void { nalatiPin.lend(scope); }
-@@ -76,6 +77,7 @@ function required<T>(value: T | undefined): T { if (value === undefined) throw n
+@@ -73,6 +74,7 @@ function required<T>(value: T | undefined): T { if (value === undefined) throw n
  export const pineNightBytes = required(pinePin.assets.get(pineNight.script.module.slice('blobs/wasm/'.length, -'.wasm'.length)));
  
  import { parseSpawnScript } from '@wildshard/format/spawnScripts';
@@ -6633,10 +6748,10 @@ index d76c452c2753c2da539192e86d7935596fd64421..8dd3e8fce0d75f1dc3a99ff144ad0da9
    test('every named shell control module exists and the app entry reaches it', () => {
      const shellReach = reach(SHELL_ROOTS, reader);
 diff --git a/test/host-ruler-server-roots.test.ts b/test/host-ruler-server-roots.test.ts
-index cc43c06e51125e4a2e3cfca4fc69a821b2cfffa3..72569bb4d9677818143cffec768fb3d0efb50990 100644
+index ad8ad3cc562b6b06ece64eecd3ef3fadfeab100f..0de6e89f69fff42aca2fa805fc1430146f74acaf 100644
 --- a/test/host-ruler-server-roots.test.ts
 +++ b/test/host-ruler-server-roots.test.ts
-@@ -24,10 +24,8 @@ describe('nativeAssemblyHosts.ts read statically', () => {
+@@ -29,10 +29,8 @@ describe('nativeAssemblyHosts.ts read statically', () => {
        { module: 'src/shared/engine/world/water/declared.ts', bindings: ['declaredWaterBody'] },
        { module: 'src/shared/engine/world/waves.ts', bindings: ['waveHeight'] },
      ].sort((a, b) => a.module.localeCompare(b.module)));
@@ -7250,7 +7365,7 @@ index 887c63c5e1467eb227239e14399317731680f226..00000000000000000000000000000000
 -  await expect(nalati({ patrol: true })).rejects.toThrow('names no species book');
 -});
 diff --git a/test/roster-owners.proof.ts b/test/roster-owners.proof.ts
-index 34b663d17a85726dd92362c98bda2644a6e31f0b..ce5710bb4a1f7b0e2744d8b82c13bdcdea30075c 100644
+index dffb5609f49610160f98c05dadee634f9263b41e..35e952858d2394828bed1466b65adb1d6589f3cf 100644
 --- a/test/roster-owners.proof.ts
 +++ b/test/roster-owners.proof.ts
 @@ -3,7 +3,7 @@ import * as v from 'valibot';
