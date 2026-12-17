@@ -159,7 +159,7 @@ index a321fc30b3385b608e5a6b7f5c4218e8d2acc84b..6e5a75528f54e676080fe460a6cc65f2
    const world = sectionWorld(product, plan, meadow ? prepared.field : null);
    // OF22a3: with no collision host the bake lends its ground alone and the shard's prop solids stand beside it
 diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
-index e35ebb7b757abca6dcc7af878fdeb1a5b8db30bc..ad0c7c9328d37a7bf8ad9ef06766ba172f525ed8 100644
+index bf940d439b8f3337b7e7e325f6ecbab2647ce775..270ad4d4c0f3b0028898d8a822a3c960ab3d8693 100644
 --- a/src/server/game/shardfile/nativeAssemblyHosts.ts
 +++ b/src/server/game/shardfile/nativeAssemblyHosts.ts
 @@ -15,7 +15,7 @@ import { waveHeight } from '@wildshard/engine/world/waves';

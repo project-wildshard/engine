@@ -19,7 +19,7 @@ index fa0f8c7348f74f3f8c504c9c8318dfff409a7cc3..eaf8fb6fd2952f6bf2b9fc23905683a1
    const arena = entryOwner(ctx.scope, 'arena-room', row.owner), claims = entryOwner(ctx.scope, 'claims', row.claims);
    const kit = claims.pageKit(ctx);
 diff --git a/src/client/game/shardfile/clientPlan.ts b/src/client/game/shardfile/clientPlan.ts
-index 73a128f2b667d553965c6fc96dd6d157f4d6612e..7f69e5f908eba8987cfd5dfa7a0c426c86146106 100644
+index 8f2361d29fb18f9f6baa1a3a7d2ee072548d0b01..5341f4cc8e3b2b294aa2fa119cd492f69e8f030f 100644
 --- a/src/client/game/shardfile/clientPlan.ts
 +++ b/src/client/game/shardfile/clientPlan.ts
 @@ -6,8 +6,8 @@ import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
@@ -70,7 +70,7 @@ index 6e5a75528f54e676080fe460a6cc65f23a5943a0..c064cbae40e0f7d6cdc1e8950b6c93ad
    return families;
  }
 diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
-index ad0c7c9328d37a7bf8ad9ef06766ba172f525ed8..8e9f7226ed950b5f73604bc272140c3af763bd84 100644
+index 270ad4d4c0f3b0028898d8a822a3c960ab3d8693..72b5f46ed5e832ebf05cbb16ec4eb299559f69b4 100644
 --- a/src/server/game/shardfile/nativeAssemblyHosts.ts
 +++ b/src/server/game/shardfile/nativeAssemblyHosts.ts
 @@ -1,3 +1,4 @@
