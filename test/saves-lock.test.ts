@@ -78,11 +78,11 @@ function generate(defs: ReadonlyMap<string, SaveKeyDef<unknown>>): Record<string
   };
 }
 /** What breaks the save contract between `lock` and `next`. */
-function violations(lock: Lock, next: Readonly<Record<string, LockKey>>): string[] {
+function violations(lock: Lock, next: Readonly<Record<string, LockKey>>, retired = lock.retired): string[] {
   const out: string[] = [];
   for (const [id, old] of Object.entries(lock.keys)) {
     const now = next[id];
-    if (now === undefined) { out.push(`${id}: removed; a player's saved data under it is orphaned (keep the definition, or record it under "retired")`); continue; }
+    if (now === undefined) { if (retired[id] === undefined) out.push(`${id}: removed; a player's saved data under it is orphaned (keep the definition, or record it under "retired")`); continue; }
     if (now.version < old.version) out.push(`${id}: version went down from ${String(old.version)} to ${String(now.version)}`);
     else if (now.version === old.version && now.shape !== old.shape) out.push(`${id}: shape changed at version ${String(now.version)}; bump version and add migrate[${String(now.version)}]`);
     else for (let step = old.version; step < now.version; step++) if (!now.migrations.includes(step)) out.push(`${id}: version ${String(now.version)} has no migrate[${String(step)}]`);
@@ -104,7 +104,7 @@ const text = (lock: Lock): string => `${JSON.stringify(lock, null, 2)}\n`;
 
 test('saves.lock.json is current and every save key change keeps the contract', () => {
   const next = generate(definitions()), lock = committed(), base = mainLock();
-  const broken = [...violations(lock, next), ...(base === null ? [] : violations(base, next))];
+  const broken = [...violations(lock, next), ...(base === null ? [] : violations(base, next, lock.retired))];
   expect([...new Set(broken)]).toEqual([]);
   const wanted: Lock = { format: 1, keys: next, retired: lock.retired };
   if (process.env['SAVES_LOCK_WRITE'] === '1') writeFileSync(LOCK, text(wanted));
@@ -133,4 +133,6 @@ test("changing wallet.ts's loadout schema without a bump fails the check", () =>
   // A dropped key and a lower version fail too.
   const without = new Map(defs); without.delete('shard/platform.loadout');
   expect(violations(lock, generate(without))[0]).toMatch(/^shard\/platform\.loadout: removed/u);
+  // A key recorded under "retired" may leave the lock (a deleted switch's device slot).
+  expect(violations(lock, generate(without), { 'shard/platform.loadout': 1 })).toEqual([]);
 });
