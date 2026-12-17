@@ -42,3 +42,4 @@ listed dead weight; this lane re-checked each row on main and deleted it.
   no-binary-json and runtime-performance (now an empty sites map; the
   platform ratchet refuses a removed file, so the file stays). Paths
   ignored and generated at build time (`*.generated.*`) were kept.
+  The chunk guard no longer skips the deleted calibration folder.

@@ -33,10 +33,10 @@ describe('chunk-param guard', () => {
     expect(chunkParamCount("expect(at('/?chunk=x')).toBe('/'); // chunk-param-guard: old link\nlocation.href = '/?chunk=y'")).toBe(1);
   });
 
-  it('reads only its scope, never project/ or the calibration reports', () => {
+  it('reads only its scope, never project/', () => {
     const files: Record<string, string> = {
       'src/a.ts': "params.get('chunk')", 'scripts/b.mjs': '?chunk=x&chunk=y', 'docs/c.md': 'open /?chunk=pine-hollow',
-      'project/journal/d.md': '/?chunk=old', 'budgets/calibration-reports/e.json': '"/?chunk=old"', 'lint/f.json': '"?chunk="',
+      'project/journal/d.md': '/?chunk=old', 'lint/f.json': '"?chunk="',
       'src/g.png': '?chunk=binary', 'index.html': "homeParams.has('chunk')",
       'test/parity/baselines/m5/h.json': '"/?chunk=old"', 'test/fixtures/phone-loading-a6701db71.json': '"/?chunk=old"',
     };

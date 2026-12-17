@@ -8,7 +8,7 @@
 //       `Object.entries({…})` (MAIN RED 45762609780: nine-load.mjs set its address from one, so (a) and (b) read zero
 //       while the Nine load opened `?chunk=` CP22 had deleted; model-spin.mjs and zone-entry-tour.mjs did the same).
 // The music sting (`music.sting('chunk')`), Rollup's `type === 'chunk'` and `--chunk=` flags match neither, by construction.
-// project/ (journals) and budgets/calibration-reports/ (recorded runs) are history and stay unread.
+// project/ (journals) is history and stays unread.
 // The baseline (src/scripts/chunk-param-guard.baseline.json) holds today's files and their counts while M3 and CP22 remove
 // them. It may only shrink: a new file, or a listed file with more than its count, fails; a smaller count passes and asks
 // for `--prune`, which writes the lower counts. CP22 took it to zero: what is left is a test or a refusal proving an old
@@ -24,7 +24,7 @@ const ROOT=execFileSync('git',['rev-parse','--show-toplevel'],{cwd:import.meta.d
 const BASELINE_FILE=join(import.meta.dirname,'chunk-param-guard.baseline.json');
 const SCOPE=['src','index.html','public','scripts','test','.agents','docs'];
 // test/parity/baselines/ and the phone-loading fixture are recorded runs, history like the calibration reports.
-const SKIP=['project/','budgets/calibration-reports/','test/parity/baselines/','test/fixtures/phone-loading-a6701db71.json'];
+const SKIP=['project/','test/parity/baselines/','test/fixtures/phone-loading-a6701db71.json'];
 const SELF=new Set(['scripts/chunk-param-guard.mjs','scripts/chunk-param-guard.d.mts','scripts/chunk-param-guard.baseline.json','test/chunk-param-guard.test.ts', // script-paths: guardKey's keys keep the old spelling
   // CP22's proof that an old link is ignored carries one on purpose
   'src/e2e/t1/old-link.ts']);
