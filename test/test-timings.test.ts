@@ -153,7 +153,8 @@ test('44148096662: the shard-7 AMBER clocks retain preferred headroom and every 
   // crossed 300 s. Redistribute the real inventory instead of raising its cap.
   expect(files).toHaveLength(1880);
   expect(plan.unknown).toEqual(shardSeven.unmeasured);
-  expect(plan.curve.filter(row => row.count <= 24).every(row => row.seconds > 230)).toBe(true);
+  // HA20 deleted awareness-verbs, so its native group no longer charges every worker: 24 shards now just reach 230 s
+  expect(plan.curve.filter(row => row.count <= 23).every(row => row.seconds > 230)).toBe(true);
   expect(Math.max(...plan.shards.map(shard => shard.expectedSeconds))).toBeLessThanOrEqual(230);
   expect(plan).toMatchObject({ factor: 1.35, setupSeconds: 70 });
   const actual = plan.shards.flatMap(shard => [...shard.native, ...shard.ordinary]);
