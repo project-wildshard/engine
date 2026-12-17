@@ -27,3 +27,5 @@ export function unresolvedRoots(rows: readonly ModuleRoot[], root?: string): str
 export function sectionHostRows(): ModuleRoot[];
 export function folderRootsFrom(product: { readonly slug: string; readonly sections: readonly string[]; readonly kinds: readonly string[] }, plan?: ClientPlanRoots): FolderRoots;
 export function folderRoots(dir: string, plan?: ClientPlanRoots): FolderRoots;
+export function folderClientFeatures(dir: string): Record<string, unknown>[];
+export function standClientFeatures(features: readonly Record<string, unknown>[], section: (name: string) => unknown): Record<string, unknown>[];

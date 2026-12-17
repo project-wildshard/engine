@@ -16,7 +16,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { parseSync } from 'vite';
-import { CLIENT_PLAN, CLIENT_PLAN_ROOT, ENGINE_ROOT, SECTION_HOSTS, clientPlanRoots, modulePath, folderRoots, resolveModule } from './host-ruler/roots.mjs';
+import { CLIENT_PLAN, CLIENT_PLAN_ROOT, ENGINE_ROOT, SECTION_HOSTS, clientPlanRoots, modulePath, folderClientFeatures, folderRoots, resolveModule } from './host-ruler/roots.mjs';
 import { NATIVE_ASSEMBLY, NATIVE_ASSEMBLY_ROOT, NATIVE_HOSTS, nativeAssemblyRoots, folderServerRoots } from './host-ruler/server-roots.mjs';
 import { REGISTER, feedRegister, formatRegister, namesBinding, readHostRegister } from './host-ruler/register.mjs';
 import { declaredCounts, declaredFacts } from './host-ruler/declared.mjs';
@@ -255,13 +255,9 @@ export const OPTIONS = Object.freeze([
     'src/client/game/models/worldSceneCatalogue.ts#defineWorldSceneCatalogue', '@wildshard/format/src/format/questFigures.ts#parseQuestFiguresDocument',
     'src/client/game/shardfile/worldScenes.ts#installWorldScenes'] },
 ]);
-/** Read a product's client-plan feature rows (kind plus options), or none.
+/** Read a product's client-plan feature rows (kind plus options) as admitClientPlan stands them, or none.
  * @param {string} dir */
-function featureRows(dir) {
-  const shard = JSON.parse(readFileSync(join(dir, 'shard.json'), 'utf8'));
-  const row = (Array.isArray(shard.sections) ? shard.sections : []).find((/** @type {any} */ section) => section.name === 'client/plan');
-  return row === undefined ? [] : /** @type {Record<string, unknown>[]} */ (JSON.parse(readFileSync(join(dir, row.path), 'utf8')).features);
-}
+const featureRows = (/** @type {string} */ dir) => folderClientFeatures(dir);
 /** @param {{ kind: string, option: string, when?: (value: unknown) => boolean }} entry @param {Record<string, unknown>} feature */
 const sets = (entry, feature) => feature.kind === entry.kind && feature[entry.option] !== undefined && (entry.when === undefined || entry.when(feature[entry.option]));
 

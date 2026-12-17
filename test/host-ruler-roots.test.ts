@@ -3,7 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { builtFolder } from '../src/test/game/builtFolder';
-import { clientPlanRoots, modulePath, folderRoots, folderRootsFrom, SECTION_HOSTS, sectionHostRows, unresolvedRoots } from '../src/scripts/host-ruler/roots.mjs';
+import { clientPlanRoots, folderClientFeatures, modulePath, folderRoots, folderRootsFrom, SECTION_HOSTS, sectionHostRows, unresolvedRoots } from '../src/scripts/host-ruler/roots.mjs';
+import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
+import { admitClientPlan } from '../src/client/game/shardfile/clientPlan';
 
 const plan = clientPlanRoots();
 const rows = (roots: readonly { from: string; module: string; bindings: readonly string[] }[]) =>
@@ -88,6 +90,18 @@ describe('product roots', () => {
     const listed = new Set(roots.roots.map(root => root.from));
     for (const name of roots.sections) expect(listed.has(`section:${name}`) || name === 'client/plan' || SECTION_HOSTS[name]?.length === 0).toBe(true);
     expect(unresolvedRoots(roots.modules)).toEqual([]);
+  });
+  // HOST-AUDIT (lane f114-pins2): the ruler's client rows are the rows admitClientPlan stands, on every live pin, so a
+  // row a pin's data stands with no plan row (Driftwood r30's page entry, its movers, binding and baked tiles) roots
+  // its hosts. A step the .mjs does not mirror goes red here when a pin turns it on.
+  test('every live pin\'s stood client rows are admitClientPlan\'s', async () => {
+    const pins = (JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8')) as { shards: { slug: string }[] }).shards;
+    const options = (row: Record<string, unknown>) => `${String(row['kind'])}${row['kind'] === 'quest.composition' && row['figures'] !== undefined ? '+figures' : ''}`;
+    for (const { slug } of pins) {
+      const dir = builtFolder(slug), product = await loadHeadlessFolder(dir);
+      const admitted = product.has('client/plan') ? admitClientPlan(product.section('client/plan'), product).features : [];
+      expect(folderClientFeatures(dir).map(options).sort(), slug).toEqual(admitted.map(row => options(row as Record<string, unknown>)).sort());
+    }
   });
   test('an unknown kind or section refuses', () => {
     expect(() => folderRootsFrom({ slug: 'x', sections: ['client/plan'], kinds: ['world.nowhere'] }, plan)).toThrow('unknown client/plan kind world.nowhere');

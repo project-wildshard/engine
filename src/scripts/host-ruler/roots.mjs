@@ -340,10 +340,77 @@ export function folderRoots(dir, plan = clientPlanRoots()) {
   const shard = json(join(dir, 'shard.json'));
   if (!Array.isArray(shard.sections)) throw new Error(`${dir}: shard.json has no sections list`);
   const sections = shard.sections.map((/** @type {any} */ row) => row.name);
-  const planRow = shard.sections.find((/** @type {any} */ row) => row.name === 'client/plan');
-  const kinds = planRow === undefined ? [] : json(join(dir, planRow.path)).features.map((/** @type {any} */ row) => row.kind);
+  const kinds = folderClientFeatures(dir).map(row => /** @type {string} */ (row.kind));
   const slug = typeof shard.identity?.slug === 'string' ? shard.identity.slug : basename(resolve(dir));
   return folderRootsFrom({ slug, sections, kinds }, plan);
+}
+
+/** HOST-AUDIT (lane f114-pins2): a built product's client-plan rows as clientPlan.ts's `admitClientPlan` stands them: the
+ * plan's own rows, then the rows its declared data stands with no plan row naming them, in admitClientPlan's order
+ * (withStandPages, withTablePages, withPageHerd, withHeldRows, withStylePainterly, withMoverViews, withSceneDressing,
+ * withSetBindings, withSceneBaked, then OF38c's owned `combat.targets`). Only the kind and the options OPTIONS reads are
+ * kept faithful. The .mjs cannot import the .ts: test/host-ruler-roots.test.ts checks these kinds against admitClientPlan
+ * on every live pin, so a pin that turns on a step this does not mirror (withMountSession) goes red there.
+ * @param {string} dir @returns {Record<string, unknown>[]} */
+export function folderClientFeatures(dir) {
+  const shard = json(join(dir, 'shard.json'));
+  const rows = Array.isArray(shard.sections) ? shard.sections : [];
+  // A section listed with no file (test/fixtures/host-ruler's hand-made product lists names only) stands nothing.
+  /** @param {string} name @returns {any} */
+  const section = name => { const row = rows.find((/** @type {any} */ value) => value.name === name); return row === undefined || !existsSync(join(dir, row.path)) ? undefined : json(join(dir, row.path)); };
+  const plan = section('client/plan');
+  return plan === undefined ? [] : standClientFeatures(plan.features, section);
+}
+
+/** The stood rows over `features` (see folderClientFeatures). @param {readonly Record<string, any>[]} features
+ * @param {(name: string) => any} section a product section's JSON, or undefined @returns {Record<string, unknown>[]} */
+export function standClientFeatures(features, section) {
+  /** @type {Record<string, any>[]} */
+  const out = [...features];
+  const named = (/** @type {string} */ kind) => out.some(row => row.kind === kind);
+  // withStandPages: a room fight's stand page is its `arena-room.entry` row
+  for (const { stand } of section('combat/encounters')?.encounters ?? [])
+    if (stand !== undefined && (stand.kind === 'arena' || stand.kind === 'open-arena') && stand.page !== undefined)
+      out.push({ kind: 'arena-room.entry', owner: stand.id, ...stand.page.equipment === undefined ? {} : { equipment: stand.page.equipment } });
+  // withTablePages: the quest table's chapter views and entry-carrying pages
+  const quests = section('quests/quests')?.quests;
+  for (const { id, entry } of quests?.chapterViews ?? []) out.push({ kind: 'quest.chapter-view', table: id, ...entry });
+  for (const { id, entry } of (quests?.pages ?? []).filter((/** @type {any} */ row) => row.entry !== undefined)) {
+    const { spawns = [], continuation, world, referenceOwner, ...owners } = entry;
+    out.push({ kind: 'quest.composition', id, table: id, ...owners });
+    if (continuation === true) out.push({ kind: 'quest.continuation', table: id });
+    if (world !== undefined) out.push({ kind: 'quest.world', table: id, ...world });
+    if (referenceOwner === true) out.push({ kind: 'quest.reference', id: owners.reference });
+    for (const spawn of spawns) out.push({ kind: 'quest.spawns', id: spawn.id, spawn: spawn.spawn, quest: id });
+  }
+  // withPageHerd: the camps' page herd is the wildlife row
+  const herd = section('actors/creatures')?.creatures?.herd;
+  if (herd !== undefined) out.push({ kind: 'population.wildlife', ...herd });
+  // withHeldRows: the held cosmetics and the ranged feel stand from their rows
+  const cosmetics = !named('held.cosmetics') && section('held/finishes')?.cosmetics !== undefined;
+  const feel = !named('held.ranged-feel') && (section('combat/items')?.items?.rows ?? []).some((/** @type {any} */ row) => row.kind === 'weapon' && row.equipment?.rangedFeel !== undefined);
+  if (cosmetics) out.push({ kind: 'held.cosmetics' });
+  if (feel) out.push({ kind: 'held.ranged-feel' });
+  // withStylePainterly: a style's painterly preset is the painterly look row
+  const lighting = section('look/look')?.look?.style?.lighting;
+  if (!named('look.painterly') && lighting?.preset === 'painterly') out.push({ kind: 'look.painterly' });
+  // withMoverViews: movers that all name their view are the movers row
+  const movers = section('world/movers')?.movers ?? [];
+  if (movers.length > 0 && movers.some((/** @type {any} */ row) => row.view !== undefined)) out.push({ kind: 'world.movers' });
+  // withSceneDressing, withSetBindings, withSceneBaked
+  const scenes = section('world/scenes');
+  if (!named('world.dressing') && scenes?.dressing !== undefined) out.push({ kind: 'world.dressing' });
+  const bind = out.find(row => row.kind === 'world.sets' && row.bind !== undefined)?.bind;
+  if (bind !== undefined) out.push({ kind: 'world.bind-sets', ...bind });
+  if (scenes?.bakedTiles !== undefined) out.push({ kind: 'world.baked' });
+  // OF38c: held arms with no target list aim by their owners' and creatures' declarations
+  if (named('held.claims.install') && !named('combat.targets')) {
+    const owners = out.filter(row => typeof row.owner === 'string' && (row.kind === 'timed.encounters' || (row.kind === 'arena-room.entry' && typeof row.equipment === 'string')));
+    const species = section('actors/species')?.rows?.species ?? [];
+    const shields = species.some((/** @type {any} */ row) => typeof row.attackable === 'object' && row.attackable !== null && (row.attackable.unless?.length ?? 0) > 0);
+    if (owners.length > 0 || shields) out.push({ kind: 'combat.targets' });
+  }
+  return out;
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {

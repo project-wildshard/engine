@@ -81,7 +81,7 @@
   ],
   "counts": {
     "products.single-shard-server-hosts": 11,
-    "products.single-shard-page-features": 21,
+    "products.single-shard-page-features": 18,
     "products.single-shard-sections": 12,
     "products.single-shard-file-families": 53
   },
