@@ -1,8 +1,11 @@
 // HOST-RULER HR2: a built product's server roots, from the host ids its native-assembly.json declares.
+// oxlint-disable-next-line import/no-nodejs-modules -- Reads the live pins' catalogue and section lists.
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { unresolvedRoots } from '../src/scripts/host-ruler/roots.mjs';
 import { builtFolder } from '../src/test/game/builtFolder';
-import { NATIVE_ASSEMBLY_ROOT, QUEST_TABLE, nativeAssemblyRoots, folderServerRoots, serverRootsFrom, tableQuestHostIds } from '../src/scripts/host-ruler/server-roots.mjs';
+import { ENCOUNTERS, NATIVE_ASSEMBLY_ROOT, QUEST_TABLE, nativeAssemblyRoots, folderServerRoots, serverRootsFrom, standHostIds, tableQuestHostIds } from '../src/scripts/host-ruler/server-roots.mjs';
+import { standHostRows } from '../src/shared/game/shardfile/encounterStands';
 import { tableQuestHosts } from '../src/shared/game/quest/tableServer';
 import { liveSection } from './fixtures/livePin';
 
@@ -101,5 +104,19 @@ describe('product server roots', () => {
     expect(folderServerRoots(builtFolder('driftwood-isle'), table).hosts).toEqual([...ids, 'decisions', 'commands']);
     expect(tableQuestHostIds({ quests: { servers: [{ id: 'server' }] } })).toEqual([]);
     expect(tableQuestHostIds(undefined)).toEqual([]);
+  });
+  // HOST-AUDIT HA18 (lane f114-pins2): Pine r41's encounter rows stand its fights (no server/boss); the ruler reads the
+  // ids the engine does, on every live pin
+  test('encounter stands stand the fight hosts as nativeAssembly.ts does', () => {
+    const pins = (JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8')) as { shards: { slug: string }[] }).shards;
+    for (const { slug } of pins) {
+      const listed = (JSON.parse(readFileSync(`${builtFolder(slug)}/shard.json`, 'utf8')) as { sections: { name: string }[] }).sections.some(row => row.name === ENCOUNTERS);
+      const section = listed ? liveSection(slug, ENCOUNTERS) : undefined;
+      const stood = [...standHostRows((section as { encounters?: Parameters<typeof standHostRows>[0] } | undefined)?.encounters ?? []).values()].flat().map(row => row['host']);
+      expect(standHostIds(section).sort(), slug).toEqual(stood.sort());
+      for (const id of stood) expect(folderServerRoots(builtFolder(slug), table).hosts, slug).toContain(id);
+    }
+    expect(standHostIds(liveSection('pine-hollow', ENCOUNTERS)).length).toBeGreaterThan(0);
+    expect(standHostIds(undefined)).toEqual([]);
   });
 });

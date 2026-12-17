@@ -23,3 +23,5 @@ export function serverRootsFrom(product: { readonly slug: string; readonly hosts
 export declare const QUEST_TABLE: 'quests/quests';
 export function tableQuestHostIds(section: unknown): string[];
 export function folderServerRoots(dir: string, table?: NativeAssemblyRoots): ServerRoots;
+export declare const ENCOUNTERS: 'combat/encounters';
+export function standHostIds(section: unknown): string[];

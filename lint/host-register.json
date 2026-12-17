@@ -80,9 +80,9 @@
     {"key":"src/client/game/looks/forestGround.ts","from":{"source":"pending-users","line":82,"selector":"src/client/game/looks/forestGround.ts"},"reason":"deleted by HOST-AUDIT HA12 (lane ha12): no live, staging or preview head names a forest page ground; Pine r33 places its floor as world/scenes placements"}
   ],
   "counts": {
-    "products.single-shard-server-hosts": 11,
+    "products.single-shard-server-hosts": 10,
     "products.single-shard-page-features": 18,
-    "products.single-shard-sections": 12,
+    "products.single-shard-sections": 13,
     "products.single-shard-file-families": 53
   },
   "rows": [

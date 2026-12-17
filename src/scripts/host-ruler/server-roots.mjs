@@ -297,6 +297,23 @@ export function tableQuestHostIds(section) {
     ...server.kills !== undefined ? ['quest.kill-steps'] : [], 'quest.composition'];
 }
 
+/** HOST-AUDIT HA18 (format 0.120): the encounters section, whose rows' `stand` is each fight's host row. */
+export const ENCOUNTERS = 'combat/encounters';
+/** The host each stand kind stands, as encounterStands.ts's STAND_HOSTS. */
+const STAND_HOSTS = Object.freeze({ arena: 'boss.arena', 'open-arena': 'boss.open-arena', ground: 'boss.ground', patrol: 'encounter.patrol' });
+/** The fight host ids the encounters' stands stand, in row order, as encounterStands.ts's `standHostRows` does
+ * (nativeAssembly.ts stands the boss and patrol families from them). test/host-ruler-server-roots.test.ts checks these
+ * ids against standHostRows on the live pins.
+ * @param {any} section the product's `combat/encounters` section, or undefined @returns {string[]} */
+export function standHostIds(section) {
+  return (section?.encounters ?? []).flatMap((/** @type {any} */ row) => {
+    if (row?.stand === undefined) return [];
+    const host = /** @type {Record<string, string>} */ (STAND_HOSTS)[row.stand.kind];
+    if (host === undefined) throw new Error(`unknown encounter stand kind ${row.stand.kind}`);
+    return [host];
+  });
+}
+
 /** Read a built product dir's native host ids, as the engine's `prepareNativeAssembly` stands them: the rows its
  * `server/native-assembly.json` names (shard.json's `admission.server`, as `folderData.ts` reads it), the rows its host
  * sections hold (shard.json's `sections`), the quest rows its quest table's server frame stands (HA19), the plumbing
@@ -315,7 +332,9 @@ export function folderServerRoots(dir, table = nativeAssemblyRoots()) {
   // HOST-AUDIT HA19: a quest table with a server frame stands the quest family in a `server/quest` section's place
   const questRows = tableQuestHostIds(section(QUEST_TABLE)), quest = section('server/quest') !== undefined || questRows.length > 0;
   if (questRows.length > 0 && section('server/quest') !== undefined) throw new Error(`${dir}: server/quest and the quest table's server frame both stand the quest family`);
-  const rows = [...plan.features, ...HOST_SECTIONS.flatMap(name => section(name)?.hosts ?? []), ...questRows.map(host => ({ host }))];
+  // HOST-AUDIT HA18: an encounter row's stand is its fight host row, in a `server/boss` or `server/patrol` section's place
+  const standRows = standHostIds(section(ENCOUNTERS)).map(host => ({ host }));
+  const rows = [...plan.features, ...HOST_SECTIONS.flatMap(name => section(name)?.hosts ?? []), ...questRows.map(host => ({ host })), ...standRows];
   rows.forEach((/** @type {any} */ feature, /** @type {number} */ i) => { if (typeof feature?.host !== 'string') throw new Error(`${dir}: feature ${i} has no host`); });
   const hosts = rows.map((/** @type {any} */ feature) => feature.host);
   if (quest) for (const host of ['decisions', 'commands']) if (!hosts.includes(host)) hosts.push(host);
