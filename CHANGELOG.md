@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.153 (2026-12-17)
+
+- Release v0.1.153: 12 green commits since v0.1.152.
+- Fight hosts from encounter stands
+- Read the rows the client stands
+- Retire proofs no pin reaches
+- Tests follow Nalati's looks and arms
+
 ## v0.1.152 (2026-12-16)
 
 - Release v0.1.152: 16 green commits since v0.1.151.
