@@ -49,7 +49,7 @@ index b962b2ba431c5ad7bd3b5a6b3ee20601e69fecbd..52324cc3b9d1688c13d47ed430808b08
    'world/tiles': ['src/client/game/shardfile/clientViews.ts#clientTileViews'],
    'world/terrain': ['src/shared/game/shardfile/clientGround.ts#clientGround'],
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index 6e5a75528f54e676080fe460a6cc65f23a5943a0..c064cbae40e0f7d6cdc1e8950b6c93ad238bfd9d 100644
+index b8a5f03cec07c72dae7a5f71803c68f220ce59de..aed68e0fb26447fb15df6c035ce6c3b755f06b1a 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -322,12 +322,12 @@ function productFamilies(product: ShardFolder): FamilyRows {
@@ -69,6 +69,33 @@ index 6e5a75528f54e676080fe460a6cc65f23a5943a0..c064cbae40e0f7d6cdc1e8950b6c93ad
    }
    return families;
  }
+@@ -438,6 +438,17 @@ function withTableRows(product: ShardFolder, features: readonly NativeAssemblyFe
+   for (const row of rows) { const at = out.findIndex(other => rank(other.host) > rank(row.host)); out.splice(at === -1 ? out.length : at, 0, row); }
+   return out;
+ }
++/** HOST-AUDIT D32 (f114-refit): a plan file names no fight host (format 0.121 has none of the four); a product whose
++ *  encounters stand them (a test's folded plan beside its encounters) adds the stands' rows, each at its `HOST_ORDER`
++ *  place, as productFamilies stands them. */
++function withStandRows(product: ShardFolder, features: readonly NativeAssemblyFeature[]): NativeAssemblyFeature[] {
++  const out = [...features];
++  for (const row of [...standHostRows(product.shardfile.encounters).values()].flat()) {
++    if (out.some(other => other.host === row.host)) throw new Error(`${NATIVE_ASSEMBLY_FILE} and the encounters' stands both stand ${row.host}`);
++    const at = out.findIndex(other => rank(other.host) > rank(row.host)); out.splice(at === -1 ? out.length : at, 0, row);
++  }
++  return out;
++}
+ /** HOST-AUDIT D steps: refuse a world that names a deleted host (`DELETED_HOSTS`), by name, before anything is read. */
+ function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): void {
+   const row = features.find(deletedHost);
+@@ -448,7 +459,7 @@ function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): void {
+ async function writtenWorld(product: ShardFolder): Promise<StandingPlan> {
+   const any = product as unknown as AnySectionProduct, file = product.hasFile(NATIVE_ASSEMBLY_FILE);
+   if (file && (any.has(WORLD_SECTION) || HOST_SECTIONS.some(row => any.has(row.name)))) throw new Error(`A native world ships ${NATIVE_ASSEMBLY_FILE} or the server sections, not both (FORMAT-PRUNE FP21)`);
+-  if (file) { const kept = keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE))))); refuseDeletedHosts(kept.features); return { ...kept, features: withTableRows(product, kept.features) }; }
++  if (file) { const kept = keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE))))); refuseDeletedHosts(kept.features); return { ...kept, features: withStandRows(product, withTableRows(product, kept.features)) }; }
+   const { version, ...world } = any.section(WORLD_SECTION) as { readonly version?: unknown } & Readonly<Record<string, unknown>>;
+   if (version !== 1) throw new Error(`${WORLD_SECTION} needs version 1`);
+   const plan = parseWrittenPlan({ kind: 'native-assembly', ...world, features: [] });
 diff --git a/src/server/game/shardfile/nativeAssemblyHosts.ts b/src/server/game/shardfile/nativeAssemblyHosts.ts
 index 270ad4d4c0f3b0028898d8a822a3c960ab3d8693..72b5f46ed5e832ebf05cbb16ec4eb299559f69b4 100644
 --- a/src/server/game/shardfile/nativeAssemblyHosts.ts
@@ -199,6 +226,38 @@ index bf32541511935aa8cadd10fba6cc8cbe5cfa462c..cd5afa71930c8ad6f852eba378612820
  const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns', 'quest.continuation', 'quest.world', 'quest.reference']);
  /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
  export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }
+diff --git a/src/test/game/shippedPlan.ts b/src/test/game/shippedPlan.ts
+index e1e27a7456c16be3d4607975967f4612ac3a80f0..b4024ad11abfe6f69ae5158d7dcfef13c56e810f 100644
+--- a/src/test/game/shippedPlan.ts
++++ b/src/test/game/shippedPlan.ts
+@@ -4,6 +4,7 @@
+ import { NATIVE_ASSEMBLY_FILE, type NativeAssemblyPlan } from '@wildshard/format/nativeAssembly';
+ import { standingHosts } from '../../server/game/shardfile/nativeAssembly';
+ import { isPlanFeature } from '../../server/game/shardfile/nativeAssemblyHosts';
++import { STAND_HOSTS } from '../../shared/game/shardfile/encounterStands';
+ import type { ShardFolder } from '../../shared/game/shardfile/shardFolder';
+ 
+ const WORLD = 'server/world';
+@@ -11,6 +12,8 @@ const WORLD = 'server/world';
+ const FAMILIES: ReadonlySet<string> = new Set(['server/quest', 'server/boss', 'server/patrol']);
+ interface Sections { has(name: string): boolean; section(name: string): unknown }
+ const sections = (product: ShardFolder): Sections => product as unknown as Sections;
++/** D32: the fight hosts an encounter row's stand holds; no plan file names them. */
++const STANDS: ReadonlySet<string> = new Set(Object.values(STAND_HOSTS));
+ 
+ /** True while a pinned product still ships `server/native-assembly.json` (a writer before FP16b, FP16c and FP16f). */
+ export function shipsPlanFile(product: ShardFolder): boolean { return product.hasFile(NATIVE_ASSEMBLY_FILE); }
+@@ -43,7 +46,8 @@ export async function foldedPlan(product: ShardFolder): Promise<{ readonly produ
+   const folds = [...FAMILIES].some(name => sections(product).has(name));
+   if (shipsPlanFile(product) && !folds) return { product, plan: await shippedPlan(product) };
+   // HOST-AUDIT HA19 (lane deletes-22, f114-refit): the quest table's rows stay out of the plan file (no kept plan file
+-  // names a quest host); the folded product keeps its quest table, which stands them again
+-  const plan: NativeAssemblyPlan = { ...await shippedPlan(product), features: (await standingHosts(product)).filter(isPlanFeature).filter(row => !row.host.startsWith('quest.')) };
++  // names a quest host); the folded product keeps its quest table, which stands them again. D32 (f114-refit): so do the
++  // fight hosts its encounters' stands hold
++  const plan: NativeAssemblyPlan = { ...await shippedPlan(product), features: (await standingHosts(product)).filter(isPlanFeature).filter(row => !row.host.startsWith('quest.') && !STANDS.has(row.host)) };
+   return { plan, product: withPlanFile(product, plan) };
+ }
 diff --git a/test/arena-entry-brain.test.ts b/test/arena-entry-brain.test.ts
 index 4e768806f4d6bfd423711785c2b1c51edf6836ff..8cd619f52685ffd2871dc835ad472d35a79d0657 100644
 --- a/test/arena-entry-brain.test.ts

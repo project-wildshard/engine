@@ -129,7 +129,7 @@ index 71d8a5f170cbb00c023061d9d645c8f0ac1cc814..53e2f3447423b6688a21bb2c0cc18472
 +  expect(populationFieldFile(product(null))).toBeUndefined();
  });
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index 0d8beb59ab552dc23168ef1e622ca2f2ae289cf8..e45f5e6c18a35d8969a7e50ca769a38a723fae32 100644
+index 4123697208a3d1f50ee18b32aae961c8b1240893..a5b4d52b0773f46cd19a7257bfa404fefc63f93f 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -472,9 +472,9 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp

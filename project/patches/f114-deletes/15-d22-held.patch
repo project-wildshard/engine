@@ -75,7 +75,7 @@ index 803c56b1a914c85ac0c16741c48ed6eb8c22b60b..41624221fae93546e3a6eddfbf7aed79
    'combat/items': ['src/shared/game/shardfile/items.ts#installDeclaredItems'],
    'combat/encounters': ['src/server/game/shard/simulation.ts#createShardfileSim'],
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index e45f5e6c18a35d8969a7e50ca769a38a723fae32..b6a279060c296ab6747cb7321c176a3725c9b717 100644
+index a5b4d52b0773f46cd19a7257bfa404fefc63f93f..d45c60560c9c8204c95e51dfd35a885f263749c5 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -20,7 +20,6 @@ import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepare

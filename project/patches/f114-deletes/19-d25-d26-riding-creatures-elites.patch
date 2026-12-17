@@ -976,7 +976,7 @@ index 967977ab85a2799108d85ce450d20950e0428973..2854f9764218ddd6413949955a7e402c
  /** A painted world's grass rows, read structurally (`look.painted` and look/post.json's `painted` are the same row). */
  type PaintedGrass = { readonly painted?: { readonly grass?: { readonly rows?: unknown } } } | undefined;
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index b6a279060c296ab6747cb7321c176a3725c9b717..a321fc30b3385b608e5a6b7f5c4218e8d2acc84b 100644
+index d45c60560c9c8204c95e51dfd35a885f263749c5..263fc892f149e4a4bc9bd3b54ec5f52305a9cab1 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -16,10 +16,9 @@ import { NativePopulationField } from '../population/environment';

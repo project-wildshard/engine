@@ -12,7 +12,7 @@ index 8548e33f40395e266229bb85e2b0d38043eb6416..304c2b2dc5f2384ac914923021d29ec7
  const Row = v.object({ id: v.string(), label: v.string(), r: finite, x: v.optional(finite), z: v.optional(finite),
    at: v.optional(v.object({ poi: v.string(), x: finite, z: finite })) });
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index a321fc30b3385b608e5a6b7f5c4218e8d2acc84b..6e5a75528f54e676080fe460a6cc65f23a5943a0 100644
+index 263fc892f149e4a4bc9bd3b54ec5f52305a9cab1..b8a5f03cec07c72dae7a5f71803c68f220ce59de 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -3,7 +3,7 @@ import { eliteFeatureOf } from '@wildshard/format/eliteFeature';

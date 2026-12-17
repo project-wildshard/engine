@@ -642,7 +642,7 @@ index aa894c8846e767d8bbe8e1c35636662bbecda42e..db21d53e163f2b5cd148dd9678df8c86
  
  const presents = (effect: QuestStepEffect): boolean => effect.kind === 'toast' || effect.kind === 'sting' || effect.kind === 'reading';
 diff --git a/src/server/game/shardfile/nativeAssembly.ts b/src/server/game/shardfile/nativeAssembly.ts
-index 7ad6eb56ce9d4ac54208d60c7b9946fffa6d1494..0d8beb59ab552dc23168ef1e622ca2f2ae289cf8 100644
+index 4e2288c72f2313b5639eae6db6cf789ebfabd6b6..4123697208a3d1f50ee18b32aae961c8b1240893 100644
 --- a/src/server/game/shardfile/nativeAssembly.ts
 +++ b/src/server/game/shardfile/nativeAssembly.ts
 @@ -238,7 +238,6 @@ function sectionPopulation(product: ShardFolder, features: readonly NativeAssemb
