@@ -1151,6 +1151,7 @@
     "./scripts/check-shards.mjs": "./src/scripts/check-shards.mjs",
     "./scripts/shards.mjs": "./src/scripts/shards.mjs",
     "./scripts/parity/canvas-bytes.mjs": "./src/scripts/parity/canvas-bytes.mjs",
+    "./scripts/boot-memory-peak.mjs": "./src/scripts/boot-memory-peak.mjs",
     "./scripts/proof-state.mjs": "./src/scripts/proof-state.mjs",
     "./scripts/model-spin-recording.mjs": "./src/scripts/model-spin-recording.mjs",
     "./scripts/progress-recording.mjs": "./src/scripts/progress-recording.mjs",
