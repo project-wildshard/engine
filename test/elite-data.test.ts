@@ -15,7 +15,7 @@ import { keyedSkyDaySpec } from '../src/shared/game/looks/keyedSkyClock';
 import { eliteStream } from '../src/shared/game/quest/eliteStreams';
 import PINE_SKY from './fixtures/engine-lift/forest-sky.json' with { type: 'json' };
 import { pineElites as data,pinePin } from './fixtures/engine-lift/pins';
-import { pineDeclaredSpecies } from './fixtures/engine-lift/pineDeclaredSpecies';
+import { pineDeclaredSpecies } from './fixtures/engine-lift/declaredSpecies';
 import { productEliteBrains } from '../src/server/game/elites/eliteBrain';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 

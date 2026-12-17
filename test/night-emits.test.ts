@@ -13,7 +13,7 @@ import { Rng } from '@wildshard/format/seededRng';
 import type { AnimalSim } from '../src/shared/engine/entities/AnimalSim';
 import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { pineNightBytes as PINE_NIGHT_MODULE,pineNight as rawNight } from './fixtures/engine-lift/pins';
-import { pineDeclaredSpecies } from './fixtures/engine-lift/pineDeclaredSpecies';
+import { pineDeclaredSpecies } from './fixtures/engine-lift/declaredSpecies';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 const moduleBytes=Uint8Array.from(PINE_NIGHT_MODULE);

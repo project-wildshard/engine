@@ -19,7 +19,7 @@ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { flatPopulationEnvironment } from './fixtures/population-environment';
 import PINE_SKY from './fixtures/engine-lift/forest-sky.json' with { type: 'json' };
 import { pinePin } from './fixtures/engine-lift/pins';
-import { pineDeclaredSpecies } from './fixtures/engine-lift/pineDeclaredSpecies';
+import { pineDeclaredSpecies } from './fixtures/engine-lift/declaredSpecies';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 const FILE = 'actors/elites.json';
