@@ -13,6 +13,11 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.156 (2026-12-18)
+
+- Nalati r33 pinned: its night and elites ride the night patrol's page, not the plan.
+- The night and elite installers read the patrol stand's page (HOST-AUDIT HA18).
+
 ## v0.1.155 (2026-12-18)
 
 - Engine reads shard-format 0.122.3: one in-place repair, HA29's spawn posts, so proof-stranger r3 cooks.
