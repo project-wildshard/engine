@@ -1,5 +1,5 @@
-// HOST-AUDIT HA18 (lane f114): the Titan room's helpers, shared by open-arena-brain-room.test.ts (the two fights)
-// and open-arena-brain-save.test.ts (the save and reopen), split so each file fits CI's per-file budget.
+// HOST-AUDIT HA18 (lane f114): the Titan room's helpers, shared by four files of one fight each (room, two, save,
+// save-riders), so each fits CI's 60 s per-file budget (hosted runners take ~6x this MacBook's time).
 import { expect } from 'vitest';
 import { Vector3 } from 'three';
 import { heldArmsOf } from '../../src/server/game/weapons/nativeHeld';
@@ -146,14 +146,28 @@ export async function titanData(): Promise<ArenaScriptData> {
   return readArenaScriptData(product, { fight: TITAN_FIGHT, geometry: GEOMETRY });
 }
 
-/** The pilot to `at` fight ticks, the world saved and opened again from the save, then on to `end`. */
-export async function resumed(data: ArenaScriptData, at: number, end: number): Promise<string[]> {
-  const out: string[] = [], first = await side(data), held = { blade: false };
-  let saved: ReturnType<typeof snapshotSimHostBytes>;
-  try { pilot(first, at, out, held); saved = snapshotSimHostBytes(first.live.host); } finally { first.live.dispose(); }
-  const second = await side(data, saved);
+/** HOST-AUDIT HA18 (lane f114): one pilot saves the world at `at` fight ticks (or, for 'riders', 120 ticks into the
+ *  riders' phase) and plays on `window` ticks as the unbroken run; a world opened from that save plays the same `window`.
+ *  Taking the save only reads the world, so the saving run is the unbroken one: CI runs two fights here, not three. */
+export async function savedAndReopened(data: ArenaScriptData, at: number | 'riders', window: number): Promise<{ readonly unbroken: readonly string[]; readonly reopened: readonly string[] }> {
+  const unbroken: string[] = [], first = await side(data), held = { blade: false };
+  let saved: ReturnType<typeof snapshotSimHostBytes>, from: number, prefix: string[], heldAtSave: { blade: boolean };
+  try {
+    if (at === 'riders') {
+      pilot(first, 0, unbroken, held);
+      let ticks = 0, seen = -1;
+      const riding = (): boolean => first.phase() === 1 && [...first.live.host.entities.values()].some(body => body.alive && body.kind === 'ghost-rider');
+      from = fightOn(first, 4500, unbroken, 0, held, () => { ticks++; if (seen < 0 && riding()) seen = ticks; return seen >= 0 && ticks - seen >= 120; });
+    } else { pilot(first, at, unbroken, held); from = at; }
+    saved = snapshotSimHostBytes(first.live.host); prefix = [...unbroken]; heldAtSave = { ...held };
+    fightOn(first, window, unbroken, from, held);
+  } finally { first.live.dispose(); }
+  const second = await side(data, saved), reopened = [...prefix];
   // the words the opening says (the standing looks, again for a page that joins) are the opening's
   shardRows(second.live.host).calls.splice(0);
-  try { fightOn(second, end - at, out, at, held); } finally { second.live.dispose(); }
-  return out;
+  try { fightOn(second, window, reopened, from, heldAtSave); } finally { second.live.dispose(); }
+  return { unbroken, reopened };
 }
+
+/** The page's words keep their own cadence outside the continuation, so a reopened world's lines are compared unworded. */
+export const unworded = (rows: readonly string[]): string[] => rows.map(row => row.slice(0, row.lastIndexOf(' v')));
