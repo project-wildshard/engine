@@ -22,7 +22,8 @@ function counted(): {readonly migrations: readonly FormatMigration[]; readonly r
   let runs = 0;
   const step: FormatMigration = {id: 'cm1-test-count', to: SHARDFILE_VERSION, touches: 'data', affects: [],
     apply: () => { runs++; }, repairs: () => { runs++; return false; }};
-  return {migrations: [...FORMAT_MIGRATIONS, step], runs: () => runs};
+  // Alone: the registry's HA29 repair (format 0.122.3) would mend the made-up product first and add a sweep.
+  return {migrations: [step], runs: () => runs};
 }
 const check: CookJobPorts['check'] = (shard, assets, sections) => checkShardfile(shard, assets, {sections});
 const ports = (extra: Partial<CookJobPorts>): CookJobPorts => ({check, wireBytes: (_url, bytes) => bytes.length, now: () => 0, ...extra});

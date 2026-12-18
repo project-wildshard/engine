@@ -3,7 +3,7 @@ import {join} from 'node:path';
 // oxlint-disable-next-line import/no-nodejs-modules -- A chain mismatch must leave no output directory.
 import {existsSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/format/formatMigrations';
+import {type FormatMigration} from '@wildshard/format/formatMigrations';
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import {cookProvenance, provenanceRefusal} from '../src/cook/game/cookProvenance';
@@ -113,11 +113,12 @@ describe('the cook provenance', () => {
   it('runs the chain once per cook, for a refused raw and for a valid one', async () => {
     // Format 0.122.0 ships an empty chain, and a test step that takes the made-up old product (0.1.0.1, legacy layout)
     // to a later format now meets the envelope changes no step makes. So the counting step sits at the product's own
-    // format: each run asks its `repairs` once, and a refused raw's second run would ask it twice.
+    // format: each run asks its `repairs` once, and a refused raw's second run would ask it twice. It runs alone: the
+    // registry's HA29 repair (0.122.3) sits at 0.1.0.6, past it.
     let asks = 0;
     const counting: FormatMigration = {id: 'cm6-test-count', to: '0.1.0.1', touches: 'data', affects: [],
       apply: () => { throw new Error('the counting step never applies'); }, repairs: () => { asks++; return false; }};
-    const ports: CookJobPorts = {migrations: [...FORMAT_MIGRATIONS, counting],
+    const ports: CookJobPorts = {migrations: [counting],
       check: (shard, assets, sections) => checkShardfile(shard, assets, {sections}), wireBytes: () => 0, now: () => 0};
     const refused = await runCookJob(h.real, join(h.scratch, 'cm6-refused'), ports);
     expect(refused.provenance).toBeDefined();

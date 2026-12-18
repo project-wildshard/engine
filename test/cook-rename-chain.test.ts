@@ -10,7 +10,7 @@ import {readdirSync, readFileSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- Output trees compare by relative path.
 import {join, relative} from 'node:path';
 import {describe, expect, it} from 'vitest';
-import {FORMAT_MIGRATIONS, type FormatMigration, type MigratingShard} from '@wildshard/format/formatMigrations';
+import {type FormatMigration, type MigratingShard} from '@wildshard/format/formatMigrations';
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import {validationSourceBytes} from '@wildshard/format/validationReceipt';
@@ -37,7 +37,8 @@ const renameStep: FormatMigration = {
   apply: (shard: MigratingShard): void => { for (const value of [...shard.sections.values(), ...shard.mounts.values()]) renamed(value, OLD, NEW); },
   repairs: carriesOld,
 };
-const chain = [...FORMAT_MIGRATIONS, renameStep];
+// The registry's own HA29 repair (format 0.122.3) sits at 0.1.0.6, past this step, so the chain is the step alone.
+const chain = [renameStep];
 
 /** The original with its quest section's text edited by `edit`, its index row re-hashed so it still passes its own inventory. */
 function edited(real: Uint8Array, edit: (text: string) => string): Uint8Array {
@@ -101,8 +102,8 @@ describe('a renameKind step through the cook (FE9d)', () => {
   }, 120_000);
 
   it('cooks the renamed copy byte for byte as the original with today\'s name', async () => {
-    // The original as today's format writes it: the registry's own chain, so the cook takes it as it is.
-    const today = writeTar(migrateShardfile(readTar(withRegion(h.real)), {hash: hashOf}).files);
+    // The original as today's format writes it, through the same chain as the cooks, so the cook takes it as it is.
+    const today = writeTar(migrateShardfile(readTar(withRegion(h.real)), {hash: hashOf, migrations: chain}).files);
     const version = {shardVersion: '1.2.3-rc.1'};
     const plain = await runCookJob(today, join(h.scratch, 'plain'), {...ports(chain), ...version});
     expect(JSON.parse(readFileSync(join(h.scratch, 'plain/client', plain.header, '..', 'cook.json'), 'utf8'))).toMatchObject(version);
