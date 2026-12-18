@@ -33,16 +33,18 @@ export const BOT = 'bot:2';
 /** One room resident and what a tick's line reads of its arena. */
 export interface Side { readonly live: NativeHeadlessResident; readonly state: () => string; readonly phase: () => number; readonly focus: () => Vector3; readonly hp: () => number; readonly tied: () => boolean; readonly storm: () => boolean;
   readonly toasts: () => readonly string[]; readonly feeds: () => readonly string[]; readonly field: () => CellField; readonly whirls: () => string; readonly records: () => ChapterRecords;
-  readonly reward: () => Vector3 | null; readonly row: string; readonly bot: boolean; readonly centre: { x: number; z: number }; readonly cairn: { x: number; z: number } }
+  readonly reward: () => Vector3 | null; readonly row: string; readonly bot: boolean; readonly centre: { x: number; z: number }; readonly cairn: { x: number; z: number };
+  readonly ring: number; readonly still: boolean }
 
-export async function side(data: ArenaScriptData, saved?: ReturnType<typeof snapshotSimHostBytes>, bot = false): Promise<Side> {
+/** `still`: from the fight's first tick the creatures beyond the ring hold where they stand (lane f114-tail). */
+export async function side(data: ArenaScriptData, saved?: ReturnType<typeof snapshotSimHostBytes>, bot = false, still = false): Promise<Side> {
   const live = await open('nalati-grasslands', saved);
   const host = live.host, centre = data.arena.center, cairn = data.arena.anchor, row = `encounter:${data.definition.id}`;
   const owner = openArenaBrainOf(host); if (owner === undefined) throw new Error('No brain arena');
   return { live, state: () => owner.encounter.boss.state, phase: () => owner.encounter.boss.phase, focus: () => owner.focus(new Vector3()), hp: () => owner.encounter.fight.script.hpFrac,
     tied: () => owner.column('life.tied') === 1, storm: owner.storm, toasts: () => owner.toasts, feeds: () => owner.feeds, field: () => owner.field, records: () => owner.records,
     reward: owner.rewardPoint, whirls: () => `${owner.movers.drawn.map(d => `${d.k},${d.shown},${d.x},${d.y},${d.z}`).join(';')}|${JSON.stringify(owner.movers.snapshot().laws)}`,
-    row, bot, centre, cairn };
+    row, bot, centre, cairn, ring: data.place.arenaRadius, still };
 }
 
 /** A tick's line: the boss, every player and their mount, the riders, the stream, the fire's cells, the whirls, the
@@ -96,6 +98,7 @@ function fightOn(s: Side, ticks: number, out: string[], from = 0, held = { blade
   host.combat.playerRules(host.scope, { bossGod: true });
   let tick = from;
   for (; tick < from + ticks && !until(); tick++) {
+    if (s.still) holdBeyond(s);
     if (tick % 900 === 0) heldArmsOf(host)?.of(player).refill();
     const rider = s.phase() === 1 ? [...host.entities.values()].find(body => body.alive && body.kind === 'ghost-rider') : undefined;
     const target = rider?.position.clone() ?? s.focus(), p = player.position;
@@ -111,6 +114,14 @@ function fightOn(s: Side, ticks: number, out: string[], from = 0, held = { blade
     out.push(line(s, `fight ${tick}`));
   }
   return tick;
+}
+
+/** HOST-AUDIT HA18 (lane f114-tail): the herds beyond the ring (the nearest stand ~93 m from its centre, the ring is
+ *  68 m) hold where they stand, each tick so one that wanders out holds too: the gridServer's `still`. They take half a
+ *  tick's time and none of the fight's, so a file whose point is a second player fits CI's budget; the room file fights
+ *  among them. */
+function holdBeyond(s: Side): void {
+  for (const body of s.live.host.entities.values()) if (Math.hypot(body.position.x - s.centre.x, body.position.z - s.centre.z) > s.ring * 1.25) body.harnessHold = true;
 }
 
 /** On from `from` to the heart's fall, then to its reward: the pilot stands by it, takes it, and the world settles. */
