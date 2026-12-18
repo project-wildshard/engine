@@ -46,7 +46,7 @@ interface PageRow { readonly id: string; readonly entry?: PageEntry }
 // HOST-AUDIT HA18 (D32): a room fight's entry row, and a patrol's night and elites, come in from their
 // stands (`withStandPages`), as the engine's own rows
 type PageInputRow = ClientFeatureRow | StandPageRow;
-const STAND_KINDS: ReadonlySet<string> = new Set<StandPageRow['kind']>(['arena-room.entry', 'timed.encounters', 'elite.construct', 'elite.entry']);
+const STAND_KINDS: ReadonlySet<string> = new Set<StandPageRow['kind']>(['arena-room.entry', 'patrol.page', 'patrol.elites', 'patrol.elites.entry']);
 function allPlanned(rows: readonly PageInputRow[]): rows is readonly (PlannedFeatureRow | StandPageRow)[] {
   return !rows.some(row => !STAND_KINDS.has(row.kind) && namesDerivedPageRow(row as ClientFeatureRow));
 }

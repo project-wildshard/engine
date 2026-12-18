@@ -135,9 +135,9 @@ export interface PatrolViewActor extends TargetAnimal { readonly entityId: strin
 /** A rider's drawn state: its scope, its looks' fades and the bone its figure rides. */
 interface RiderView { readonly scope: Scope; readonly fades: { value: number }[]; readonly bone: THREE.Object3D }
 const seat = new THREE.Vector3(), back = new THREE.Vector3(), aimed = new THREE.Vector3();
-const standsNoRider = 'On the wire a server rides the night: a page stands, lines up or dissolves no rider';
 
-/** One native patrol roster drawn from the server's rows (final-sweep: the page's own law, PatrolLaw, is gone). */
+/** One native patrol roster drawn from the server's rows (final-sweep: the page's own law, PatrolLaw, is gone; lane
+ *  last-names: so are its spawn verbs, as the server's patrol stands, lines up and dissolves every rider). */
 export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
   readonly arrows: Projectiles;
   private readonly rows: PatrolViewRows;
@@ -164,12 +164,6 @@ export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
     const rows = this.patrolRows.actors; if (rows === undefined) throw new Error('Missing patrol actor rows');
     roster.factory.model(rows.kind, rows.variant);
   }
-  /** Refused: on the wire the server's patrol stands its riders. */
-  spawnRider(_at: { readonly x: number; readonly z: number; readonly yaw: number; readonly variant?: string; readonly quiet?: boolean }): A | null { throw new Error(standsNoRider); }
-  /** Refused: on the wire the server's patrol lines its riders up. */
-  spawnLine(_at: { readonly count?: number; readonly captain?: boolean; readonly at?: number } = {}): A[] { throw new Error(standsNoRider); }
-  /** Refused: on the wire the server's patrol dissolves its riders. */
-  dissolve(_actor: A): void { throw new Error(standsNoRider); }
   /** On the wire a server rides the night, and a page dresses each row's body once: a rider grown past its kind is a quiet
    *  one. Its gallop's trail is only a look, so it stays this page's, on a body still up. */
   showRows(kind: string, bodies: readonly (A & { readonly rowDriven?: boolean })[], dt: number, cues: Pick<CueDirector, 'cue'>): void {

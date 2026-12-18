@@ -2,36 +2,6 @@
   "version": 1,
   "modules": {},
   "constants": {
-    "eliteEntry": {
-      "kind": "elite.construct",
-      "owner": "nalati.elites",
-      "file": "sim/headless-assembly.json",
-      "admission": "actors/wildlife.json",
-      "fight": "nalati.qara-charge",
-      "models": "nalati.trophies",
-      "program": "elite.rules",
-      "weather": "nalati.weather",
-      "night": "nalati.night",
-      "ledges": {
-        "part": "crags",
-        "anchor": "ledges"
-      }
-    },
-    "timedEntry": {
-      "kind": "timed.encounters",
-      "owner": "nalati.night",
-      "file": "combat/timed-encounters.json",
-      "draws": "shapes",
-      "species": "nalati.species",
-      "guest": "balbal",
-      "weather": "nalati.weather",
-      "sites": "balbals",
-      "figures": {
-        "rider": "ghost-rider",
-        "captain": "ghost-captain",
-        "storm": "rider"
-      }
-    },
     "nativeTaming": {
       "step": "nalati.taming",
       "herds": "nalati.herds",

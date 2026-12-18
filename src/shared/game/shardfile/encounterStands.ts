@@ -31,17 +31,17 @@ export function standHostRows(encounters: StandRows): ReadonlyMap<'server/boss' 
 }
 
 /** The page rows the stands hold, in the rows' order: a room fight's `arena-room.entry` (`page`), and a patrol's
- *  `timed.encounters` (`page`, its rows' file the stand's `rows`) with its elites' `elite.construct` and `elite.entry`
- *  (`page.elites`, over the page's night and weather; HOST-AUDIT HA18). */
+ *  `patrol.page` (`page`, its rows' file the stand's `rows`) with its `patrol.elites` and `patrol.elites.entry`
+ *  (`page.elites`, over the page's night and weather; HOST-AUDIT HA18, lane last-names: keyed by the stand's own names). */
 export function standPageRows(encounters: StandRows): readonly StandPageRow[] {
   return encounters.flatMap(({ stand }): StandPageRow[] => {
     if (stand === undefined || stand.kind === 'ground' || stand.page === undefined) return [];
     if (stand.kind === 'patrol') {
-      const { elites, ...page } = stand.page, night: StandPageRow = { kind: 'timed.encounters', ...page, file: stand.rows };
+      const { elites, ...page } = stand.page, night: StandPageRow = { kind: 'patrol.page', ...page, file: stand.rows };
       if (elites === undefined) return [night];
-      const { owner, rows, admission, models, program, ledges, adventure, body, rock, taming } = elites;
-      return [night, { kind: 'elite.construct', owner, rows, admission, models, program, weather: page.weather, night: page.owner, ledges },
-        { kind: 'elite.entry', owner, adventure, body, rock, ...taming === undefined ? {} : { taming } }];
+      const { owner, rows, admission, models, program, ledges, adventure, body, taming } = elites;
+      return [night, { kind: 'patrol.elites', owner, rows, admission, models, program, weather: page.weather, night: page.owner, ledges },
+        { kind: 'patrol.elites.entry', owner, adventure, body, ...taming === undefined ? {} : { taming } }];
     }
     const { claims, reward, publish, equipment } = stand.page;
     return [{ kind: 'arena-room.entry', owner: stand.id, claims, reward, publish, ...equipment === undefined ? {} : { equipment } }];

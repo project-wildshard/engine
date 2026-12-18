@@ -98,9 +98,8 @@ test('final-sweep: a page flies the server\'s arrows and stands, lines up or dis
   expect(watch.target(new Vector3(0, 1.5, -5), new Vector3(0, 0, 1), 50, null)).toBeNull();
   expect(watch.target(new Vector3(0, 1.5, -5), new Vector3(0, 0, 1), 50, own)).toBe(own);
   expect(watch.killsTonight).toBe(0);
-  expect(() => watch.spawnRider({ x: 0, z: 0, yaw: 0 })).toThrow('a page stands, lines up or dissolves no rider');
-  expect(() => watch.spawnLine({ at: 0 })).toThrow('a page stands, lines up or dissolves no rider');
-  expect(() => { watch.dissolve(up); }).toThrow('a page stands, lines up or dissolves no rider');
+  // lane last-names: the view has no spawn verbs at all
+  for (const verb of ['spawnRider', 'spawnLine', 'dissolve']) expect(verb in watch).toBe(false);
 });
 
 test('view rows refuse a look without its figure', () => {

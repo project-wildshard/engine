@@ -5,7 +5,6 @@ import { parseEliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
 import type { ReturnProgram } from '../../shared/game/population/returnProgram';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import type { PouncerLedge } from '@wildshard/engine/ai/stalker';
-import type { PatrolEncounterView } from './boss/encounterView';
 import type { HerdBrain } from '@wildshard/engine/ai/herd';
 import type { PackBrain } from '@wildshard/engine/ai/pack';
 import type { AdventurePersistence } from '../../shared/game/quest/persistence';
@@ -168,7 +167,7 @@ export class Elites {
       || Object.keys(rows.presentation).length !== rows.entry.entries.length || rows.entry.entries.some(row => !Object.hasOwn(rows.presentation, row.id))) throw new Error('Foreign declared elite entry owner');
     const contacts=owners.contacts??new StrikeRunner();
     preflightEliteEffectServices(rows.actions, { game, player, animals, environment: owners.environment, hud: entered.hud, audio: entered.audio,
-      persistence: owners.persistence, contacts, patrol: owners.patrol, wildlife: owners.wildlife });
+      persistence: owners.persistence, contacts, wildlife: owners.wildlife });
     const selected = owners.controllers === undefined ? rows.borrowed.map(row => {
       const model = models.get(row.def.id);
       if (model === undefined) throw new Error('Missing declared borrowed elite model');
@@ -183,7 +182,7 @@ export class Elites {
       scope: entered.scope, self: { group: rows.entry.id, slot: 0, identity: '', actor: null }, player, observed: emptyActors, t: 0, dt: 0,
       environment: owners.environment, clock: owners.clock, weather: owners.weather } }));
     const loans: EliteEntryLoans<BorrowedElite> = { construction, entered: entered.scope, ui: { id: rows.entry.ui,
-      services: { game, player, lifecycle: this, bar: this.bar, ledges: owners.ledges, rock: owners.rock } },
+      services: { game, player, lifecycle: this, bar: this.bar, ledges: owners.ledges } },
       profiles: rows.profiles, bodies: rows.entry.entries.some(row => row.controller.kind !== 'borrowed') ? [{ id: owners.body, manager: animals }] : [], models: [...new Set(rows.entry.entries.flatMap(row => row.controller.kind === 'borrowed' ? [] : [row.controller.model]))].map(id => { const object = models.get(id); if (object === undefined) throw new Error('Missing elite model loan'); return { id, object }; }), observations,
       programs: [{ id: program.id, owner: program.scope, program: program.value }], controllers: controllers.map(controller => ({ id: controller.def.id, controller })), actions: rows.actions };
     if (this.host.renderer !== undefined && this.host.renderer !== game.renderer) throw new Error('Foreign elite presentation renderer');
@@ -195,7 +194,7 @@ export class Elites {
     }
     const outputs: ElitePageOutputLoans = { construction, entered: entered.scope, game,
       controllers: entry.scripts.map(owner => owner instanceof NativeEliteController ? { kind: 'keeper', owner } : { kind: 'external', owner }),
-      patrol: owners.patrol, wildlife: owners.wildlife, animals, environment: owners.environment, player,
+      wildlife: owners.wildlife, animals, environment: owners.environment, player,
       hud: entered.hud, audio: entered.audio, persistence: owners.persistence, contacts,
       strikes: rows.strikes, fallbackStrike: rows.fallbackStrike };
     this.bindEnteredPresentation(entered, rows.presentation, { actions: rows.actions, loans: outputs });
@@ -344,8 +343,8 @@ export interface EliteDeclaredEntryOwners {
   readonly controllers?: readonly BorrowedElite[];
   readonly environment: EliteAir;
   readonly clock: DayCycleClock; readonly weather: { readonly stormActive: boolean };
-  readonly ledges: readonly PouncerLedge[]; readonly rock: { readonly x: number; readonly z: number; readonly top: number };
-  readonly patrol: PatrolEncounterView | null; readonly wildlife: EliteWildlife | null;
+  readonly ledges: readonly PouncerLedge[];
+  readonly wildlife: EliteWildlife | null;
   readonly persistence: AdventurePersistence; readonly contacts?: StrikeRunner;
 }
 /** Existing entered owners lent to the effect application. None is authored
@@ -355,7 +354,7 @@ type EliteAir = V2EnvironmentColumns & { readonly onKnockdown: (x: number, z: nu
 export interface ElitePageOutputLoans {
   readonly construction: Scope; readonly entered: Scope; readonly game: Game;
   readonly controllers: readonly EliteOutputController[];
-  readonly patrol: PatrolEncounterView | null; readonly wildlife: EliteWildlife | null;
+  readonly wildlife: EliteWildlife | null;
   readonly animals: RowBodiesView; readonly environment: EliteAir;
   readonly player: Player; readonly hud: HUD; readonly audio: Audio;
   readonly persistence: AdventurePersistence; readonly contacts: StrikeRunner;
@@ -364,8 +363,11 @@ export interface ElitePageOutputLoans {
 }
 /** Admit every effect sink before engine construction; optional absent native
  * services retain the original no-result semantics. No body/UI allocation. */
+/** On the wire a server rides the night (patrolNative, captainNative): a page's elite output stands, lines up or
+ *  dissolves no rider. */
+const PAGE_STANDS_NO_RIDER = 'On the wire a server rides the night: a page stands, lines up or dissolves no rider';
 function preflightEliteEffectServices(actions: readonly EliteOutputAction[],
-  loans: Pick<ElitePageOutputLoans, 'game' | 'player' | 'animals' | 'environment' | 'hud' | 'audio' | 'persistence' | 'contacts' | 'patrol' | 'wildlife'>): void {
+  loans: Pick<ElitePageOutputLoans, 'game' | 'player' | 'animals' | 'environment' | 'hud' | 'audio' | 'persistence' | 'contacts' | 'wildlife'>): void {
   if (loans.game.app !== app) throw new Error('Foreign elite effect service owner');
   const need = <O extends object>(owner: O | null, key: keyof O): void => {
     if (owner !== null && typeof owner[key] !== 'function') throw new Error('Missing elite effect sink');
@@ -376,9 +378,8 @@ function preflightEliteEffectServices(actions: readonly EliteOutputAction[],
     case 'feed': need(loans.hud, 'killFeed'); break;
     case 'sound': need(loans.audio, 'animal'); break;
     case 'record': need(loans.persistence, 'kill'); need(loans.persistence, 'feat'); break;
-    case 'patrol-rider': need(loans.patrol, 'spawnRider'); break;
-    case 'patrol-line': need(loans.patrol, 'spawnLine'); break;
-    case 'patrol-dissolve': need(loans.patrol, 'dissolve'); break;
+    // final-sweep (lane last-names): on the wire a server rides the night; a page's patrol output is refused as it drains
+    case 'patrol-rider': case 'patrol-line': case 'patrol-dissolve': break;
     case 'wildlife-pack': need(loans.wildlife, 'spawnPack'); break;
     case 'wildlife-herd': need(loans.wildlife, 'spawnHerd'); need(loans.animals, 'spawn'); break;
     default: throw new Error('Invalid elite effect sink');
@@ -390,15 +391,14 @@ function preflightEliteEffectServices(actions: readonly EliteOutputAction[],
  * once here, so an earlier adoption cannot retarget a later emitted contact. */
 function prepareElitePageOutputs(actions: readonly EliteOutputAction[], input: unknown,
   loans: ElitePageOutputLoans, actors: readonly (Animal | null)[]): { readonly validate: () => void; readonly validateOwners: () => void; readonly operations: readonly (() => void)[] } {
-  const { construction, entered, game, controllers, patrol, wildlife, animals, environment, player, hud, audio, persistence, contacts, strikes, fallbackStrike } = loans;
+  const { construction, entered, game, controllers, wildlife, animals, environment, player, hud, audio, persistence, contacts, strikes, fallbackStrike } = loans;
   const bank = parseEliteOutputBank(parseEliteOutputActions(actions, controllers.length), input, actors.length);
   preflightEliteEffectServices(actions, loans);
   const controls = [...controllers], tags = controls.map(loan => loan.kind), controllerOwners = controls.map(loan => loan.owner), bodies = [...actors], level = game.levelScope, health = app.player, physics = app.physics, combat = app.combat;
   // Identities are compared only; all calls retain the concrete native receiver.
   const method = <O extends object>(owner: O | null, key: keyof O): unknown => owner === null ? undefined : owner[key];
   const nativeMethods = (): readonly unknown[] => {
-    const values = [method(loans.patrol, 'spawnRider'), method(loans.patrol, 'spawnLine'), method(loans.patrol, 'dissolve'),
-      method(loans.wildlife, 'spawnPack'), method(loans.wildlife, 'spawnHerd'), method(loans.animals, 'spawn'), method(loans.environment, 'onKnockdown'),
+    const values = [method(loans.wildlife, 'spawnPack'), method(loans.wildlife, 'spawnHerd'), method(loans.animals, 'spawn'), method(loans.environment, 'onKnockdown'),
       method(loans.hud, 'killFeed'), method(loans.audio, 'animal'), method(loans.persistence, 'kill'), method(loans.persistence, 'feat'), method(loans.contacts, 'contact'), method(combat, 'hit')];
     controllers.forEach(loan => { values.push(method(loan.owner, 'row'), method(loan.owner, 'def'),
       loan.kind === 'external' ? method(loan.owner, 'adopt') : undefined, loan.kind === 'external' ? method(loan.owner, 'support') : undefined); });
@@ -409,7 +409,7 @@ function prepareElitePageOutputs(actions: readonly EliteOutputAction[], input: u
     if (!(construction instanceof Scope) || !(entered instanceof Scope) || construction.disposed || construction.disposing || entered.disposed || entered.disposing
       || game.levelScope !== level || game.app !== app || app.combat !== combat
       || loans.construction !== construction || loans.entered !== entered || loans.game !== game || loans.controllers !== controllers
-      || loans.patrol !== patrol || loans.wildlife !== wildlife || loans.animals !== animals || loans.environment !== environment || loans.player !== player
+      || loans.wildlife !== wildlife || loans.animals !== animals || loans.environment !== environment || loans.player !== player
       || loans.hud !== hud || loans.audio !== audio || loans.persistence !== persistence || loans.contacts !== contacts || loans.strikes !== strikes || loans.fallbackStrike !== fallbackStrike
       || controls.length !== controllers.length || controls.some((loan, index) => controllers[index] !== loan || loan.kind !== tags[index] || loan.owner !== controllerOwners[index])
       || bodies.length !== actors.length || bodies.some((actor, index) => actors[index] !== actor) || nativeMethods().some((value, index) => value !== methods[index])) throw new Error('Retired or replaced elite output owner');
@@ -436,9 +436,9 @@ function prepareElitePageOutputs(actions: readonly EliteOutputAction[], input: u
     const controllerLoan = controls[row.controller]; if (controllerLoan === undefined) throw new Error('Missing elite output controller');
     let apply: () => void;
     switch (row.kind) {
-      case 'contact': case 'patrol-dissolve': {
+      case 'patrol-rider': case 'patrol-line': case 'patrol-dissolve': throw new Error(PAGE_STANDS_NO_RIDER);
+      case 'contact': {
         const actor = bodies[row.values[0]]; if (actor === undefined || actor === null) throw new Error('Missing emitted elite output actor');
-        if (row.kind === 'patrol-dissolve') { apply = () => { patrol?.dissolve(actor); }; break; }
         const strike = strikeFromData(strikes.find(value => value.amount === row.amount)?.strike ?? fallbackStrike);
         apply = () => {
           if (health === null) return;
@@ -453,16 +453,6 @@ function prepareElitePageOutputs(actions: readonly EliteOutputAction[], input: u
       case 'feed': apply = () => { hud.killFeed(row.text); }; break;
       case 'sound': apply = () => { audio.animal(row.cue, new THREE.Vector3(...row.values), player.position, player.yaw); }; break;
       case 'record': apply = () => { persistence.kill(row.actorKind, row.variant); persistence.feat(row.actorKind); }; break;
-      case 'patrol-rider': {
-        if (controllerLoan.kind !== 'external' || controllerLoan.owner.row.mode !== 'script') throw new Error('Invalid rider result controller');
-        const controller = controllerLoan.owner;
-        apply = () => { const [x, z, yaw] = row.values, actor = patrol?.spawnRider({ x, z, yaw, variant: row.variant }); if (actor !== undefined && actor !== null) controller.adopt(actor); }; break;
-      }
-      case 'patrol-line': {
-        if (controllerLoan.kind !== 'external' || controllerLoan.owner.row.mode !== 'script') throw new Error('Invalid support result controller');
-        const controller = controllerLoan.owner;
-        apply = () => { controller.support(patrol?.spawnLine({ count: row.values[0] }) ?? []); }; break;
-      }
       case 'wildlife-pack': {
         if (controllerLoan.kind !== 'keeper') throw new Error('Invalid pack result controller');
         const controller = controllerLoan.owner;

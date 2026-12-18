@@ -29,7 +29,7 @@ describe('OF38c: owners and creatures declare the targets', () => {
     expect(declaredAimExclusions(species)).toEqual(shields);
   });
   it("derives Nalati's old list: the night's riders and the open arena, never the room arena", () => {
-    const features = [{ kind: 'timed.encounters', owner: 'nalati.night' }, { kind: 'arena-room.entry', owner: 'nalati.titan', equipment: 'held-finishes' },
+    const features = [{ kind: 'patrol.page', owner: 'nalati.night' }, { kind: 'arena-room.entry', owner: 'nalati.titan', equipment: 'held-finishes' },
       { kind: 'arena-room.entry', owner: 'nalati.king' }];
     // HOST-AUDIT HA15 (lane ha15-5): the ray waits on the page's population owner, whichever row stands it
     expect(ownedCombatTargets(features, species, false)?.rows.ray).toEqual({ sources: ['nalati.night', 'nalati.titan'], result: 'copy' });

@@ -28,6 +28,7 @@ import type { ForestPage } from '../../../client/game/shardfile/forestPage';
 import type { SceneHandles } from '../../../client/game/shardfile/sceneHandles';
 import type { LivingBuildings } from '../../../client/game/shardfile/livingBuildings';
 import type { PainterlyWorld } from '../../../client/game/looks/postGraphLook';
+import type { PatrolEncounterView } from '../../../client/game/boss/encounterView';
 
 /** Existing entered owners expose their two native frame slots without another clock or saved state. */
 export interface WorldFrameOwner { readonly update: (dt: number, time: number) => void; readonly late: (dt: number, time: number) => void }
@@ -35,7 +36,9 @@ export interface WorldFrameOwner { readonly update: (dt: number, time: number) =
 /** Original elite construction resources, lent to the existing entered engine
  * feature. No factory, shard object, reflected path or new durable owner. */
 export interface EliteEntryConstruction extends Pick<EliteDeclaredEntryOwners,
-  'construction' | 'models' | 'program' | 'environment' | 'clock' | 'weather' | 'ledges' | 'patrol'> {
+  'construction' | 'models' | 'program' | 'environment' | 'clock' | 'weather' | 'ledges'> {
+  /** The night's drawn riders, whose kills the entry starts from (lane last-names: no longer an elite output's loan). */
+  readonly patrol: PatrolEncounterView | null;
   readonly entry: DeclaredEliteEntry;
   readonly rows: EliteEntryPageRows;
 }

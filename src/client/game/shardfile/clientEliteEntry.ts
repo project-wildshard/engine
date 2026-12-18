@@ -1,5 +1,5 @@
 /** Declared entry into the existing engine elite feature over original loans. */
-import type { EliteEntryRow } from '../../../shared/game/shardfile/engineFeatureRow';
+import type { PatrolElitesEntryRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import { EliteBar } from '@wildshard/engine/ui/EliteBar';
 import { Elites } from '../Elite';
 import type { ShardContext } from '../shard/context';
@@ -8,7 +8,7 @@ import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 
 /** Resolve all concrete owners before allocating UI. The existing engine binder
  * admits the whole programme/controller bank and rolls back a failed suffix. */
-export function installClientEliteEntry(ctx: ShardContext, row: EliteEntryRow): void {
+export function installClientEliteEntry(ctx: ShardContext, row: PatrolElitesEntryRow): void {
   const shell = ctx.game.runtime, world = shell?.world, play = shell?.play;
   if (shell === undefined || world === null || world === undefined || play === null || play === undefined
     || ctx.scope.disposed || ctx.scope.disposing) throw new Error('Elite entry requires its live world and play owners');
@@ -23,7 +23,7 @@ export function installClientEliteEntry(ctx: ShardContext, row: EliteEntryRow): 
       const { game, player } = world, entry = loan.entry, bar = new EliteBar();
       const owner = new Elites({ scene: game.scene, camera: game.camera, player,
         condition: rule => entry.holds(rule), ownSkin: skin => { entry.skins.add(skin); } }, bar, game.level.id, persistence.elites);
-      owner.bindDeclaredEntry(entry, loan.rows, { ...loan, game, player, body: row.body, rock: row.rock, animals: play.animals,
+      owner.bindDeclaredEntry(entry, loan.rows, { ...loan, game, player, body: row.body, animals: play.animals,
         entered: { scope, interactables: shell.interactables, hud: play.hud, audio: play.audio, music: play.music }, wildlife: null, persistence });
       // Boss prewarming reserves its identity before authored lairs materialize.
       if (retainsRuntimeServices(ctx)) entry.initialize({ patrolAvailable: true, herdAvailable: true,

@@ -1,6 +1,6 @@
 /** Original day-clock encounter construction over finite admitted owners. */
 import type { ShardContext } from '../shard/context';
-import type { TimedEntryRow } from '../../../shared/game/shardfile/engineFeatureRow';
+import type { PatrolPageRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import { TimedEncounters } from '../boss/timedEncounters';
 import { SceneDressing } from './sceneDressing';
 import { entryOwner, lateEntryOwner, presentEntryOwner, publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
@@ -26,7 +26,7 @@ export function guestPrograms(species: readonly object[], level: Scope | undefin
 
 /** Keep two original figure copies, their shared storm alias, the guest's declared
  * programme and the late day clock; publish no replacement authority. */
-export async function installClientTimedEncounters(ctx: ShardContext, row: TimedEntryRow): Promise<TimedEncounters> {
+export async function installClientTimedEncounters(ctx: ShardContext, row: PatrolPageRow): Promise<TimedEncounters> {
   const runtime = ctx.game.runtime, world = runtime?.world, scope = ctx.scope, product = ctx.product;
   if (runtime === undefined || world === undefined || world === null || scope.disposed || scope.disposing)
     throw new Error('Timed encounters require their live original world');

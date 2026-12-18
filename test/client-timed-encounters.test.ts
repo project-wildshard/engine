@@ -29,12 +29,12 @@ import { sha256 } from '../src/shared/game/shard/moduleHash';
 import { emptyShardfile } from '../src/shared/host/author';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { withWeatherWitness } from './fixtures/weatherInlineWitness';
-import type { TimedEntryRow } from '../src/shared/game/shardfile/engineFeatureRow';
+import type { PatrolPageRow } from '../src/shared/game/shardfile/engineFeatureRow';
 
-const input = {kind: 'timed.encounters', owner: 'quarry.watch', file: 'combat/schedules/quarry.json', draws: 'quarry.draws', species: 'quarry.species', guest: 'guardian', weather: 'quarry.weather',
+const input = {kind: 'patrol.page', owner: 'quarry.watch', file: 'combat/schedules/quarry.json', draws: 'quarry.draws', species: 'quarry.species', guest: 'guardian', weather: 'quarry.weather',
   figures: {rider: 'quarry.guard', captain: 'quarry.captain', storm: 'rider'}};
 /** The night as the engine installs it (HOST-AUDIT HA18, lane nalati-r4: a patrol stand's page, or the plan's row). */
-const row: TimedEntryRow = {kind: 'timed.encounters', owner: input.owner, file: input.file, draws: input.draws, guest: input.guest, weather: input.weather,
+const row: PatrolPageRow = {kind: 'patrol.page', owner: input.owner, file: input.file, draws: input.draws, guest: input.guest, weather: input.weather,
   figures: {rider: input.figures.rider, captain: input.figures.captain, storm: 'rider'}};
 /** The balbal's return modules, lent as Nalati's kit lends them before its night installs (clientReturnModules.ts). */
 async function lendGuestModules(scope: Scope): Promise<void> {

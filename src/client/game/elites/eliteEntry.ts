@@ -288,9 +288,8 @@ export function prepareEliteEntry<S extends BorrowedEliteController = BorrowedEl
   requireIds([rows.conditionObservations, ...native.map(row => row.observations)], observations);
   requireIds(rows.conditions.map(row => row.program), programs);
   requireIds(rows.entries.flatMap(row => row.controller.kind === 'borrowed' ? [row.controller.controller] : []), controllers);
-  const ledges = ui.services.ledges, rock = ui.services.rock;
-  if (native.some(row => row.kind === 'pouncer') && (ledges.length > 6 || ledges.some(row => ![row.x, row.y, row.z, row.r].every(Number.isFinite) || row.r < 0))
-    || native.some(row => row.kind === 'wind') && ![rock.x, rock.z, rock.top].every(Number.isFinite)) throw new Error('Invalid elite native terrain loan');
+  const ledges = ui.services.ledges;
+  if (native.some(row => row.kind === 'pouncer') && (ledges.length > 6 || ledges.some(row => ![row.x, row.y, row.z, row.r].every(Number.isFinite) || row.r < 0))) throw new Error('Invalid elite native terrain loan');
   const outputActions = parseEliteOutputActions(actions, rows.entries.length);
   for (const loan of observations) {
     if (!(loan.columns instanceof ObservationColumnsV2) || loan.owners.scope !== entered) throw new Error('Foreign elite observation loan');
@@ -327,7 +326,7 @@ export function prepareEliteEntry<S extends BorrowedEliteController = BorrowedEl
   const validate = (): void => {
     live();
     if (ui.services !== services || banks.some(replacedBank)
-      || level.disposed || level.disposing || game.scene !== scene || game.camera !== camera || services.ledges !== ledges || services.rock !== rock
+      || level.disposed || level.disposing || game.scene !== scene || game.camera !== camera || services.ledges !== ledges
       || methods.some(replacedMethod) || ui.services.game !== game || game.levelScope !== level || ui.services.player !== player || ui.services.lifecycle !== lifecycle || lifecycle.signature !== signature || ui.services.bar !== bar
       || plans.some(replacedPlan)
       || columns.some(replacedColumns)

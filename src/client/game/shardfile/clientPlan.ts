@@ -192,8 +192,8 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installArenaRoomEntry } = await import('./clientEntryBinds');
     installArenaRoomEntry(ctx, row);
   } },
-  'elite.entry': { phase: 'play', rank: 100, lifetime: 'entered', sections: [], install: async (ctx, row) => {
-    if (row.kind !== 'elite.entry') throw new Error('Invalid elite entry feature');
+  'patrol.elites.entry': { phase: 'play', rank: 100, lifetime: 'entered', sections: [], install: async (ctx, row) => {
+    if (row.kind !== 'patrol.elites.entry') throw new Error('Invalid elite entry feature');
     const { installClientEliteEntry } = await import('./clientEliteEntry');
     installClientEliteEntry(ctx, row);
   } },
@@ -251,13 +251,13 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installClientPlayEntry } = await import('./clientPlayEntry');
     installClientPlayEntry(ctx, row);
   } },
-  'elite.construct': { phase: 'world', rank: 75, lifetime: 'entered', needsWorldLooks: false, sections: [], install: async (ctx, row) => {
-    if (row.kind !== 'elite.construct') throw new Error('Invalid elite construction feature');
+  'patrol.elites': { phase: 'world', rank: 75, lifetime: 'entered', needsWorldLooks: false, sections: [], install: async (ctx, row) => {
+    if (row.kind !== 'patrol.elites') throw new Error('Invalid elite construction feature');
     const { installClientEliteConstruction } = await import('./clientEliteConstruction');
     await installClientEliteConstruction(ctx, row);
   } },
-  'timed.encounters': { phase: 'world', rank: 80, lifetime: 'entered', needsWorldLooks: false, sections: [], install: async (ctx, row) => {
-    if (row.kind !== 'timed.encounters') throw new Error('Invalid timed encounter feature');
+  'patrol.page': { phase: 'world', rank: 80, lifetime: 'entered', needsWorldLooks: false, sections: [], install: async (ctx, row) => {
+    if (row.kind !== 'patrol.page') throw new Error('Invalid timed encounter feature');
     const { installClientTimedEncounters } = await import('./clientTimedEncounters');
     await installClientTimedEncounters(ctx, row);
   } },

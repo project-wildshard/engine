@@ -37,7 +37,7 @@ export interface OwnedCombatTargets {
  * HA15, the camps' page herd) waits on its population owner for its ray, as before.
  */
 export function ownedCombatTargets(features: readonly OwnerFeature[], species: Parameters<typeof declaredAimExclusions>[0], population: boolean): { rows: OwnedCombatTargets; bindings: { id: string; kind: 'arena-room' | 'timed-encounters'; owner: string }[] } | null {
-  const timed = features.flatMap(row => row.kind === 'timed.encounters' && row.owner !== undefined ? [row.owner] : []);
+  const timed = features.flatMap(row => row.kind === 'patrol.page' && row.owner !== undefined ? [row.owner] : []);
   const open = features.flatMap(row => row.kind === 'arena-room.entry' && row.owner !== undefined && row.equipment !== undefined ? [row.owner] : []);
   const exclude = declaredAimExclusions(species), sources = [...timed, ...open];
   if (sources.length === 0 && exclude.length === 0) return null;

@@ -38,7 +38,7 @@ export type NativeEliteEffect = { readonly kind: 'feed'; readonly id: string; re
  * lifecycle override is accepted. The owner may attach a real pack after spawn. */
 export interface NativeEliteServices {
   readonly game: Game; readonly animals: RowBodiesView; readonly player: Player; readonly lifecycle: { readonly signature: (id: string) => void }; readonly bar: EliteBar;
-  readonly ledges: readonly PouncerLedge[]; readonly rock: { readonly x: number; readonly z: number; readonly top: number };
+  readonly ledges: readonly PouncerLedge[];
 }
 export interface NativeEliteObservation {
   readonly playerCrouched: boolean; readonly playerFwdX: number; readonly playerFwdZ: number; readonly grassHeight: number;

@@ -70,9 +70,9 @@ export interface SlotPlan {
 export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section' | 'file'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: SlotFiles): Promise<SlotPlan | null> {
   const timing = v.parse(TimedEncountersSchema, await product.json<unknown>(files.rows)), declared = timing.slots.actors;
   if (declared === undefined) return null;
-  // HOST-AUDIT HA18: the night's row is its patrol stand's page (the plan's kind is deleted)
-  const timed = standPageRows(product.shardfile?.encounters ?? []).find(row => row.kind === 'timed.encounters');
-  if (timed?.kind !== 'timed.encounters') throw new Error('Slots require their timed encounter');
+  // HOST-AUDIT HA18: the night's row is its patrol stand's page
+  const timed = standPageRows(product.shardfile?.encounters ?? []).find(row => row.kind === 'patrol.page');
+  if (timed?.kind !== 'patrol.page') throw new Error('Slots require their timed encounter');
   const scenes = v.parse(v.object({ dressing: v.object({ phone: v.string() }) }), product.section('world/scenes'));
   const [poses, dressing] = await Promise.all([readEncounterPoses(product, [declared.kind]),
     product.json<unknown>(scenes.dressing.phone).then(input => v.parse(SceneDressingSchema, input))]);

@@ -78,7 +78,7 @@ const titanFight = v.parse(v.looseObject({king: v.looseObject({page: v.looseObje
 /** The Golden King as the titan fight declares him (client, portal, page, encounter, reward, tuning). */
 export const liveGoldenKing = titanFight.king;
 const wildlifeContacts = v.parse(v.looseObject({groups: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, liveWildlifeName(NALATI))).groups.contacts;
-// HOST-AUDIT HA18: the elites ride the night patrol stand's page (combat/encounters), where the plan's `elite.construct` stood
+// HOST-AUDIT HA18: the elites ride the night patrol stand's page (combat/encounters), where a plan row once stood
 const patrolPage = v.parse(v.object({encounters: v.array(v.looseObject({stand: v.optional(v.looseObject({kind: v.string(), page: v.optional(v.unknown())}))}))}),
   liveSection(NALATI, 'combat/encounters')).encounters.find(row => row.stand?.kind === 'patrol')?.stand?.page;
 const elite = v.parse(v.looseObject({rows: v.looseObject({strikes: v.array(v.looseObject({strike: v.unknown()})), fallbackStrike: v.unknown(), profiles: v.array(v.looseObject({value: v.unknown()}))})}),

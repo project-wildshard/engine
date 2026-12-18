@@ -29,8 +29,7 @@ import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
 const finite = v.pipe(v.number(), v.finite()), pair = v.tuple([finite, finite]);
 const Profile = v.object({ id: v.string(), value: v.object({ def: EliteFeatureSchema.entries.fights.pipe[0].item.entries.def, pattern: v.string(), kind: v.string(), yaw: finite, offset: pair, spec: v.unknown() }) });
 /** HA18 (lane elites-3): the wind host's rows in game/elites (riding.elites' `wind`): its profile (lair, spec, offset),
- *  its strike rows and its rock, the plan's `elite.construct` and `elite.entry` rows it read before (their kinds are
- *  deleted, so a product without these rows flies no wind elite). */
+ *  its strike rows and its rock, which it once read from plan rows (a product without these rows flies no wind elite). */
 const GameRows = v.object({ wind: v.object({ profile: Profile.entries.value, strikes: v.array(v.object({ amount: finite, strike: v.unknown() })),
   rock: v.object({ x: finite, z: finite, top: finite }) }) });
 /** The elite roster's rows (riding.elites' input), where the product carries them. */
