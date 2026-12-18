@@ -40,7 +40,7 @@ export class TimedEncounters {
     if (scope.disposed) throw new Error('Encounter owner was disposed during admission');
     const program = ReturnProgram.page(rows.program, scope);
     this.slots = new SlotEncounterView(rows.slots, rows.view, program, { scene: ctx.game.scene, cues: this.cues, sites: ctx.sites?.sites ?? null, guest });
-    this.riders = new PatrolEncounterView({ patrol: rows.patrol, motion: rows.motion, view: rows.ride }, program,
+    this.riders = new PatrolEncounterView({ patrol: rows.patrol, view: rows.ride },
       { game: ctx.game, sky: ctx.sky, player: ctx.player, forest: ctx.forest, cues: this.cues, figures });
     const actors = rows.slots.actors, sites = ctx.sites;
     this.rowsView = actors !== undefined && sites !== null ? new SlotRowsView(actors.kind, rows.view, sites, this.slots.tells, { cues: this.heard, guest, row: name => wirePage.row(name), cosmetic: () => app.rng.stream('cosmetic').next(), drew: what => { wirePage.drew(what); } }) : null;

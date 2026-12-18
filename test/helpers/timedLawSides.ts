@@ -3,7 +3,6 @@ import { Vector3 } from 'three';
 import * as v from 'valibot';
 import { EncounterPatrolSchema } from '@wildshard/format/encounterRows';
 import { RngService } from '../../src/shared/engine/core/rng';
-import { PatrolLaw } from '../../src/shared/game/boss/patrolLaw';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import { brainFight, type BrainFight, type BrainProgram, type EncounterBody, type EncounterPorts } from '../../src/server/engine/ai/encounterBrain';
 import { liveNight as nightInput } from '../fixtures/livePlains';
@@ -11,9 +10,10 @@ import { withWeatherWitness } from '../fixtures/weatherInlineWitness';
 import { fightFile, liveFights } from '../fixtures/fightRows';
 import { RIDER_LAW, TIMED_RIDERS, riderValue, timedBrain, timedReference } from './timedLawReference';
 
-// HOST-AUDIT HA18 (lane nal-fights): the two sides the night patrol's compares play (test/encounter-brain-timed-law.test.ts,
-// the TS reference; test/encounter-brain-timed-law-as.test.ts, the AS law): the old law (PatrolLaw and the host's ordered
-// effects) and the same law as a bodiless encounter brain, over the same projections and twin streams.
+// HOST-AUDIT HA18 (lane nal-fights): the two sides the night patrol's compare plays (test/encounter-brain-timed-law-as.test.ts):
+// the TS reference brain (test/helpers/timedLawReference.ts) and the law under test (the AS law), each a bodiless encounter
+// brain over the same projections and twin streams. final-sweep: the old law (PatrolLaw), the reference's own twin until
+// then, is deleted; the reference was held to it step for step before it went.
 export const night = withWeatherWitness(nightInput);
 const SEAT = 1, LIFT = 0.2;
 export const patrol = { ...v.parse(EncounterPatrolSchema, night.patrol), actors: { kind: 'orchard-watch', variant: 'scout', leader: 'warden', count: 3, herd: -2,
@@ -26,37 +26,6 @@ function body(id: string, x: number, z: number, yaw: number, variant: string): B
     headWorld: out => out.copy(new Vector3()), applyDamage: () => false };
 }
 const round = (n: number): number => Math.round(n * 1e9) / 1e9;
-
-/** The old side: the bare law and the host's effects (retire in reverse, the tear at a dying rider's seat, each shot aimed). */
-function oldSide(seed: number) {
-  const rng = new RngService(); rng.seed(seed);
-  const player = { position: new Vector3(0, 2, 30) }, bodies: Body[] = [], said: string[] = [];
-  const law = new PatrolLaw<Body, null>(patrol, night.motion, ReturnProgram.page(night.program), { player, random: rng.stream('ai'), aimRandom: () => rng.stream('ai'), present: () => null });
-  law.attachActors({ factory: { model: () => undefined }, spawn: (_k, x, z, yaw, variant) => { const b = body(String(bodies.length), x, z, yaw, variant); bodies.push(b); return b; }, retire: a => { a.hidden = true; } });
-  const step = (dt: number, hold: number, isNight: number): void => {
-    const effects = law.step(dt, { hold, night: isNight });
-    for (let i = law.riders.length - 1; i >= 0; i--) {
-      const r = law.riders[i]; if (r === undefined) continue;
-      const effect = effects.get(r);
-      if (effect?.['retire'] === 1) { said.push(`retire ${r.a.entityId}`); law.retire(i); continue; }
-      if ((r.law.state['dying'] ?? 0) > 0) said.push(`tear ${r.a.entityId}`);
-      if (r.law.state['dead'] === 1 || r.a.hidden) continue;
-      if (effect?.['shoot'] === 1) {
-        const from = r.a.position.clone(); from.y += SEAT + LIFT * r.a.scale;
-        const out = law.aim('aim', from);
-        said.push(`shot ${r.a.entityId} ${[out['dx'] ?? 0, out['dy'] ?? 0, out['dz'] ?? 0].map(round).join(',')}`);
-      }
-    }
-  };
-  const riders = () => law.riders.map(r => ({ id: r.a.entityId, variant: r.a.variant, hidden: r.a.hidden, law: { ...r.law.state }, mem: { ...r.a.mem }, slot: r.slot }));
-  // what other fights borrow: a quiet rider alone (the Titan's), a line (a captain's), a rider dissolved
-  const borrow = {
-    rider: (x: number, z: number, yaw: number): void => { law.spawnRider({ x, z, yaw, variant: patrol.actors.variant, quiet: true }); },
-    line: (count: number): void => { law.spawnLine({ count, captain: true }); },
-    dissolve: (id: string): void => { const a = bodies.find(b => b.entityId === id); if (a !== undefined) law.dissolve(a); },
-  };
-  return { player, bodies, said, step, riders, borrow, kills: () => law.killsTonight };
-}
 
 /** The brain side: the same law as a bodiless brain, its riders adds, its arrows and tear the host's ports. */
 /** The brain's row, as `timedBrain` builds it over the night's rows. */
@@ -113,9 +82,10 @@ function brainSide(seed: number, wrap: (program: BrainProgram) => BrainProgram =
   return { player, bodies, said, step, riders, save, borrow, kills: () => fight.lane.column('kills')?.get() };
 }
 
-/** Both sides through the night's scenario, frame by frame; `saveAt` saves and restores the brain at that tick. */
+/** Both sides through the night's scenario, frame by frame: `old` the TS reference, unbroken and unsaved; `brain` the
+ *  law under test (`law`, the reference by default), `wrap` breaking it, saved and stood again at `saveAt`. */
 export function run(saveAt?: number, wrap?: (program: BrainProgram) => BrainProgram, law?: () => BrainProgram) {
-  const old = oldSide(4242), brain = brainSide(4242, wrap, law), dt = 1 / 60;
+  const old = brainSide(4242), brain = brainSide(4242, wrap, law), dt = 1 / 60;
   let tick = 0;
   const frame = (hold: number, isNight: number): void => {
     old.step(dt, hold, isNight); brain.step(dt, hold, isNight); tick++;

@@ -4,8 +4,8 @@ import type { EncounterPatrolRows, EncounterScheduleRows } from '@wildshard/form
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 
 /**
- * HOST-AUDIT HA18 (lane nal-fights): the night patrol's law (shared/game/boss/patrolLaw.ts and the host's ordered effects
- * in patrolNative.ts) as a bodiless encounter brain, in TypeScript: the reference an AS law is held against. It calls the
+ * HOST-AUDIT HA18 (lane nal-fights): the night patrol's law (the old PatrolLaw and the host's ordered effects
+ * in patrolNative.ts, both deleted by final-sweep) as a bodiless encounter brain, in TypeScript: the reference an AS law is held against. It calls the
  * same projections in the same order with the same stream; every number the old law kept lives in the brain's memory,
  * so a save is the lane's memory. Riders are adds (`variants`: rider, captain), steered by `addMark` into the memory
  * their directed brains read; arrows are `loose` verbs, aimed by the `shot` entry; the tear is a `seatView`.

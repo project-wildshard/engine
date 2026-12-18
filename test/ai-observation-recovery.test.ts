@@ -37,7 +37,7 @@ function diver(kind: 'orbit' | 'patrol' | 'burst') {
   const f = owner(), home = {x: 0, z: 0, r: 8, y: 6};
   const strike: StrikeSpec = {id: 'native.strike', shape: {kind: 'sphere', radius: 2}, windup: .2, active: .2,
     recover: .3, cooldown: .4, range: 4, damage: 2, tags: [], weight: () => 1};
-  const profile: Exclude<DiverProfile, {pattern: 'wind'}> = kind === 'burst'
+  const profile: DiverProfile = kind === 'burst'
     ? {pattern: kind, home, strike, spec: {circleSpeed: 3, dartSpeed: 8, noticeRadius: 12, shoveSpeed: 2, liftSpeed: 1, targetHeight: 1}}
     : kind === 'orbit'
       ? {pattern: kind, home, strike, spec: {circleSpeed: 3, hangAltitude: 6, stalkSpeed: 4, diveSpeed: 8, restSeconds: 1,
@@ -46,7 +46,7 @@ function diver(kind: 'orbit' | 'patrol' | 'burst') {
       : {pattern: kind, home, strike, spec: {glideAltitude: 6, glideSpeed: 3, circleRadius: 8, patrolRadius: 8, patrolAltitude: 6,
         noticeRadius: 12, diveFrom: 8, diveSpeed: 8, climbAltitude: 6, climbSeconds: 1, diveMaxSeconds: 2,
         restSeconds: 1, targetHeight: 1, diveSlope: .5, climbSpeedBonus: 1, orbitLead: .2, heldField: 'held'}};
-  const context: Exclude<DiverObservation<AnimalSim>, {pattern: 'wind'}> = {pattern: kind, dt: .1, player: f.player, calm: false, reach: () => true,
+  const context: DiverObservation<AnimalSim> = {pattern: kind, dt: .1, player: f.player, calm: false, reach: () => true,
     claim: () => true, mayAttack: () => true, hurt: damage => {f.effects.push(['hurt', damage]);},
     shove: (yaw, speed, lift) => {f.effects.push(['shove', yaw, speed, lift]);},
     flight: {steer: (_body, yaw, speed, altitude, turn) => {f.effects.push(['flight', yaw, speed, altitude, turn]);}}};

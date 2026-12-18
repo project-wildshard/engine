@@ -3,7 +3,7 @@ import { pinBrain } from '@wildshard/engine/ai/pinning';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import { StalkerBrain, type PouncerSpec, type HowlerSpec, type PouncerLedge, type HowlerPack } from '@wildshard/engine/ai/stalker';
-import { DiverBrain, type WindDiverSpec } from '@wildshard/engine/ai/diver';
+import type { WindDiverSpec } from '@wildshard/engine/ai/diver';
 import type { EliteBar } from '@wildshard/engine/ui/EliteBar';
 import * as THREE from 'three';
 import type { Game } from '@wildshard/engine/core/Game';
@@ -18,8 +18,9 @@ import { setEliteBrain, setEliteAct, setEliteDamage } from '../../../shared/game
 
 type EliteDefinition = EliteFeatureRows['fights'][number]['def'];
 
-/** Client-only data binding of approved stalker and wind-diver encounter policies.
- * Native species keep their existing AI cadence; effects leave as named values. */
+/** Client-only data binding of approved stalker encounter policies, and a wind elite's drawn tells.
+ * Native species keep their existing AI cadence; effects leave as named values. A wind elite flies only on its
+ * server (its encounter brain, windEliteNative): the page draws its beam and chevron from what the server says. */
 export type NativeEliteRow = {
   readonly def: EliteDefinition; readonly kind: string; readonly variant: string; readonly yaw: number; readonly offset: readonly [number, number];
   readonly memory: Readonly<Record<string, number>>; readonly tell: readonly [number, number, number];
@@ -59,7 +60,8 @@ export class NativeEliteController {
     this.observations = { ...row, wind: { ...row.wind } };
     if (this.animal !== null && this.bindings.length === 0) this.bindPolicy(this.animal);
   }
-  private readonly policy: StalkerBrain<Animal> | DiverBrain<Animal>;
+  /** A stalker's law; a wind elite has none here (final-sweep: DiverBrain's wind pattern is gone). */
+  private readonly policy: StalkerBrain<Animal> | null;
   private readonly events: NativeEliteEffect[] = [];
   private engagement: Scope | null = null;
   private readonly scope = resourceScope();
@@ -105,44 +107,42 @@ export class NativeEliteController {
     else if (row.pattern === 'howler') this.policy = new StalkerBrain({ pattern: 'howler', spec: row.spec, ports: {
       ...common, ...contact, pack: () => this.pack, environment: () => { const sample = this.observed(); return { ...sample, grassHeightAt: () => sample.grassHeight }; }, random: () => app.rng.stream('ai').next(), rings: tell,
       regrouped: () => { event('feed', 'regrouped'); }, interrupted: () => { event('feed', 'interrupted'); }, closed: () => { event('feed', 'closed'); }, howl: at => { event('sound', 'howl', at); } } });
-    else this.policy = new DiverBrain(null, { pattern: 'wind', spec: row.spec, ports: {
-      ...common, ...contact, rock: services.rock, heightAt: terrainHeight, wind: () => this.observed().wind, random: () => app.rng.stream('ai').next(),
-      tell: aim,
-      grounded: () => { event('feed', 'grounded'); }, cry: at => { event('sound', 'cry', at); } } });
+    else this.policy = null;
   }
   spawn(): void {
     this.requireLive();
     this.releaseBindings();
-    const { row, policy, services } = this, a = services.animals.spawn(row.kind, this.def.lair.x + row.offset[0], this.def.lair.z + row.offset[1], row.yaw, row.variant);
+    const { row, policy, services } = this;
+    if (policy === null) throw new Error('A wind elite flies on its server: a page stands none');
+    const a = services.animals.spawn(row.kind, this.def.lair.x + row.offset[0], this.def.lair.z + row.offset[1], row.yaw, row.variant);
     this.animal = a; a.herd = -1; Object.assign(a.mem, row.memory);
     if (row.pack !== undefined) this.events.push({ kind: 'pack', x: row.def.lair.x + row.pack.offset[0], z: row.def.lair.z + row.pack.offset[1], variants: row.pack.variants });
-    if (policy instanceof StalkerBrain) policy.spawned(a); else policy.spawnWind(a);
+    policy.spawned(a);
     if (this.observations !== null) this.bindPolicy(a);
   }
   private bindPolicy(a: Animal): void {
     const { policy, row } = this;
-    if (policy instanceof StalkerBrain) {
-      this.bindings.push(setEliteBrain(a, (body, context) => { if (row.pattern === 'pouncer') policy.decidePouncer(body, context); else policy.decideHowler(body, context); }, this.scope));
-      this.bindings.push(setEliteAct(a, body => { policy.act(body); }, this.scope), setEliteDamage(a, (body, point) => policy.damage(body, point), this.scope));
-    } else this.bindings.push(setEliteBrain(a, (body, context) => { policy.decideWind(body, context); }, this.scope), setEliteDamage(a, (body, point) => policy.windDamage(body, point), this.scope));
+    if (policy === null) return;
+    this.bindings.push(setEliteBrain(a, (body, context) => { if (row.pattern === 'pouncer') policy.decidePouncer(body, context); else policy.decideHowler(body, context); }, this.scope));
+    this.bindings.push(setEliteAct(a, body => { policy.act(body); }, this.scope), setEliteDamage(a, (body, point) => policy.damage(body, point), this.scope));
   }
   despawn(): void {
     this.releaseBindings();
     this.events.length = 0;
     this.engagement?.dispose(); this.engagement = null;
-    if (this.policy instanceof StalkerBrain) this.policy.disposeTell(); else this.policy.disposeWindTell();
+    if (this.policy !== null) this.policy.disposeTell(); else this.aim.hide();
     if (this.animal !== null) this.services.animals.retire(this.animal); this.animal = null;
     if (this.pack !== null) for (const member of this.pack.members) if (member.alive) this.services.animals.retire(member); this.pack = null;
   }
-  reset(): void { if (this.scope.disposed || this.scope.disposing) return; this.phase2 = false; if (this.policy instanceof StalkerBrain) this.policy.reset(this.animal); else this.policy.resetWind(); }
-  enterPhase2(): void { if (this.scope.disposed || this.scope.disposing) return; this.phase2 = true; if (this.policy instanceof StalkerBrain && this.row.pattern === 'howler') this.policy.enterPhase2(this.animal); }
+  reset(): void { if (this.scope.disposed || this.scope.disposing) return; this.phase2 = false; this.policy?.reset(this.animal); }
+  enterPhase2(): void { if (this.scope.disposed || this.scope.disposing) return; this.phase2 = true; if (this.policy !== null && this.row.pattern === 'howler') this.policy.enterPhase2(this.animal); }
   trophy(): void { /* Rewards are owned by the encounter host. */ }
   dropModel(): THREE.Object3D { this.requireLive(); return this.drop.clone(true); }
   tick(dt: number, time: number, engaged: boolean, leashing: boolean): void {
     if (this.scope.disposed || this.scope.disposing || this.observations === null) return;
     if (engaged && this.animal !== null && this.engagement === null) { this.engagement = this.services.game.levelScope.child(`elite.${this.def.id}`); pinBrain(this.animal, this.engagement); }
     else if (!engaged) { this.engagement?.dispose(); this.engagement = null; }
-    if (this.policy instanceof StalkerBrain) this.policy.advance(this.animal, dt, time, engaged, leashing); else this.policy.advanceWind(this.animal, dt, time, engaged, leashing);
+    this.policy?.advance(this.animal, dt, time, engaged, leashing);
   }
   drainEffects(): NativeEliteEffect[] { if (this.scope.disposed || this.scope.disposing) this.events.length = 0; return this.events.splice(0); }
 }

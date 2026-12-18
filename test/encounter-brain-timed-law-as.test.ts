@@ -6,12 +6,13 @@ import { timedLawModule } from './helpers/timedLawModule';
 import { BRAIN, night, patrol, run } from './helpers/timedLawSides';
 
 // HOST-AUDIT HA18 (lane nal-fights): the night patrol's law as Nalati writes it (behaviour/timedBrain.as over its
-// weather projections, test/helpers/timedLawModule.ts) against the old law, as the TS reference is held against it
-// (test/encounter-brain-timed-law.test.ts): line for line through the same night, saved mid-patrol, and broken red.
+// weather projections, test/helpers/timedLawModule.ts) against the TS reference (test/helpers/timedLawReference.ts,
+// held to the old law step for step until final-sweep deleted it): line for line through the same night, saved
+// mid-patrol, and broken red.
 const AS = await timedLawModule(patrol, night.motion, BRAIN, { phases: ['night'], aim: 'aim' });
 const law = (): BrainProgram => AS.program({ scope: new Scope('timed-as'), groundHeightAt: () => 0 } as unknown as SimHost);
 
-test('HA18 timed: the AS law plays the old law step for step, shots and tears alike', () => {
+test('HA18 timed: the AS law plays the TS reference step for step, shots and tears alike', () => {
   const { old, brain } = run(undefined, undefined, law);
   const count = (kind: string): number => old.said.filter(line => line.startsWith(kind)).length;
   expect(count('shot')).toBeGreaterThan(0);
@@ -47,7 +48,7 @@ const ROOM = await timedLawModule(patrol, night.motion, { ...BRAIN, shares: { fi
   { phases: ['night'], aim: 'aim' });
 const roomLaw = (): BrainProgram => ROOM.program({ scope: new Scope('timed-as-room'), groundHeightAt: () => 0 } as unknown as SimHost);
 
-test('HA18 timed: the AS law in the weather fold\'s output room (102) plays the old law alike, saved mid-patrol too', () => {
+test('HA18 timed: the AS law in the weather fold\'s output room (102) plays the TS reference alike, saved mid-patrol too', () => {
   expect(ROOM.row.v2).toMatchObject({ outputCapacity: 102 });
   run(undefined, undefined, roomLaw); run(700, undefined, roomLaw); run(1500, undefined, roomLaw);
 }, 300_000);

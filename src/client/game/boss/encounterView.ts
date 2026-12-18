@@ -6,7 +6,6 @@ import * as v from 'valibot';
 import { TIER } from '@wildshard/engine/core/tier';
 import { app } from '@wildshard/engine/app/runtime';
 import type { Scope } from '@wildshard/engine/app/scope';
-import { pinBrain } from '@wildshard/engine/ai/pinning';
 import type { TargetAnimal, TargetHit } from '@wildshard/engine/combat/types';
 import { Projectiles, type ProjectileWorld } from '@wildshard/engine/combat/view/projectile';
 import type { Animal } from '@wildshard/engine/entities/AnimalView';
@@ -21,14 +20,12 @@ import { replaceSpecimenInstances } from '../models/specimenCatalogue';
 import type { CueDirector } from '../audio/cueDirector';
 import { GroundTell } from '../eliteView';
 import { LightningStrip } from '../weapons/arcPower';
-import { nearestJointHit, type JointPorts } from '../../../shared/game/boss/jointTargets';
 import { ProjectedState, type ReturnProgram } from '../../../shared/game/population/returnProgram';
-import { PatrolLaw, type PatrolRider } from '../../../shared/game/boss/patrolLaw';
 import { SlotEncounterLaw } from '../../../shared/game/boss/slotLaw';
 import { createClientScene } from '../models/scene';
 import { installChannelPrograms } from '../../../shared/game/animation/channelPrograms';
 import { lentLook, lentLookInstance, setLentParam, type LookInstance } from '../shardfile/lentLooks';
-import { CloudSpecimenSchema, EncounterSitesSchema, type EncounterSlotsRows, type EncounterPatrolRows, type EncounterScheduleRows, type SlotViewRows, type PatrolViewRows, type CloudBodyRows, type ArenaSceneRows, type EncounterMaterialRows } from '@wildshard/format/encounterRows';
+import { CloudSpecimenSchema, EncounterSitesSchema, type EncounterSlotsRows, type EncounterPatrolRows, type SlotViewRows, type PatrolViewRows, type CloudBodyRows, type ArenaSceneRows, type EncounterMaterialRows } from '@wildshard/format/encounterRows';
 
 /**
  * What a slot encounter shows (the cycle's `wake` / `dawn` flags spawn into and release the sites): `cues` at a site as an
@@ -123,79 +120,56 @@ export class SlotEncounterView<A extends SlotViewActor = Animal> extends SlotEnc
 }
 
 /**
- * What a patrol shows: each actor's `looks` (keyed by variant, or `quiet` for a quiet spawn, which also grows by
- * `quietScale`): a copy of its lent graph look on the body and on its figure (param `fade`, the member's `fade` state) and
- * on a figure mesh the caller supplies per look, hung on the rig's `bone`; the cues where it forms (`lift` over the ground),
- * where it tears apart while `dying`, behind its gallop (`trail`: `rate` a second, `back` m behind the `seat`), as it looses
- * (`aim` signal, from `lift` over the seat) and where its arrows hit you or the world; and `targets`, spheres in the bone's
- * frame (radius × scale) that a ray may hit before the body's own capsules.
+ * What a patrol shows on the wire (a server rides the night, on its encounter brain): each row-driven rider's `looks`
+ * (keyed by variant, or `quiet` for a rider grown past its kind by `quietScale`): a copy of its lent graph look on the
+ * body and on its figure (param `fade`) and on a figure mesh the caller supplies per look, hung on the rig's `bone`; the
+ * cues where it forms (`lift` over the ground), where it tears apart (heard), behind its gallop (`trail`: `rate` a
+ * second, `back` m behind the `seat`), as an arrow is loosed (heard) and where its arrows hit you or the world.
  */
 /** Native bodies and allocation authority; neither supplies authored rules. */
 interface PatrolActor { readonly entityId:string; readonly position:{readonly x:number;readonly z:number}; readonly mem:Record<string,number>; readonly alive:boolean; readonly hidden:boolean; herd:number }
-interface PatrolActorRoster<A extends PatrolActor> { readonly factory:{model:(kind:string,variant:string)=>unknown}; spawn:(kind:string,x:number,z:number,yaw:number,variant:string)=>A; retire:(actor:A)=>void }
+interface PatrolActorRoster { readonly factory:{model:(kind:string,variant:string)=>unknown} }
 /** A patrol actor as drawn: its skinned body, scale, variant and facing; a target the player's shots can strike. */
 export interface PatrolViewActor extends TargetAnimal { readonly entityId: string; readonly mem: Record<string, number>; readonly hidden: boolean; herd: number;
   readonly mesh: THREE.SkinnedMesh; scale: number; readonly variant: string; readonly yaw: number }
-/** An arrow that struck the player this step: its damage and who loosed it. */
-export interface PatrolHit<A> { readonly damage: number; readonly from: A | null }
-/** A rider's drawn state beside its law (patrolLaw.ts): its scope, its looks' fades and the bone its figure rides. */
+/** A rider's drawn state: its scope, its looks' fades and the bone its figure rides. */
 interface RiderView { readonly scope: Scope; readonly fades: { value: number }[]; readonly bone: THREE.Object3D }
-type Rider<A extends PatrolViewActor> = PatrolRider<A, RiderView>;
-const seat = new THREE.Vector3(), back = new THREE.Vector3(), aimed = new THREE.Vector3(), ray = new THREE.Ray();
+const seat = new THREE.Vector3(), back = new THREE.Vector3(), aimed = new THREE.Vector3();
+const standsNoRider = 'On the wire a server rides the night: a page stands, lines up or dissolves no rider';
 
-/** One native patrol roster drawn; its numbers (cycle, lines, riders' laws, steering, aim) are PatrolLaw's. */
+/** One native patrol roster drawn from the server's rows (final-sweep: the page's own law, PatrolLaw, is gone). */
 export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
-  /** the patrol's law: the same one a Node simulation runs (CI12's Qara Batyr tape), made at its first use. On the wire
-   *  a server rides the night (on the old law or on its encounter brain, HA18) and the page only draws its rows: it never
-   *  makes one. */
-  get law(): PatrolLaw<A, RiderView> {
-    if (this.made === null) { this.made = this.makeLaw(); if (this.roster !== null) this.made.attachActors(this.roster); }
-    return this.made;
-  }
-  private made: PatrolLaw<A, RiderView> | null = null;
-  private readonly makeLaw: () => PatrolLaw<A, RiderView>;
-  private roster: PatrolActorRoster<A> | null = null;
-  get riders(): readonly Rider<A>[] { return this.made?.riders ?? []; }
   readonly arrows: Projectiles;
   private readonly rows: PatrolViewRows;
   private readonly patrolRows: EncounterPatrolRows;
-  private readonly hits: PatrolHit<A>[] = [];
-  private readonly hit: TargetHit;
-  // the drawn riders' joint spheres (jointTargets.ts): a rider's figure bone carries them
-  private readonly joints: JointPorts<Rider<A>, A> = { actor: r => r.a, dead: r => r.law.state[this.rows.states.dead] === 1,
-    joint: (r, at, out) => out.set(...at).applyMatrix4(r.view.bone.matrixWorld) };
-  private shooter: A | null = null;
   private readonly dressed = new WeakMap<A, RiderView>();
-  get killsTonight(): number { return this.made?.killsTonight ?? 0; }
+  /** The server's patrol counts the night's kills; a page counts none. */
+  readonly killsTonight: number = 0;
   private readonly ports: ProjectileWorld & { readonly cues: CueDirector; readonly figures: Readonly<Record<string, THREE.BufferGeometry>> };
-  constructor(input: { readonly patrol: EncounterPatrolRows; readonly motion: EncounterScheduleRows; readonly view: PatrolViewRows }, program: ReturnProgram,
+  constructor(input: { readonly patrol: EncounterPatrolRows; readonly view: PatrolViewRows },
     ports: ProjectileWorld & { readonly cues: CueDirector; readonly figures: Readonly<Record<string, THREE.BufferGeometry>> }) {
     this.ports = ports;
     this.rows = input.view; this.patrolRows = input.patrol;
-    this.makeLaw = () => new PatrolLaw<A, RiderView>(input.patrol, input.motion, program, { player: ports.player, random: app.rng.stream('ai'), aimRandom: () => app.rng.stream('ai'),
-      present: (a, quiet) => this.present(a, quiet) });
     for (const key of Object.keys(this.rows.looks)) if (ports.figures[key] === undefined) throw new Error(`Missing patrol figure: ${key}`);
     const { geometry, colour, renderOrder, ...kind } = this.rows.arrow;
     this.arrows = new Projectiles(ports, undefined, { ...kind, geometry: new THREE.BufferGeometryLoader().parse(geometry),
       material: new THREE.MeshBasicMaterial({ color: new THREE.Color(...colour), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide, toneMapped: false, fog: false }) });
     this.arrows.mesh.renderOrder = renderOrder; this.arrows.mesh.receiveShadow = false; this.arrows.mesh.name = 'patrol-arrows';
-    this.arrows.onPlayerHit = at => { this.hits.push({ damage: this.rows.damage, from: this.shooter }); ports.cues.cue(this.rows.cues.hurt, at, UP); };
+    this.arrows.onPlayerHit = at => { ports.cues.cue(this.rows.cues.hurt, at, UP); };
     this.arrows.onImpact = (_surface, at) => { ports.cues.cue(this.rows.cues.impact, at, UP); };
-    this.hit = { animal: { kind: '', position: new THREE.Vector3(), alive: false, applyDamage: () => false, damageFor: () => 0 }, point: new THREE.Vector3(), distance: 0, headshot: false };
   }
-  /** The roster a law spawns on: a law made later attaches it then. Its model loads now, as the law's attach did. */
-  attachActors(roster: PatrolActorRoster<A>): void {
-    if (this.made !== null) { this.made.attachActors(roster); this.roster = roster; return; }
+  /** The roster the server's riders arrive on: the rider's model loads now. */
+  attachActors(roster: PatrolActorRoster): void {
     const rows = this.patrolRows.actors; if (rows === undefined) throw new Error('Missing patrol actor rows');
-    roster.factory.model(rows.kind, rows.variant); this.roster = roster;
+    roster.factory.model(rows.kind, rows.variant);
   }
-  /** One actor at (x, z) facing `yaw`, outside any line (drive its steering memory); `quiet` takes the quiet look. */
-  spawnRider(at: { readonly x: number; readonly z: number; readonly yaw: number; readonly variant?: string; readonly quiet?: boolean }): A | null { return this.law.spawnRider(at); }
-  /** A line of `count` from `at` (m along the route; default the farthest from the player), its leader at its head. */
-  spawnLine(at: { readonly count?: number; readonly captain?: boolean; readonly at?: number } = {}): A[] { return this.law.spawnLine(at); }
-  dissolve(actor: A): void { this.law.dissolve(actor); }
-  dawn(): void { this.law.dawn(); }
+  /** Refused: on the wire the server's patrol stands its riders. */
+  spawnRider(_at: { readonly x: number; readonly z: number; readonly yaw: number; readonly variant?: string; readonly quiet?: boolean }): A | null { throw new Error(standsNoRider); }
+  /** Refused: on the wire the server's patrol lines its riders up. */
+  spawnLine(_at: { readonly count?: number; readonly captain?: boolean; readonly at?: number } = {}): A[] { throw new Error(standsNoRider); }
+  /** Refused: on the wire the server's patrol dissolves its riders. */
+  dissolve(_actor: A): void { throw new Error(standsNoRider); }
   /** On the wire a server rides the night, and a page dresses each row's body once: a rider grown past its kind is a quiet
    *  one. Its gallop's trail is only a look, so it stays this page's, on a body still up. */
   showRows(kind: string, bodies: readonly (A & { readonly rowDriven?: boolean })[], dt: number, cues: Pick<CueDirector, 'cue'>): void {
@@ -208,13 +182,6 @@ export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
       }
       if (a.alive && !a.hidden) this.trail(a, view.bone, dt, cues);
     }
-  }
-  private present(a: A, quiet: boolean): RiderView {
-    const rows = this.rows;
-    if (quiet) { a.scale *= rows.quietScale; a.mesh.scale.setScalar(a.scale); }
-    const view = this.dress(a, quiet);
-    if (quiet) pinBrain(a, view.scope);
-    return view;
   }
   private dress(a: A, quiet: boolean): RiderView {
     const rows = this.rows, key = quiet ? rows.quietLook : rows.looks[a.variant] === undefined ? Object.keys(rows.looks)[0] ?? '' : a.variant;
@@ -233,33 +200,8 @@ export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
     this.ports.cues.cue(rows.cues.form, seat.set(a.position.x, heightAt(a.position.x, a.position.z) + rows.lift.form, a.position.z), UP);
     return { scope, fades, bone };
   }
-  /** The nearest of the drawn targets along the ray, if nearer than `hit` (the body's own capsules). */
-  target(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, hit: TargetHit | null): TargetHit | null {
-    ray.set(origin, dir);
-    const found = nearestJointHit(ray, hit === null ? maxDist : Math.min(maxDist, hit.distance), this.riders, this.joints, this.rows.targets, this.hit.point);
-    if (found === null) return hit;
-    this.hit.animal = found.actor; this.hit.distance = found.distance; this.hit.headshot = found.head;
-    return this.hit;
-  }
-  /** Step the patrol and draw it (`frame`: its own fields beside the player's px / py / pz); the arrows that struck the
-   *  player since the last call. `freeze` holds every actor where it stands. */
-  update(dt: number, _t: number, frame: Readonly<Record<string, number>>, freeze = false): readonly PatrolHit<A>[] {
-    this.hits.length = 0;
-    const rows = this.rows, cues = this.ports.cues, riders = this.law.riders;
-    const effects = this.law.step(dt, frame, freeze);
-    for (let i = riders.length - 1; i >= 0; i--) {
-      const r = riders[i]; if (r === undefined) continue;
-      const a = r.a, effect = effects.get(r), state = r.law.state;
-      if (effect?.['retire'] === 1) { this.law.retire(i); r.view.scope.dispose(); continue; }
-      for (const fade of r.view.fades) fade.value = state[rows.states.fade] ?? 0;
-      if ((state[rows.states.dying] ?? 0) > 0) cues.cue(rows.cues.tear, this.seat(r.view.bone), UP);
-      if (state[rows.states.dead] === 1 || a.hidden) continue;
-      this.trail(a, r.view.bone, dt, cues);
-      if (!freeze && effect?.['shoot'] === 1) this.shoot(r);
-    }
-    this.arrows.update(dt);
-    return this.hits;
-  }
+  /** The server's patrol owns its riders' joint targets (patrolNative): a page's ray keeps the body's own `hit`. */
+  target(_origin: THREE.Vector3, _dir: THREE.Vector3, _maxDist: number, hit: TargetHit | null): TargetHit | null { return hit; }
   private seat(bone: THREE.Object3D): THREE.Vector3 { return seat.set(...this.rows.seat).applyMatrix4(bone.matrixWorld); }
   /** The gallop's cue behind a rider, `rate` a second. */
   private trail(a: A, bone: THREE.Object3D, dt: number, cues: Pick<CueDirector, 'cue'>): void {
@@ -275,15 +217,7 @@ export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
   /** On the wire a server knows who's dying: this tears the one it heard, where it said. */
   hearTear([x = 0, y = 0, z = 0]: readonly number[], cues: Pick<CueDirector, 'cue'>): void { cues.cue(this.rows.cues.tear, seat.set(x, y, z), UP); }
   /** One frame of the arrows a server loosed. */
-  flyRows(dt: number): void { this.hits.length = 0; this.arrows.update(dt); }
-  /** One arrow at the player: the `aim` signal's lead and spread from the rider's shoulders. */
-  private shoot(r: Rider<A>): void {
-    const from = this.seat(r.view.bone); from.y += this.rows.lift.loose * r.a.scale;
-    const aim = this.law.aim(this.rows.aim, from);
-    this.shooter = r.a;
-    this.arrows.launch(from, aimed.set(aim['dx'] ?? 0, aim['dy'] ?? 0, aim['dz'] ?? 0), { damageScale: 1 });
-    this.ports.cues.cue(this.rows.cues.loose, from, UP);
-  }
+  flyRows(dt: number): void { this.arrows.update(dt); }
 }
 
 /** An encounter material: a self-lit `basic` colour (additive, or faded to `opacity`), an FX program (`mode`, its

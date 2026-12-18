@@ -47,17 +47,6 @@ export interface BurstFlyerPorts<A extends AnimalSim> {
   hurt: (damage: number) => void; shove: (yaw: number, speed: number, lift: number) => void;
   flight: { steer: (actor: A, yaw: number, speed: number, altitude: number, turn: number) => void };
 }
-/** Real terrain, wind, altitude, shared random, head/contact and entered tell authority for a wind-borne stooper. */
-export interface WindDiverPorts<A extends AnimalSim> {
-  readonly player: { readonly position: Vector3 }; readonly rock: { readonly x: number; readonly z: number; readonly top: number };
-  readonly phase2: () => boolean; readonly heightAt: (x: number, z: number) => number;
-  readonly wind: () => { readonly x: number; readonly z: number }; readonly random: () => number;
-  readonly isHead: (a: A, p: Vector3) => boolean;
-  readonly tell: { readonly setTime: (t: number) => void; readonly aim: (from: Vector3, to: Vector3, alpha: number) => void;
-    readonly chevron: (point: Vector3 | null) => void; readonly hide: () => void };
-  readonly hurt: (a: A, amount: number) => void; readonly knock: (dx: number, dz: number) => void;
-  readonly grounded: () => void; readonly cry: (at: Vector3) => void; readonly signature: () => void;
-}
 const windScalar = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(600));
 const windPositive = v.pipe(windScalar, v.minValue(Number.MIN_VALUE));
 const windSpeed = v.pipe(windPositive, v.maxValue(40)), windTurn = v.pipe(windScalar, v.maxValue(30)), windFraction = v.pipe(windScalar, v.maxValue(1));
@@ -73,17 +62,14 @@ const WindDiverSpecSchema: v.GenericSchema<BoundedDiverTuningInput, BoundedDiver
     cooldown: windScalar, randomCooldown: windScalar, phaseCooldown: windScalar, phaseRandom: windScalar }),
   ground: v.strictObject({ onScale: windScalar, idleScale: windScalar, seconds: windPositive, damage: windScalar }),
 }), v.check(s => new Set(Object.values(s.fields)).size === 6, 'Distinct altitude and pose fields'));
-/** Strict declared orbit, wind, tell, stoop, weak-point and cooldown tuning. */
+/** Strict declared orbit, wind, tell, stoop, weak-point and cooldown tuning: a wind elite's spec, which its encounter
+ *  brain's host reads (its fields, its stoop's damage). The law itself is the brain's module. */
 export type WindDiverSpec = v.InferOutput<typeof WindDiverSpecSchema>;
 /** Validate and copy all tuning before a native actor can be mutated. */
 export function readWindDiverSpec(input: unknown): WindDiverSpec { return v.parse(WindDiverSpecSchema, input); }
 
-const windFinite = v.pipe(v.number(), v.finite()), windTriple = v.tuple([windFinite, windFinite, windFinite]);
-const WindDiverSaved: v.GenericSchema<BoundedDiverSaveInput, BoundedDiverSave> = v.strictObject({ st: v.picklist(['soar', 'tell', 'stoop', 'ground', 'climb']), stT: windFinite, stoopT: windFinite,
-  ang: windFinite, centre: windTriple, tgt: windTriple, overYou: v.boolean() });
 /** One admitted flight pattern, immutable home and ordered attack contract. */
-export type DiverProfile<A extends AnimalSim = AnimalSim> =
-  | { pattern: 'wind'; spec: WindDiverSpec; ports: WindDiverPorts<A> }
+export type DiverProfile =
   | { pattern: 'orbit'; spec: OrbitDiverSpec; home: OrbitDiverHome; strike: StrikeSpec }
   | { pattern: 'patrol'; spec: PatrolDiverSpec; home: { x: number; z: number }; strike: StrikeSpec }
   | { pattern: 'burst'; spec: BurstFlyerSpec; home: OrbitDiverHome; strike: StrikeSpec };
@@ -91,10 +77,9 @@ export type DiverProfile<A extends AnimalSim = AnimalSim> =
 export type DiverObservation<A extends AnimalSim> =
   | (OrbitDiverPorts<A> & { pattern: 'orbit' })
   | (PatrolDiverPorts<A> & { pattern: 'patrol' })
-  | (BurstFlyerPorts<A> & { pattern: 'burst' })
-  | { pattern: 'wind'; actor: A; player: Vector3 };
+  | (BurstFlyerPorts<A> & { pattern: 'burst' });
 /** Flight policy phases; strike windup/contact/recovery are owned by the shared strike runner. */
-export type DiverState = 'circle' | 'stalk' | 'dive' | 'rise' | 'glide' | 'climb' | 'drift' | 'dart' | 'grounded' | 'soar' | 'tell' | 'stoop' | 'ground' | 'strike' | 'rest';
+export type DiverState = 'circle' | 'stalk' | 'dive' | 'rise' | 'glide' | 'climb' | 'drift' | 'dart' | 'grounded' | 'strike' | 'rest';
 const finite = v.pipe(v.number(), v.finite());
 const orbitContinuation = v.strictObject({ contract: v.string(), state: v.picklist(['circle', 'stalk', 'dive', 'rise']),
   angle: finite, rest: finite, timer: v.pipe(finite, v.minValue(0)), diving: v.pipe(finite, v.minValue(0)), strikes: v.unknown() });
@@ -102,8 +87,7 @@ const patrolContinuation = v.strictObject({ contract: v.string(), state: v.pickl
   clock: v.pipe(finite, v.minValue(0)), rest: finite, struck: v.boolean(), strikes: v.unknown() });
 const burstContinuation = v.strictObject({ contract: v.string(), state: v.picklist(['drift', 'dart']),
   angle: finite, dart: v.pipe(finite, v.minValue(0)), strikes: v.unknown() });
-function admitProfile<A extends AnimalSim>(profile: DiverProfile<A>): DiverProfile<A> {
-  if (profile.pattern === 'wind') return { ...profile, spec: readWindDiverSpec(profile.spec) };
+function admitProfile(profile: DiverProfile): DiverProfile {
   if (profile.pattern === 'orbit') {
     const { spec, home, strike } = profile;
     const values = [spec.circleSpeed, spec.hangAltitude, spec.stalkSpeed, spec.diveSpeed, spec.restSeconds, spec.noticeRadius,
@@ -141,11 +125,10 @@ function admitProfile<A extends AnimalSim>(profile: DiverProfile<A>): DiverProfi
   return { pattern: profile.pattern, spec: { ...profile.spec }, home: { ...profile.home }, strike };
 }
 
-/** Parametric orbit/patrol/burst/wind policy with one contact runner and exact preset save contracts. */
+/** Parametric orbit/patrol/burst policy with one contact runner and exact preset save contracts. */
 export class DiverBrain<A extends AnimalSim> {
-  private readonly boundActor: A | null;
-  private get actor(): A { if (this.boundActor === null) throw new Error('Missing diver actor authority'); return this.boundActor; }
-  private readonly profile: DiverProfile<A>;
+  private readonly actor: A;
+  private readonly profile: DiverProfile;
   private reportedFrames: Set<string> | undefined;
   private rejectFrame(message: string): false {
     const reported = this.reportedFrames ??= new Set();
@@ -163,17 +146,9 @@ export class DiverBrain<A extends AnimalSim> {
   private clock = 0;
   private struck = false;
   private dart = 0;
-  constructor(actor: null, profile: Extract<DiverProfile<A>, { pattern: 'wind' }>);
-  constructor(actor: A, profile: Exclude<DiverProfile<A>, { pattern: 'wind' }>);
-  constructor(actor: A | null, profile: DiverProfile<A>) {
-    if (actor === null && profile.pattern !== 'wind') throw new Error('Missing diver actor authority');
-    this.boundActor = actor; this.profile = admitProfile(profile);
+  constructor(actor: A, profile: DiverProfile) {
+    this.actor = actor; this.profile = admitProfile(profile);
     const p = this.profile;
-    if (p.pattern === 'wind') {
-      this.phaseValue = 'soar'; this.windStoopT = p.spec.initialCooldown;
-      this.contract = ''; return;
-    }
-    if (actor === null) throw new Error('Missing diver actor authority');
     this.phaseValue = p.pattern === 'orbit' ? 'circle' : p.pattern === 'patrol' ? 'glide' : 'drift';
     if (p.pattern === 'orbit') {
       this.angle = Math.atan2(actor.position.z - p.home.z, actor.position.x - p.home.x);
@@ -188,7 +163,6 @@ export class DiverBrain<A extends AnimalSim> {
   private set mode(value: DiverState) { this.phaseValue = value; }
   /** Exact legacy clock/strike continuation, including each preset's JSON field order. */
   snapshot(): SimValue {
-    if (this.profile.pattern === 'wind') return this.windSnapshot();
     if (this.profile.pattern === 'orbit') return JSON.stringify({ contract: this.contract, state: this.mode,
       angle: this.angle, rest: this.rest, timer: this.timer, diving: this.diving, strikes: this.strikes.snapshot() });
     if (this.profile.pattern === 'patrol') return JSON.stringify({ contract: this.contract, state: this.mode,
@@ -197,7 +171,6 @@ export class DiverBrain<A extends AnimalSim> {
   }
   /** Validate all clocks and immutable references before mutation; restoration publishes no body effects. */
   restore(saved: unknown): void {
-    if (this.profile.pattern === 'wind') { this.restoreWind(saved); return; }
     const p = this.profile, name = p.pattern === 'burst' ? 'burst flyer' : `${p.pattern} diver`;
     if (typeof saved !== 'string') throw new Error(`Invalid ${name} continuation`);
     const parsed: unknown = JSON.parse(saved);
@@ -220,7 +193,7 @@ export class DiverBrain<A extends AnimalSim> {
       this.strikes.restore(strikes, [p.strike]); this.mode = value.state; this.angle = value.angle; this.dart = value.dart;
     }
   }
-  private context(c: OrbitDiverPorts<A> | PatrolDiverPorts<A> | BurstFlyerPorts<A>, p: Exclude<DiverProfile<A>, { pattern: 'wind' }>): StrikeContext {
+  private context(c: OrbitDiverPorts<A> | PatrolDiverPorts<A> | BurstFlyerPorts<A>, p: DiverProfile): StrikeContext {
     this.chest.copy(c.player); this.chest.y += p.spec.targetHeight;
     return { actor: this.actor, target: this.chest, canReach: () => c.reach(this.actor), hit: value => {
       if (p.pattern === 'patrol') this.struck = true;
@@ -232,7 +205,7 @@ export class DiverBrain<A extends AnimalSim> {
   // Zero is an interrupt's second wake in the same frame, not an invalid simulation step.
   private step(c: DiverObservation<A>): boolean {
     if (c.pattern !== this.profile.pattern) return this.rejectFrame('Incompatible diver observation');
-    if (c.pattern !== 'wind' && (!Number.isFinite(c.dt) || c.dt < 0 || c.dt > 1)) {
+    if (!Number.isFinite(c.dt) || c.dt < 0 || c.dt > 1) {
       return this.rejectFrame(`Invalid ${c.pattern === 'burst' ? 'burst flyer' : `${c.pattern} diver`} step`);
     }
     return true;
@@ -243,7 +216,6 @@ export class DiverBrain<A extends AnimalSim> {
     if (p.pattern === 'orbit' && c.pattern === 'orbit') this.thinkOrbit(c, p);
     else if (p.pattern === 'patrol' && c.pattern === 'patrol') this.thinkPatrol(c, p);
     else if (p.pattern === 'burst' && c.pattern === 'burst') this.thinkBurst(c, p);
-    else if (p.pattern === 'wind' && c.pattern === 'wind') this.decideWind(c.actor, c);
   }
   /** Advance one body tick; the host retains flight, reach, damage and impulse authority. */
   act(c: DiverObservation<A>): void {
@@ -251,7 +223,6 @@ export class DiverBrain<A extends AnimalSim> {
     if (p.pattern === 'orbit' && c.pattern === 'orbit') this.actOrbit(c, p);
     else if (p.pattern === 'patrol' && c.pattern === 'patrol') this.actPatrol(c, p);
     else if (p.pattern === 'burst' && c.pattern === 'burst') this.actBurst(c, p);
-    else if (p.pattern === 'wind') this.rejectFrame('Wind motion uses the explicit encounter frame');
   }
   private thinkOrbit(c: OrbitDiverPorts<A>, profile: Extract<DiverProfile, { pattern: 'orbit' }>): void {
     const a = this.actor; if (!a.alive) return;
@@ -331,120 +302,6 @@ export class DiverBrain<A extends AnimalSim> {
     c.flight.steer(a, Math.atan2(profile.home.x + Math.cos(this.angle) * profile.home.r - a.position.x,
       profile.home.z + Math.sin(this.angle) * profile.home.r - a.position.z), profile.spec.circleSpeed, profile.home.y, 3);
   }
-  private windStT = 0;
-  private windStoopT = 0;
-  private readonly windCentre = new Vector3(); private readonly windTarget = new Vector3();
-  private readonly windFrom = new Vector3(); private readonly windDelta = new Vector3();
-  private windOverPlayer = false;
-  private requireWind(): void { if (this.profile.pattern !== 'wind') throw new Error('Incompatible wind diver pattern'); }
-  private get windSpec(): WindDiverSpec { const p = this.profile; if (p.pattern !== 'wind') throw new Error('Incompatible wind diver pattern'); return p.spec; }
-  private get windPorts(): WindDiverPorts<A> { const p = this.profile; if (p.pattern !== 'wind') throw new Error('Incompatible wind diver pattern'); return p.ports; }
-  private windPhase(): v.InferOutput<typeof WindDiverSaved>['st'] {
-    const phase = this.mode;
-    if (phase === 'soar' || phase === 'tell' || phase === 'stoop' || phase === 'ground' || phase === 'climb') return phase;
-    throw new Error('Incompatible wind diver phase');
-  }
-  private get windP2(): boolean { return this.windPorts.phase2(); }
-  /** Return to the climb phase without resetting retained clocks. */
-  resetWind(): void { this.requireWind(); this.mode = 'climb'; this.windPorts.tell.hide(); }
-  /** Release transient entered tells without changing the body law. */
-  disposeWindTell(): void { this.requireWind(); this.windPorts.tell.hide(); this.windPorts.tell.chevron(null); }
-  private windCruise(a: A | null): number {
-    if (!this.windOverPlayer) return this.windPorts.rock.top + (this.windP2 ? this.windSpec.cruise.homePhase2 : this.windSpec.cruise.home);
-    // over you — but never inside the rock's flank the orbit swings across: 18 m clear of the ground under him
-    const over = a !== null ? this.windPorts.heightAt(a.position.x, a.position.z) + this.windSpec.cruise.clearance : -Infinity;
-    return Math.max(this.windPorts.player.position.y + (this.windP2 ? this.windSpec.cruise.playerPhase2 : this.windSpec.cruise.player), over);
-  }
-  /** Initialize a real deferred body at its declared home altitude. */
-  spawnWind(a: A): void { this.requireWind();
-    this.windCentre.set(this.windPorts.rock.x, 0, this.windPorts.rock.z);
-    a.mem[this.windSpec.fields.altitude] = this.windCruise(a); a.mem[this.windSpec.fields.flap] = this.windSpec.pose.initialFlap;
-    this.mode = 'soar'; this.windStoopT = this.windSpec.initialCooldown;
-  }
-  /** Resolve the grounded weak point with the authoritative head query. */
-  windDamage(a: A, p: Vector3): number { this.requireWind();
-    if (this.mode === 'ground') return this.windPorts.isHead(a, p) ? 1 : this.windSpec.ground.damage;       // grounded: every hit a headshot
-    return 1;
-  }
-  /** Preserve the manager decision cadence without taking frame motion authority. */
-  decideWind(a: A, c: { readonly player: Vector3 }): void { this.requireWind(); a.lookTarget.copy(c.player); a.lookWeight = 1; a.setMotion(a.yaw, 0, this.windSpec.lookTurn); }
-  /** Advance the frame law; query actual terrain, wind and shared random only on their original frames. */
-  advanceWind(a: A | null, dt: number, t: number, engaged: boolean, leashing: boolean): void { this.requireWind();
-    if (a === null) return;
-    const wind = this.windPorts.wind();
-    this.windPorts.tell.setTime(t);
-    this.windStT += dt;
-    const p = this.windPorts.player.position, m = a.mem;
-    // the orbit centre: over you while engaged, back over the rock otherwise; always drifting downwind
-    const home = leashing || !engaged;
-    this.windOverPlayer = !home;
-    const cx = home ? this.windPorts.rock.x : p.x, cz = home ? this.windPorts.rock.z : p.z;
-    this.windCentre.x += (cx + wind.x * this.windSpec.orbit.windScale - this.windCentre.x) * Math.min(1, dt * this.windSpec.orbit.ease);
-    this.windCentre.z += (cz + wind.z * this.windSpec.orbit.windScale - this.windCentre.z) * Math.min(1, dt * this.windSpec.orbit.ease);
-    const R = this.windSpec.orbit.radius;
-    switch (this.windPhase()) {
-      case 'soar': case 'climb': {
-        this.angle += dt * this.windSpec.orbit.speed / R;
-        const tx = this.windCentre.x + Math.cos(this.angle) * R, tz = this.windCentre.z + Math.sin(this.angle) * R;
-        const k = this.mode === 'climb' ? this.windSpec.orbit.climbEase : this.windSpec.orbit.soarEase;
-        a.position.x += (tx - a.position.x) * Math.min(1, dt * k); a.position.z += (tz - a.position.z) * Math.min(1, dt * k);
-        a.yaw = a.desiredYaw = Math.atan2(-Math.sin(this.angle), Math.cos(this.angle));
-        const cruise = this.windCruise(a);
-        const alt = m[this.windSpec.fields.altitude] ?? cruise;
-        m[this.windSpec.fields.altitude] = this.mode === 'climb' ? Math.min(cruise, alt + this.windSpec.orbit.climbSpeed * dt) : alt + (cruise + this.windSpec.cruise.wave * Math.sin(t * this.windSpec.cruise.waveFrequency) - alt) * Math.min(1, dt * this.windSpec.cruise.ease);
-        m[this.windSpec.fields.flap] = this.mode === 'climb' ? this.windSpec.pose.climbFlap : this.windSpec.pose.soarFlap + this.windSpec.pose.waveFlap * Math.max(0, Math.sin(t * this.windSpec.pose.flapFrequency)); m[this.windSpec.fields.fold] = 0; m[this.windSpec.fields.ground] = 0; m[this.windSpec.fields.bank] = this.windSpec.pose.bank;
-        if (this.mode === 'climb' && (m[this.windSpec.fields.altitude] ?? 0) >= cruise - this.windSpec.orbit.arrival) this.mode = 'soar';
-        if (engaged && this.mode === 'soar') { this.windStoopT -= dt; if (this.windStoopT <= 0) { this.mode = 'tell'; this.windStT = 0; this.windPorts.signature(); this.windPorts.cry(a.position); } }
-        break;
-    }
-      case 'tell': {
-        // hangs on the wind, wings half folding; a gold line streaks from it to you, the chevron at the screen edge
-        const T = this.windP2 ? this.windSpec.tell.phase2Seconds : this.windSpec.tell.seconds;
-        m[this.windSpec.fields.flap] = this.windSpec.pose.tellFlap; m[this.windSpec.fields.fold] = this.windSpec.pose.tellFold * (this.windStT / T); m[this.windSpec.fields.bank] = 0;
-        a.yaw = a.desiredYaw = Math.atan2(p.x - a.position.x, p.z - a.position.z);
-        a.headWorld(this.windFrom);
-        this.windDelta.set(p.x, p.y + this.windSpec.tell.targetHeight, p.z);
-        this.windPorts.tell.aim(this.windFrom, this.windDelta, this.windSpec.tell.alpha + this.windSpec.tell.alphaGrowth * (this.windStT / T));
-        this.windPorts.tell.chevron(this.windFrom);
-        if (this.windStT >= T) { this.mode = 'stoop'; this.windStT = 0; this.windTarget.set(p.x, p.y + this.windSpec.stoop.targetHeight, p.z); }
-        break;
-    }
-      case 'stoop': {
-        m[this.windSpec.fields.fold] = 1; m[this.windSpec.fields.flap] = 0;
-        this.windFrom.set(a.position.x, m[this.windSpec.fields.altitude] ?? 0, a.position.z);
-        this.windDelta.copy(this.windTarget).sub(this.windFrom);
-        const L = this.windDelta.length(), step = this.windSpec.stoop.speed * dt;
-        this.windPorts.tell.aim(this.windFrom, this.windTarget, this.windSpec.stoop.alpha);
-        this.windPorts.tell.chevron(this.windFrom);
-        if (L <= step + this.windSpec.stoop.arrival) {
-          this.windPorts.tell.hide(); this.windPorts.tell.chevron(null);
-          a.position.x = this.windTarget.x; a.position.z = this.windTarget.z;
-          if (Math.hypot(p.x - this.windTarget.x, p.z - this.windTarget.z) < this.windSpec.stoop.range && p.y - this.windPorts.heightAt(p.x, p.z) < this.windSpec.stoop.playerHeight) {
-            this.windPorts.hurt(a, this.windSpec.stoop.damage); this.windPorts.knock(p.x - this.windFrom.x, p.z - this.windFrom.z);
-            this.mode = 'climb'; m[this.windSpec.fields.altitude] = this.windTarget.y + this.windSpec.stoop.climbHeight;
-          } else { this.mode = 'ground'; this.windStT = 0; m[this.windSpec.fields.altitude] = this.windPorts.heightAt(a.position.x, a.position.z) + this.windSpec.ground.onScale * a.scale; this.windPorts.grounded(); }
-          this.windStoopT = this.windP2 ? this.windSpec.stoop.phaseCooldown + this.windPorts.random() * this.windSpec.stoop.phaseRandom : this.windSpec.stoop.cooldown + this.windPorts.random() * this.windSpec.stoop.randomCooldown;
-        } else {
-          this.windDelta.multiplyScalar(step / L);
-          a.position.x += this.windDelta.x; a.position.z += this.windDelta.z; const altitude = (m[this.windSpec.fields.altitude] ?? 0) + this.windDelta.y; m[this.windSpec.fields.altitude] = altitude; m[this.windSpec.fields.smoothed] = altitude;
-          a.yaw = a.desiredYaw = Math.atan2(this.windDelta.x, this.windDelta.z);
-      }
-        break;
-    }
-      case 'ground': {
-        m[this.windSpec.fields.ground] = 1; m[this.windSpec.fields.fold] = 0; m[this.windSpec.fields.flap] = 0;
-        m[this.windSpec.fields.altitude] = this.windPorts.heightAt(a.position.x, a.position.z) + this.windSpec.ground.idleScale * a.scale;
-        if (this.windStT > this.windSpec.ground.seconds) { this.mode = 'climb'; m[this.windSpec.fields.ground] = 0; }
-        break;
-    }
-      default: break;
-  }
-    if (this.mode !== 'tell' && this.mode !== 'stoop') { this.windPorts.tell.hide(); this.windPorts.tell.chevron(null); }
-  }
-  /** Capture every custom clock and fixed target without events or draws. */
-  windSnapshot(): v.InferOutput<typeof WindDiverSaved> { this.requireWind(); return { st: this.windPhase(), stT: this.windStT, stoopT: this.windStoopT, ang: this.angle, centre: [this.windCentre.x, this.windCentre.y, this.windCentre.z], tgt: [this.windTarget.x, this.windTarget.y, this.windTarget.z], overYou: this.windOverPlayer }; }
-  /** Validate the complete continuation atomically before mutation. */
-  private restoreWind(input: unknown): void { const s = v.parse(WindDiverSaved, input); this.mode = s.st; this.windStT = s.stT; this.windStoopT = s.stoopT; this.angle = s.ang; this.windCentre.fromArray(s.centre); this.windTarget.fromArray(s.tgt); this.windOverPlayer = s.overYou; }
 }
 
 /** Complete admitted data, independent of validator implementation metadata. */
@@ -519,22 +376,3 @@ interface BoundedDiverTuningFields {
     };
 }
 type BoundedDiverTuning = { [Key in keyof BoundedDiverTuningFields]: BoundedDiverTuningFields[Key] };
-type BoundedDiverSaveInput = BoundedDiverSave;
-interface BoundedDiverSaveFields {
-    st: "ground" | "tell" | "stoop" | "soar" | "climb";
-    stT: number;
-    stoopT: number;
-    ang: number;
-    centre: [
-        number,
-        number,
-        number
-    ];
-    tgt: [
-        number,
-        number,
-        number
-    ];
-    overYou: boolean;
-}
-type BoundedDiverSave = { [Key in keyof BoundedDiverSaveFields]: BoundedDiverSaveFields[Key] };

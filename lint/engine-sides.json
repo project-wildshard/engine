@@ -1970,7 +1970,6 @@
     "src/shared/game/boss/jointTargets.ts": "shared",
     "src/shared/game/boss/lane.ts": "shared",
     "src/shared/game/boss/openArenaFight.ts": "shared",
-    "src/shared/game/boss/patrolLaw.ts": "shared",
     "src/shared/game/boss/slotLaw.ts": "shared",
     "src/shared/game/compendium/finds.ts": "shared",
     "src/shared/game/compendium/keepsakeProgression.ts": "shared",

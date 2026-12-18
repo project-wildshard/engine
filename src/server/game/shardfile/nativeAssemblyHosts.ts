@@ -365,7 +365,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(pl
       // HOST-AUDIT HA17 (lane ha17-9): the roster's rows, the plan's `elites` or the row's
       const elites = at.plan.elites;
       const roster = elites === undefined ? undefined : await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: CaptainKnock }[] }>(product, elites.rows), kernels = roster?.kernels ?? [];
-      const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown, roster);
+      const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, roster);
       return run => {
         let captain: NativeCaptain | null = null, windElite: NativeWindElite | null = null;
         const finish = patrol.begin(run.host, { eliteDamage: (_host, actor, request) => captain?.scale(actor, request.point) ?? run.arena?.eliteDamage(actor, request) ?? 1, beforePatrol: (host, dt) => { slots?.advance(host, dt); captain?.advance(dt); windElite?.advance(dt); }, afterPatrol: (_host, dt) => { run.arena?.advance(dt); } });
