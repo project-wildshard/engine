@@ -36,3 +36,16 @@ passed alone.
 The format package is a cook input, so the cook hash moved; the golden
 digest did not, and cook-version.json records a same-output declaration
 (cook 1.44.0 stays) so cook prefill carries the indexes.
+
+## box-load red holds the v0.1.157 cut (12-18)
+
+The nightly box-load ran on 463425d4c (the cron fires at main's head)
+and failed as it has every run since 12-13 (3b5ebae0d, 769e19068,
+f7a4dea8d, afb2c5165, 19993000f): legs 3 and 4 were refused `full`
+and the probe saw 11 players of the 36 it wants. The workflow says
+staging needs `WORLD_SEATS 40` for its 32 bots; the box holds fewer, so
+this is the box's config, not code. Repo-kit refuses a cut from a head
+with any red workflow, so this note is the commit the train cuts from;
+the seats are for whoever owns the box (no ssh to the mini from this
+lane). ci-reports' nine-street leg also hit its 25-minute limit on
+463425d4c and passed on a rerun.
