@@ -13,6 +13,12 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.155 (2026-12-18)
+
+- Engine reads shard-format 0.122.3: one in-place repair, HA29's spawn posts, so proof-stranger r3 cooks.
+- Cook 1.43.0: live zones cook as before; only the old-format golden fixture moved.
+- Keyed sky and toon looks read world/days as shipped, with no chain step.
+
 ## v0.1.154 (2026-12-17)
 
 - Release v0.1.154: 39 green commits since v0.1.153.
