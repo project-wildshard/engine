@@ -111,23 +111,22 @@ describe('the cook provenance', () => {
 
   // COOK-READS-MIGRATED CM6: the admission's copy and the provenance come from one run; a refused raw ran the chain twice.
   it('runs the chain once per cook, for a refused raw and for a valid one', async () => {
-    const last = FORMAT_MIGRATIONS.at(-1);
-    if (last === undefined) throw new Error('the format ships no migration');
-    let runs = 0, sweeps = 0;
-    // An original below the step's format runs `apply` once; one at it asks `repairs` once. Format 0.94's runner
-    // (RUNNER 2) then sweeps the repairs again at the reached version until none runs: one more ask after an apply.
-    const counting: FormatMigration = {id: 'cm6-test-count', to: last.to, touches: 'data', affects: [],
-      apply: () => { runs++; }, repairs: () => { if (runs === 0) runs++; else sweeps++; return false; }};
+    // Format 0.122.0 ships an empty chain, and a test step that takes the made-up old product (0.1.0.1, legacy layout)
+    // to a later format now meets the envelope changes no step makes. So the counting step sits at the product's own
+    // format: each run asks its `repairs` once, and a refused raw's second run would ask it twice.
+    let asks = 0;
+    const counting: FormatMigration = {id: 'cm6-test-count', to: '0.1.0.1', touches: 'data', affects: [],
+      apply: () => { throw new Error('the counting step never applies'); }, repairs: () => { asks++; return false; }};
     const ports: CookJobPorts = {migrations: [...FORMAT_MIGRATIONS, counting],
       check: (shard, assets, sections) => checkShardfile(shard, assets, {sections}), wireBytes: () => 0, now: () => 0};
     const refused = await runCookJob(h.real, join(h.scratch, 'cm6-refused'), ports);
-    expect(refused.provenance?.applied).toContain(counting.id);
-    expect([runs, sweeps]).toEqual([1, 1]);
-    runs = 0; sweeps = 0;
+    expect(refused.provenance).toBeDefined();
+    expect(asks).toBe(1);
+    asks = 0;
     const valid = writeTar(migrateShardfile(readTar(h.real), {hash: hashOf}).files);
     const cooked = await runCookJob(valid, join(h.scratch, 'cm6-valid'), ports);
     expect(cooked.provenance?.applied).toEqual([]);
-    expect([runs, sweeps]).toEqual([1, 0]);
+    expect(asks).toBe(1);
   }, 120_000);
 
   it('gives nothing for bytes the chain cannot read, so the validator refusal stands', () => {

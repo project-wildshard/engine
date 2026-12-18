@@ -19,8 +19,8 @@ import {checkShardfile} from '../src/server/host/checkShardfile';
 import {hashOf, legacyMigrationFixture, useCookHarness} from './fixtures/cookWorkerHarness';
 
 const OLD = 'region-old', NEW = 'region', SECTION = 'sections/quests/quests.json';
-const last = FORMAT_MIGRATIONS.at(-1);
-if (last === undefined) throw new Error('the format ships no migration');
+// Format 0.122.0 ships an empty chain, so the rename is a repair at the made-up old product's own format (0.1.0.1):
+// a step that took it later would meet the envelope changes no step makes any more.
 
 /** Every `kind` equal to `from`, anywhere in a value, becomes `to` (format-migration-ops' renameKind on `kind`). */
 function renamed(value: unknown, from: string, to: string): void {
@@ -33,7 +33,7 @@ function renamed(value: unknown, from: string, to: string): void {
 }
 const carriesOld = (shard: Readonly<MigratingShard>): boolean => [...shard.sections.values()].some(value => JSON.stringify(value).includes(`"kind":"${OLD}"`));
 const renameStep: FormatMigration = {
-  id: 'fe9d-test-rename-region', to: last.to, touches: 'data', affects: [],
+  id: 'fe9d-test-rename-region', to: '0.1.0.1', touches: 'data', affects: [],
   apply: (shard: MigratingShard): void => { for (const value of [...shard.sections.values(), ...shard.mounts.values()]) renamed(value, OLD, NEW); },
   repairs: carriesOld,
 };

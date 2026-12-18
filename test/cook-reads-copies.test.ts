@@ -7,6 +7,7 @@ import {readdirSync, readFileSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {chainIdOf, FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/format/formatMigrations';
+import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import {CopyRefusedError, runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
@@ -14,13 +15,12 @@ import {cookRoute, type ExpectedCopy} from '../src/cook/game/cookProvenance';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {hashOf, legacyMigrationFixture, useCookHarness} from './fixtures/cookWorkerHarness';
 
-const last = FORMAT_MIGRATIONS.at(-1);
-if (last === undefined) throw new Error('the format ships no migration');
+// Format 0.122.0 ships an empty chain, so a test step goes to the reader's own format.
 
 /** A step that counts the chain's runs: an original below its format runs `apply`, one at it asks `repairs`. */
 function counted(): {readonly migrations: readonly FormatMigration[]; readonly runs: () => number} {
   let runs = 0;
-  const step: FormatMigration = {id: 'cm1-test-count', to: last?.to ?? '', touches: 'data', affects: [],
+  const step: FormatMigration = {id: 'cm1-test-count', to: SHARDFILE_VERSION, touches: 'data', affects: [],
     apply: () => { runs++; }, repairs: () => { runs++; return false; }};
   return {migrations: [...FORMAT_MIGRATIONS, step], runs: () => runs};
 }
