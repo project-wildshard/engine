@@ -29,3 +29,11 @@ elites, and the live-plains fixture reads the elite constructs there.
 The host ruler's `standClientFeatures` mirrors the patrol page as
 admitClientPlan stands it, and `--feed` re-measures the register: three
 single-shard page features (the three kinds, now page-stood) drop out.
+
+## The storm figure's literal (12-18)
+
+Format's one-way ceiling `engine.kind-literals` is 0: no engine source
+literal may spell a pinned species kind. `TimedEntryRow`'s figures typed
+`storm: 'rider' | 'captain'`, and `captain` is a species kind, so the
+next format CI would have gone red on engine main. The figures now take
+the format's own type (`EncounterStandPatrolPage['figures']`).

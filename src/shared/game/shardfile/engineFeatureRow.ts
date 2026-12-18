@@ -5,6 +5,7 @@ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { BakedTilesRow } from '@wildshard/format/bakedTiles';
 import type { PageHerd } from '@wildshard/format/creatures';
 import type { EliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
+import type { EncounterStandPatrolPage } from '@wildshard/format/encounterStand';
 import type { MountPlanRow } from '../riding/mountSession';
 
 /** HOST-AUDIT HA19 (lane quest-page, format 0.118): a page row's entry, what its plan rows held. */
@@ -49,7 +50,7 @@ export interface ArenaEntryRow { readonly kind: 'arena-room.entry'; readonly own
  *  it is what the format's `timed.encounters` row held, so the engine types it for the kind's delete. */
 export interface TimedEntryRow {
   readonly kind: 'timed.encounters'; readonly owner: string; readonly file: string; readonly draws: string; readonly guest: string; readonly weather: string;
-  readonly sites?: string; readonly figures: { readonly rider: string; readonly captain: string; readonly storm: 'rider' | 'captain' };
+  readonly sites?: string; readonly figures: Readonly<EncounterStandPatrolPage['figures']>;
 }
 /** HOST-AUDIT HA18: a patrol's elites, as the page constructs them over its night and weather (the
  *  format's `elite.construct` row) and binds them at play (its `elite.entry` row), from the stand's `page.elites`. */
