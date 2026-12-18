@@ -14,6 +14,7 @@ import { publishWorldState } from '@wildshard/engine/sim/shardRows';
 import { onSimHostRestored } from '@wildshard/engine/sim/snapshot';
 import { parseActorProjectionV2 } from '@wildshard/format/actorProjectionV2';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
+import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
 import { EncounterSitesSchema, TimedEncountersSchema } from '@wildshard/format/encounterRows';
 import { SceneDressingSchema } from '@wildshard/format/sceneDressing';
 import { declaredProjections } from '../../../shared/game/shardfile/declaredProjections';
@@ -71,7 +72,8 @@ export interface SlotPlan {
 export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section' | 'file'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: SlotFiles): Promise<SlotPlan | null> {
   const timing = v.parse(TimedEncountersSchema, await product.json<unknown>(files.rows)), declared = timing.slots.actors;
   if (declared === undefined) return null;
-  const plan = parseClientPlan(serverPlan(product)), timed = plan.features.find(row => row.kind === 'timed.encounters');
+  // HOST-AUDIT HA18: the night's row is its patrol stand's page, else the plan's
+  const timed = withStandPages(parseClientPlan(serverPlan(product)).features, product.shardfile?.encounters ?? []).find(row => row.kind === 'timed.encounters');
   if (timed?.kind !== 'timed.encounters') throw new Error('Slots require their timed encounter');
   const scenes = v.parse(v.object({ dressing: v.object({ phone: v.string() }) }), product.section('world/scenes'));
   const [poses, dressing] = await Promise.all([readEncounterPoses(product, [declared.kind]),

@@ -30,9 +30,13 @@ import { sha256 } from '../src/shared/game/shard/moduleHash';
 import { emptyShardfile } from '../src/shared/host/author';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { withWeatherWitness } from './fixtures/weatherInlineWitness';
+import type { TimedEntryRow } from '../src/shared/game/shardfile/engineFeatureRow';
 
 const input = {kind: 'timed.encounters', owner: 'quarry.watch', file: 'combat/schedules/quarry.json', draws: 'quarry.draws', species: 'quarry.species', guest: 'guardian', weather: 'quarry.weather',
   figures: {rider: 'quarry.guard', captain: 'quarry.captain', storm: 'rider'}};
+/** The night as the engine installs it (HOST-AUDIT HA18, lane nalati-r4: a patrol stand's page, or the plan's row). */
+const row: TimedEntryRow = {kind: 'timed.encounters', owner: input.owner, file: input.file, draws: input.draws, guest: input.guest, weather: input.weather,
+  figures: {rider: input.figures.rider, captain: input.figures.captain, storm: 'rider'}};
 /** The balbal's return modules, lent as Nalati's kit lends them before its night installs (clientReturnModules.ts). */
 async function lendGuestModules(scope: Scope): Promise<void> {
   const nalati = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
@@ -80,10 +84,10 @@ test('the original two figure copies publish one watch and defer the day-clock l
   const f = fixture();
   try {
     await lendGuestModules(f.scope);
-    const night = await installClientTimedEncounters(f.ctx, input);
+    const night = await installClientTimedEncounters(f.ctx, row);
     expect(entryOwner(f.scope, 'timed-encounters', input.owner)).toBe(night);
     expect(f.copies).toEqual([input.figures.rider, input.figures.captain]);
-    await expect(installClientTimedEncounters(f.ctx, input)).rejects.toThrow('already exists');
+    await expect(installClientTimedEncounters(f.ctx, row)).rejects.toThrow('already exists');
     expect(f.copies).toHaveLength(2);
     expect(() => night.update(.01, .01)).not.toThrow();
   } finally { f.scope.dispose(); f.figure.dispose(); }
@@ -92,7 +96,7 @@ test('retirement during named-file admission refuses before encounter presentati
   const f = fixture(true), before = f.game.scene.children.length;
   try {
     await lendGuestModules(f.scope);
-    await expect(installClientTimedEncounters(f.ctx, input)).rejects.toThrow('owner left during admission');
+    await expect(installClientTimedEncounters(f.ctx, row)).rejects.toThrow('owner left during admission');
     expect(f.game.scene.children.length).toBeLessThanOrEqual(before);
     expect(() => entryOwner(f.scope, 'timed-encounters', input.owner)).toThrow('scope has ended');
   } finally { f.scope.dispose(); f.figure.dispose(); }

@@ -2,8 +2,8 @@
 import * as v from 'valibot';
 import { DeclaredEliteEntry } from '../elites/eliteEntry';
 import { parseEliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
-import { parseClientPlan } from '@wildshard/format/clientPlan';
 import type { ShardContext } from '../shard/context';
+import type { EliteConstructRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { pageAir } from '../population/pageAir';
 import { SceneDressing } from './sceneDressing';
@@ -11,9 +11,7 @@ import { entryOwner, lateEntryOwner, presentEntryOwner, publishEntryOwner, type 
 
 /** Parsing/freezing the entry allocates no body, UI, programme instance or RNG
  * stream. Its original bind feature consumes these exact owners at play. */
-export async function installClientEliteConstruction(ctx: ShardContext, input: unknown): Promise<EliteEntryConstruction> {
-  const row = parseClientPlan({version: 1, features: [input]}).features[0];
-  if (row?.kind !== 'elite.construct') throw new Error('Invalid elite construction feature');
+export async function installClientEliteConstruction(ctx: ShardContext, row: EliteConstructRow): Promise<EliteEntryConstruction> {
   const runtime = ctx.game.runtime, world = runtime?.world, scope = ctx.scope, product = ctx.product;
   if (runtime === undefined || world === undefined || world === null || scope.disposed || scope.disposing)
     throw new Error('Elite construction requires its live original world');

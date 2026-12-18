@@ -5,7 +5,7 @@
  * section and no entry rows: naming both is refused.
  */
 import type { EncounterStand } from '@wildshard/format/encounterStand';
-import type { ArenaEntryRow } from './engineFeatureRow';
+import type { StandPageRow } from './engineFeatureRow';
 
 type StandRows = readonly Readonly<{ readonly stand?: EncounterStand | undefined }>[];
 /** The host each stand kind stands (the old row's `host`). */
@@ -30,19 +30,30 @@ export function standHostRows(encounters: StandRows): ReadonlyMap<'server/boss' 
   return families;
 }
 
-/** The `arena-room.entry` rows the room fights' stands hold (`page`), in the rows' order. */
-export function standPageRows(encounters: StandRows): readonly ArenaEntryRow[] {
-  return encounters.flatMap(({ stand }) => {
-    if (stand === undefined || (stand.kind !== 'arena' && stand.kind !== 'open-arena') || stand.page === undefined) return [];
+/** The page rows the stands hold, in the rows' order: a room fight's `arena-room.entry` (`page`), and a patrol's
+ *  `timed.encounters` (`page`, its rows' file the stand's `rows`) with its elites' `elite.construct` and `elite.entry`
+ *  (`page.elites`, over the page's night and weather; HOST-AUDIT HA18). */
+export function standPageRows(encounters: StandRows): readonly StandPageRow[] {
+  return encounters.flatMap(({ stand }): StandPageRow[] => {
+    if (stand === undefined || stand.kind === 'ground' || stand.page === undefined) return [];
+    if (stand.kind === 'patrol') {
+      const { elites, ...page } = stand.page, night: StandPageRow = { kind: 'timed.encounters', ...page, file: stand.rows };
+      if (elites === undefined) return [night];
+      const { owner, rows, admission, models, program, ledges, adventure, body, rock, taming } = elites;
+      return [night, { kind: 'elite.construct', owner, rows, admission, models, program, weather: page.weather, night: page.owner, ledges },
+        { kind: 'elite.entry', owner, adventure, body, rock, ...taming === undefined ? {} : { taming } }];
+    }
     const { claims, reward, publish, equipment } = stand.page;
     return [{ kind: 'arena-room.entry', owner: stand.id, claims, reward, publish, ...equipment === undefined ? {} : { equipment } }];
   });
 }
 
-/** The page plan with the stands' entry rows, after the rows a plan wrote (a plan may not also write one). */
-export function withStandPages<Row extends { readonly kind: string }>(features: readonly Row[], encounters: StandRows): readonly (Row | ArenaEntryRow)[] {
+/** The page plan with the stands' page rows, after the rows a plan wrote (a plan may not also write a kind a stand
+ *  stands). */
+export function withStandPages<Row extends { readonly kind: string }>(features: readonly Row[], encounters: StandRows): readonly (Row | StandPageRow)[] {
   const rows = standPageRows(encounters);
   if (rows.length === 0) return features;
-  if (features.some(row => row.kind === 'arena-room.entry')) throw new Error('A room fight\'s entry is named by both its encounter\'s stand and a plan row');
+  const kinds: ReadonlySet<string> = new Set(rows.map(row => row.kind)), named = features.find(row => kinds.has(row.kind));
+  if (named !== undefined) throw new Error(`A ${named.kind} row is named by both an encounter's stand and a plan row`);
   return [...features, ...rows];
 }

@@ -5,7 +5,7 @@
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { ChapterViewRows } from '@wildshard/format/questPageComposition';
 import type { ShardFolder } from '../shardfile/shardFolder';
-import { namesDerivedPageRow, type ArenaEntryRow, type EngineFeatureRow, type PageEntry, type PlannedFeatureRow } from '../shardfile/engineFeatureRow';
+import { namesDerivedPageRow, type EngineFeatureRow, type PageEntry, type PlannedFeatureRow, type StandPageRow } from '../shardfile/engineFeatureRow';
 
 /** The quest table's page-part members and the key each row keeps its part under. */
 // HOST-AUDIT HA19 (lane dw-quests, format 0.118): and the interaction source, the discovery list and the hints
@@ -43,9 +43,13 @@ export function questCompositionRows(product: Pick<ShardFolder, 'section' | 'jso
 }
 
 interface PageRow { readonly id: string; readonly entry?: PageEntry }
-// HOST-AUDIT HA18 (D32): a room fight's entry row comes in from its stand (`withStandPages`), as the engine's own row
-type PageInputRow = ClientFeatureRow | ArenaEntryRow;
-function allPlanned(rows: readonly PageInputRow[]): rows is readonly (PlannedFeatureRow | ArenaEntryRow)[] { return !rows.some(row => row.kind !== 'arena-room.entry' && namesDerivedPageRow(row)); }
+// HOST-AUDIT HA18 (D32): a room fight's entry row, and a patrol's night and elites, come in from their
+// stands (`withStandPages`), as the engine's own rows
+type PageInputRow = ClientFeatureRow | StandPageRow;
+const STAND_KINDS: ReadonlySet<string> = new Set<StandPageRow['kind']>(['arena-room.entry', 'timed.encounters', 'elite.construct', 'elite.entry']);
+function allPlanned(rows: readonly PageInputRow[]): rows is readonly (PlannedFeatureRow | StandPageRow)[] {
+  return !rows.some(row => !STAND_KINDS.has(row.kind) && namesDerivedPageRow(row as ClientFeatureRow));
+}
 
 /** HOST-AUDIT HA19 (lane quest-page, format 0.118): each quest table page row that carries its `entry` installs as its
  *  composition and its spawns with no plan row naming them; a plan that names either kind itself is refused (the delete). The rows it adds are the rows the plan held: the composition

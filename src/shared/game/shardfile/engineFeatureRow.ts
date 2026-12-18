@@ -4,6 +4,7 @@
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { BakedTilesRow } from '@wildshard/format/bakedTiles';
 import type { PageHerd } from '@wildshard/format/creatures';
+import type { EliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
 import type { MountPlanRow } from '../riding/mountSession';
 
 /** HOST-AUDIT HA19 (lane quest-page, format 0.118): a page row's entry, what its plan rows held. */
@@ -44,13 +45,31 @@ export type PageHerdRow = { readonly kind: 'population.wildlife' } & PageHerd;
 /** HOST-AUDIT HA18 (lane enc-home, D32): a room fight's page entry, which the engine stands from its encounter row's
  *  `stand.page`; the format's `arena-room.entry` kind is deleted, so the row is the engine's own. */
 export interface ArenaEntryRow { readonly kind: 'arena-room.entry'; readonly owner: string; readonly claims: string; readonly reward: string; readonly publish: string; readonly equipment?: 'held-finishes' }
+/** HOST-AUDIT HA18: a patrol's night, which the engine stands from its encounter row's `stand.page`;
+ *  it is what the format's `timed.encounters` row held, so the engine types it for the kind's delete. */
+export interface TimedEntryRow {
+  readonly kind: 'timed.encounters'; readonly owner: string; readonly file: string; readonly draws: string; readonly guest: string; readonly weather: string;
+  readonly sites?: string; readonly figures: { readonly rider: string; readonly captain: string; readonly storm: 'rider' | 'captain' };
+}
+/** HOST-AUDIT HA18: a patrol's elites, as the page constructs them over its night and weather (the
+ *  format's `elite.construct` row) and binds them at play (its `elite.entry` row), from the stand's `page.elites`. */
+export interface EliteConstructRow {
+  readonly kind: 'elite.construct'; readonly owner: string; readonly rows: EliteEntryPageRows; readonly admission: string; readonly models: string;
+  readonly program: string; readonly weather: string; readonly night: string; readonly ledges: { readonly part: string; readonly anchor: string };
+}
+export interface EliteEntryRow {
+  readonly kind: 'elite.entry'; readonly owner: string; readonly adventure: string; readonly body: string;
+  readonly rock: { readonly x: number; readonly z: number; readonly top: number }; readonly taming?: string;
+}
+/** The rows the engine stands from encounter rows' stands. */
+export type StandPageRow = ArenaEntryRow | TimedEntryRow | EliteConstructRow | EliteEntryRow;
 /** A plan row as the engine reads it: every plan kind but the two derived ones, which only a table page stands. */
 export type PlannedFeatureRow = Exclude<ClientFeatureRow, { readonly kind: DerivedPageRow['kind'] | DressingRow['kind'] | BindSetsRow['kind'] | BakedRow['kind'] | PainterlyRow['kind'] }>;
 /** The rows the engine installs: the plan's, the derived page rows and the rows the engine stands from sections. */
-export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow | ArenaEntryRow;
+export type EngineFeatureRow = PlannedFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow | StandPageRow;
 /** A row as an installer takes it: any parsed plan row or a derived page row. At the format's quest-kinds delete it is
  *  `EngineFeatureRow`; before it, a plan's own page rows still parse, and the plan's admission refuses them. */
-export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow | ArenaEntryRow;
+export type FeatureRowInput = ClientFeatureRow | DerivedPageRow | DressingRow | BindSetsRow | BakedRow | PainterlyRow | MountPlanRow | PageHerdRow | StandPageRow;
 const DERIVED_KINDS: ReadonlySet<string> = new Set<DerivedPageRow['kind']>(['quest.composition', 'quest.spawns', 'quest.continuation', 'quest.world', 'quest.reference']);
 /** Whether a plan names a page row itself (a format before the quest-kinds delete still parses one). */
 export function namesDerivedPageRow(row: ClientFeatureRow): boolean { return DERIVED_KINDS.has(row.kind); }

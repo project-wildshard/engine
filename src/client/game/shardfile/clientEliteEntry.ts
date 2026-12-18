@@ -1,5 +1,5 @@
 /** Declared entry into the existing engine elite feature over original loans. */
-import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
+import type { EliteEntryRow } from '../../../shared/game/shardfile/engineFeatureRow';
 import { EliteBar } from '@wildshard/engine/ui/EliteBar';
 import { Elites } from '../Elite';
 import type { ShardContext } from '../shard/context';
@@ -8,7 +8,7 @@ import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 
 /** Resolve all concrete owners before allocating UI. The existing engine binder
  * admits the whole programme/controller bank and rolls back a failed suffix. */
-export function installClientEliteEntry(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'elite.entry' }>): void {
+export function installClientEliteEntry(ctx: ShardContext, row: EliteEntryRow): void {
   const shell = ctx.game.runtime, world = shell?.world, play = shell?.play;
   if (shell === undefined || world === null || world === undefined || play === null || play === undefined
     || ctx.scope.disposed || ctx.scope.disposing) throw new Error('Elite entry requires its live world and play owners');
