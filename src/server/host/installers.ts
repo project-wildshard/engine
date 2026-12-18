@@ -30,8 +30,6 @@ export const SERVER_INSTALLERS: Readonly<Record<ServerInstallerKey, string>> = O
   questHost: 'the runtime-plan declared quest host',
   ropeDecks: 'ropeDecks.ts `installRopeDecks`',
   saves: 'quest/serverChapters.ts (each player\'s feat counts and bond), quest/chapterRecords.ts (the open arena\'s boss record)',
-  slots: 'native assembly `encounter.patrol` slots (a room)',
-  windElite: 'native assembly `encounter.patrol` wind elite (a room)',
 });
 
 /** One sided kind in a product: where it is declared, its kind, and the key of the server half it needs. */

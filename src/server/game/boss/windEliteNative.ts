@@ -20,7 +20,6 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { EncounterIntake } from '../population/encounterIntake';
 import { readEncounterIntake } from '../population/encounterBook';
 import { nativePopulationOf } from '../riding/nativePopulation';
-import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
 import { BRAIN_ENTRIES, type Brain } from '@wildshard/format/encounterBrain';
 import { brainFight, brainProgramRow, type BrainFight, type BrainFightContinuation, type BrainProgram, type EncounterPorts } from '@wildshard/engine/ai/encounterBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
@@ -28,12 +27,11 @@ import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
 
 const finite = v.pipe(v.number(), v.finite()), pair = v.tuple([finite, finite]);
 const Profile = v.object({ id: v.string(), value: v.object({ def: EliteFeatureSchema.entries.fights.pipe[0].item.entries.def, pattern: v.string(), kind: v.string(), yaw: finite, offset: pair, spec: v.unknown() }) });
-const Plan = v.object({ features: v.array(v.looseObject({ kind: v.string() })) });
-const Construct = v.object({ rows: v.object({ profiles: v.array(Profile), strikes: v.array(v.object({ amount: finite, strike: v.unknown() })) }) });
-const Rock = v.object({ rock: v.object({ x: finite, z: finite, top: finite }) });
 /** HA18 (lane elites-3): the wind host's rows in game/elites (riding.elites' `wind`): its profile (lair, spec, offset),
- *  its strike rows and its rock, the plan's `elite.construct` and `elite.entry` rows it read before. */
-const GameRows = v.object({ wind: v.object({ profile: Profile.entries.value, strikes: Construct.entries.rows.entries.strikes, rock: Rock.entries.rock }) });
+ *  its strike rows and its rock, the plan's `elite.construct` and `elite.entry` rows it read before (their kinds are
+ *  deleted, so a product without these rows flies no wind elite). */
+const GameRows = v.object({ wind: v.object({ profile: Profile.entries.value, strikes: v.array(v.object({ amount: finite, strike: v.unknown() })),
+  rock: v.object({ x: finite, z: finite, top: finite }) }) });
 /** The elite roster's rows (riding.elites' input), where the product carries them. */
 export type WindEliteInput = unknown;
 const Saved = v.strictObject({ version: v.literal(1), body: v.nullable(v.string()), policy: v.unknown(), phase2: v.boolean(), pinned: v.boolean(), core: v.unknown() });
@@ -87,15 +85,10 @@ export function windPlanRows(product: Pick<ShardFolder, 'section' | 'has'>, elit
   const rows = planRows(product, elites);
   return rows === null ? null : { kind: rows.profile.kind, id: rows.profile.def.id, lair: rows.profile.def.lair, offset: rows.profile.offset, spec: rows.profile.spec, rock: rows.rock };
 }
-function planRows(product: Pick<ShardFolder, 'section' | 'has'>, elites?: WindEliteInput) {
-  // HA18 (lane elites-3): game/elites' rows win; a product without them reads its plan's
-  if (v.is(GameRows, elites)) { const { profile, strikes, rock } = v.parse(GameRows, elites).wind; return { profile, strikes, rock }; }
-  if (!hasServerPlan(product)) return null;
-  const { features } = v.parse(Plan, serverPlan(product));
-  const rows = features.find(row => row.kind === 'elite.construct'), rock = features.find(row => row.kind === 'elite.entry');
-  if (rows === undefined || rock === undefined) return null;
-  const { profiles, strikes } = v.parse(Construct, rows).rows, profile = profiles.find(row => row.value.pattern === 'wind')?.value;
-  return profile === undefined ? null : { profile, strikes, rock: v.parse(Rock, rock).rock };
+function planRows(_product: Pick<ShardFolder, 'section' | 'has'>, elites?: WindEliteInput) {
+  if (!v.is(GameRows, elites)) return null;
+  const { profile, strikes, rock } = v.parse(GameRows, elites).wind;
+  return { profile, strikes, rock };
 }
 /** The body a world lends it, if it flies at all. It's a grounded body lifted by its law, and a motor would stand at its spawn and stop a player. */
 export async function readWindIntake(product: Pick<ShardFolder, 'section' | 'has' | 'json'> & Partial<Pick<ShardFolder, 'shardfile'>>, elites?: WindEliteInput): Promise<EncounterIntake> {

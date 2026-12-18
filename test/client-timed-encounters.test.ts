@@ -14,7 +14,6 @@ import type { Player } from '../src/client/engine/player/Player';
 import type { DayCycleClock } from '../src/shared/engine/world/dayCycle';
 import { TimedEncountersSchema } from '@wildshard/format/encounterRows';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
-import { parseClientPlan } from '@wildshard/format/clientPlan';
 import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardWorld } from '../src/server/game/shard/world';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
@@ -75,11 +74,6 @@ function fixture(retireOnRead = false) {
   const rig = legacyDouble<ForestWeatherRig>({sky, storm: legacyDouble<NonNullable<ForestWeatherRig['storm']>>({})});
   return {scope, copies, figure, product, game, ctx, clock, rig};
 }
-test('finite construction rows refuse callbacks, paths and an unknown storm alias', () => {
-  expect(parseClientPlan({version: 1, features: [input]}).features).toEqual([input]);
-  for (const row of [{...input, clock: () => 0}, {...input, read: 'world.weather.clock'}, {...input, figures: {...input.figures, storm: 'separate'}}])
-    expect(() => parseClientPlan({version: 1, features: [row]})).toThrow();
-});
 test('the original two figure copies publish one watch and defer the day-clock loan until update', async () => {
   const f = fixture();
   try {

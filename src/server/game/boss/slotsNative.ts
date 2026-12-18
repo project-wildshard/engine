@@ -13,8 +13,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { publishWorldState } from '@wildshard/engine/sim/shardRows';
 import { onSimHostRestored } from '@wildshard/engine/sim/snapshot';
 import { parseActorProjectionV2 } from '@wildshard/format/actorProjectionV2';
-import { parseClientPlan } from '@wildshard/format/clientPlan';
-import { withStandPages } from '../../../shared/game/shardfile/encounterStands';
+import { standPageRows } from '../../../shared/game/shardfile/encounterStands';
 import { EncounterSitesSchema, TimedEncountersSchema } from '@wildshard/format/encounterRows';
 import { SceneDressingSchema } from '@wildshard/format/sceneDressing';
 import { declaredProjections } from '../../../shared/game/shardfile/declaredProjections';
@@ -28,7 +27,6 @@ import type { EncounterIntake } from '../population/encounterIntake';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { heldArmsOf } from '../weapons/nativeHeld';
 import { simReadsCover } from '../shardfile/simReads';
-import { serverPlan } from '../shardfile/serverPlan';
 
 const Saved = v.strictObject({ version: v.literal(1), law: v.unknown(), sites: v.array(v.boolean()), poses: v.pipe(v.array(v.tuple([v.string(), v.string()])), v.maxLength(16)), heights: v.exactOptional(v.unknown()) });
 const Held = v.object({ slot: v.string(), enabled: v.optional(v.boolean(), true) });
@@ -72,8 +70,8 @@ export interface SlotPlan {
 export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section' | 'file'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: SlotFiles): Promise<SlotPlan | null> {
   const timing = v.parse(TimedEncountersSchema, await product.json<unknown>(files.rows)), declared = timing.slots.actors;
   if (declared === undefined) return null;
-  // HOST-AUDIT HA18: the night's row is its patrol stand's page, else the plan's
-  const timed = withStandPages(parseClientPlan(serverPlan(product)).features, product.shardfile?.encounters ?? []).find(row => row.kind === 'timed.encounters');
+  // HOST-AUDIT HA18: the night's row is its patrol stand's page (the plan's kind is deleted)
+  const timed = standPageRows(product.shardfile?.encounters ?? []).find(row => row.kind === 'timed.encounters');
   if (timed?.kind !== 'timed.encounters') throw new Error('Slots require their timed encounter');
   const scenes = v.parse(v.object({ dressing: v.object({ phone: v.string() }) }), product.section('world/scenes'));
   const [poses, dressing] = await Promise.all([readEncounterPoses(product, [declared.kind]),
