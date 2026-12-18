@@ -13,6 +13,11 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.158 (2026-12-18)
+
+- Release v0.1.158: 1 green commit since v0.1.157.
+- Drop the old patrol and wind laws
+
 ## v0.1.157 (2026-12-18)
 
 - Reads shard-format 0.123.0: the timed and elite plan kinds are gone.
