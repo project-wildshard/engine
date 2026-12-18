@@ -78,9 +78,12 @@ const titanFight = v.parse(v.looseObject({king: v.looseObject({page: v.looseObje
 /** The Golden King as the titan fight declares him (client, portal, page, encounter, reward, tuning). */
 export const liveGoldenKing = titanFight.king;
 const wildlifeContacts = v.parse(v.looseObject({groups: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, liveWildlifeName(NALATI))).groups.contacts;
+// HOST-AUDIT HA18: the elites ride the night patrol stand's page (combat/encounters), where the plan's `elite.construct` stood
+const patrolPage = v.parse(v.object({encounters: v.array(v.looseObject({stand: v.optional(v.looseObject({kind: v.string(), page: v.optional(v.unknown())}))}))}),
+  liveSection(NALATI, 'combat/encounters')).encounters.find(row => row.stand?.kind === 'patrol')?.stand?.page;
 const elite = v.parse(v.looseObject({rows: v.looseObject({strikes: v.array(v.looseObject({strike: v.unknown()})), fallbackStrike: v.unknown(), profiles: v.array(v.looseObject({value: v.unknown()}))})}),
-  v.parse(v.object({features: v.array(v.looseObject({kind: v.string()}))}), liveSection(NALATI, 'client/plan')).features.find(row => row.kind === 'elite.construct'));
-/** The elite constructs' kernel profiles, as the client plan declares them. */
+  v.parse(v.object({elites: v.unknown()}), patrolPage).elites);
+/** The elite constructs' kernel profiles, as the patrol page declares them. */
 export const liveEliteKernels = elite.rows.profiles.map(row => row.value);
 const strike = (index: number): unknown => { const row = elite.rows.strikes[index]; if (row === undefined) throw new Error(`Missing elite strike ${index}`); return row.strike; };
 // HOST-AUDIT HA15 (lane f114-pins2): Nalati r27 ships no species book (`actors/sheep.json`); the balbal's projection is its

@@ -15,3 +15,17 @@ the admitted rows equal the plan's less `species` and `fight`; the slots
 prepare with no plan row; 30 ticks beside the plan world, and a save each
 way at tick 15, play alike. `vitest related` over the changed files, on main 601445cf3: 421
 files green.
+
+## Nalati r33 pinned (12-18)
+
+Nalati 0.0.32 r33 ships `pages` on: its plan names none of the three
+kinds; the night patrol's page carries them. With it pinned, the tests
+that moved r31's plan rows onto the page in memory have nothing to move:
+the moved-world test and its helper go (Nalati's own compares proved
+r31 against the page build tick for tick: port 3,180, ride 13,736,
+argymaq 41,500, saves both ways). The patrol-page test now reads the
+pinned page directly, the wind-rows test takes its rows from the page's
+elites, and the live-plains fixture reads the elite constructs there.
+The host ruler's `standClientFeatures` mirrors the patrol page as
+admitClientPlan stands it, and `--feed` re-measures the register: three
+single-shard page features (the three kinds, now page-stood) drop out.

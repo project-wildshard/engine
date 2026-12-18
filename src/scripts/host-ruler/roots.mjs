@@ -361,6 +361,11 @@ export function standClientFeatures(features, section) {
   for (const { stand } of section('combat/encounters')?.encounters ?? [])
     if (stand !== undefined && (stand.kind === 'arena' || stand.kind === 'open-arena') && stand.page !== undefined)
       out.push({ kind: 'arena-room.entry', owner: stand.id, ...stand.page.equipment === undefined ? {} : { equipment: stand.page.equipment } });
+    // HOST-AUDIT HA18: a night patrol's stand page is its `timed.encounters` row, and its elites the `elite.construct` and
+    // `elite.entry` rows (encounterStands.ts standPageRows)
+    else if (stand !== undefined && stand.kind === 'patrol' && stand.page !== undefined)
+      out.push({ kind: 'timed.encounters', owner: stand.page.owner }, ...stand.page.elites === undefined ? []
+        : [{ kind: 'elite.construct', owner: stand.page.elites.owner }, { kind: 'elite.entry', owner: stand.page.elites.owner }]);
   // withTablePages: the quest table's chapter views and entry-carrying pages
   const quests = section('quests/quests')?.quests;
   for (const { id, entry } of quests?.chapterViews ?? []) out.push({ kind: 'quest.chapter-view', table: id, ...entry });
