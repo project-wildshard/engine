@@ -11,7 +11,7 @@ import { lentToon } from '../shardfile/lentLooks';
 import type { LookStyle } from '@wildshard/format/lookStyle';
 import { followToonLighting, shardToonLighting, toonLighting, toonLightingRow } from './toonLighting';
 import { toonSkyBackdrop } from './toonSky';
-import { daySectionWithLeftovers, daySkyRow, toonSkyOf } from '../../../shared/game/looks/daySkyInput';
+import { daySkyRow, toonSkyOf } from '../../../shared/game/looks/daySkyInput';
 import { toonLookRow } from '../../../shared/game/looks/toonLookSource';
 
 function createState(row: ToonLookRow, style: StyleLighting, owner: string) : { dayLight: { uToonLift: { value: THREE.Color; }; uToonRim: { value: THREE.Color; }; uCloudShadow: { value: number; }; uToonNight: { value: number; }; uSeaLevel: { value: number; }; uCloudTime: { value: number; }; }; rampFog: ColourRampFog; } { return { dayLight: toonLighting(toonLightingRow(row.lighting, style, owner)), rampFog: new ColourRampFog(row.fog) }; }
@@ -55,7 +55,7 @@ async function prepareGround(context: WorldLookContext, product: ShardFolder, ro
 
 /** HOST-AUDIT HA6: the toon look with the sky a `world/days` row's toon dome carries, when it carries one. */
 function toonSkyRow(product: Pick<ShardFolder, 'has' | 'section'>, row: ToonLookRow): ToonLookRow {
-  const day = product.has('world/days') ? daySkyRow(daySectionWithLeftovers(product), 'toon') : undefined;
+  const day = product.has('world/days') ? daySkyRow(product.section('world/days'), 'toon') : undefined;
   return day === undefined ? row : parseToonLook({ ...row, sky: toonSkyOf(day, row.sky) });
 }
 

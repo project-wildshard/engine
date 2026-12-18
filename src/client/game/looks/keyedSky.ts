@@ -25,7 +25,7 @@ import type { KeyedSkyStyle, SkyKeyRow } from '@wildshard/format/keyedSky';
 import { graphicsMode } from '@wildshard/engine/core/graphicsMode';
 
 import { keyedSkyDay, type KeyedSkyDay, type SkyPreset } from '../../../shared/game/looks/keyedSkyClock';
-import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, photosUnpacked, type PhotoKeyFiles } from '../../../shared/game/looks/daySkyInput';
+import { daySkyRow, photoKeyFiles, photoSkyInput, photosUnpacked, type PhotoKeyFiles } from '../../../shared/game/looks/daySkyInput';
 
 /**
  * Client-only day / night presentation from photographic keys (SHARD-PLATFORM M3, look-family rows): the backdrop half of a keyed sky,
@@ -404,7 +404,7 @@ export function keyedSkyRender(product: ShardFolder, rows: { readonly channels: 
   // HOST-AUDIT HA6: a `world/days` row with a photo dome is the sky drawn, the look section no longer read (a row cooked
   // before the leftovers repair gets it here, while its look is still there); photos that name no unpacked image (a
   // shard that ships only the packed keys) are drawn packed on every page
-  const day = product.has('world/days') ? daySkyRow(daySectionWithLeftovers(product), 'photo') : undefined;
+  const day = product.has('world/days') ? daySkyRow(product.section('world/days'), 'photo') : undefined;
   const backdrop = day === undefined ? keyedSkyBackdrop(product.section('look/keyed-sky'), options, { product, ...rows.looks })
     : keyedSkyBackdrop(photoSkyInput(day), { ...options, packKeys: trim || !photosUnpacked(day), files: photoKeyFiles(day) }, { product, ...rows.looks });
   return { compose: () => ({}), backdrop };

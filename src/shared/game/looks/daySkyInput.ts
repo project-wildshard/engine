@@ -1,8 +1,6 @@
 import type { DaySky } from '@wildshard/format/daySky';
 import { PHOTO_DOME_DEFAULTS, TOON_DOME_DEFAULTS } from '@wildshard/format/daySkyDefaults';
-import { skyLeftovers } from '@wildshard/format/daySkyLeftovers';
 import type { ToonLookRow } from '@wildshard/format/toonLook';
-import type { ShardFolder } from '../shardfile/shardFolder';
 import type { WorldDayRow } from './worldDay';
 
 /**
@@ -10,8 +8,8 @@ import type { WorldDayRow } from './worldDay';
  * keys in the clock's units, the blend curves, sky objects); the page's two sky renderers, the photo-keyed dome and the
  * toon dome, read it through this module, so a shard that edits its row sees the edit drawn.
  *
- * The row holds everything the old look sections did, once the format's `ha6-sky-leftovers` repair has filled it: the
- * curves, a toon key's lift, rim, night and dusk, each photo's unpacked image and gain map (when the shard ships them), the
+ * The row holds everything the old look sections did (the format's HA6 reading filled it, before 0.122.0 emptied the
+ * migration chain; every pin ships it filled): the curves, a toon key's lift, rim, night and dusk, each photo's unpacked image and gain map (when the shard ships them), the
  * photo dome's radius.
  * What only a renderer's tuning is (texture sizes, resident keys, overcast ops, the dome's mesh, the light's base, the
  * moon disc) is that dome kind's default (`@wildshard/format/daySkyDefaults`). So neither renderer reads
@@ -145,20 +143,6 @@ function photoCurves(sky: DaySky): Json {
     throw new Error('world/days sky: a photo dome draws sky.curves night (no eve), fade, dusk, dawn and nightShadow');
   }
   return { night: { rise: c.night.rise, fall: c.night.fall }, fade: c.fade, dusk: c.dusk, dawn: c.dawn, nightShadow: c.nightShadow };
-}
-
-/** The look sections the leftovers repair reads. */
-const LOOKS = ['look/keyed-sky'] as const; // HA7's delete (lane ha7-5): no look/toon
-
-/** The product's `world/days` section with the format's `ha6-sky-leftovers` repair applied in memory: a product cooked
- *  before that repair (an older pin) still holds its leftovers only in its look section. A repaired one comes back as
- *  it is. */
-export function daySectionWithLeftovers(product: Pick<ShardFolder, 'has' | 'section'>): unknown {
-  const sections = new Map<string, unknown>([['world/days', structuredClone(product.section('world/days'))]]);
-  for (const name of LOOKS) if (product.has(name)) sections.set(name, product.section(name));
-  const shard = { index: {}, sections, mounts: new Map<string, unknown>() };
-  if (skyLeftovers.repairs?.(shard) === true) skyLeftovers.apply(shard);
-  return sections.get('world/days');
 }
 
 /** The shard's one `world/days` row, when it carries a sky with that dome. A sky with another dome is refused by name:

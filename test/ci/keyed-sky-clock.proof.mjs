@@ -12,7 +12,7 @@ import { dayClock } from '../../src/shared/game/looks/dayClock.ts'
 import { keyedSkyDay } from '../../src/shared/game/looks/keyedSkyClock.ts'
 
 // Pine's keyed sky: since r31 (lane pine-r2) a `world/days` photo row in place of `look/keyed-sky`, read as the input its
-// renderer draws (world-days-sky-parity.test.ts proves that input is r28's look).
+// renderer draws (world-days-sky.test.ts reads that input).
 async function sky() {
   const folder = await loadHeadlessFolder('out/pine-hollow')
   if (folder.has('look/keyed-sky')) return folder.section('look/keyed-sky')
