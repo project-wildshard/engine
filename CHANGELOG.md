@@ -13,6 +13,11 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.159 (2026-12-18)
+
+- Nalati Grasslands 0.0.33 is the pinned Nalati.
+- The night patrol's rows go by the patrol page's own names; play is unchanged.
+
 ## v0.1.158 (2026-12-18)
 
 - Release v0.1.158: 1 green commit since v0.1.157.
