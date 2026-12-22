@@ -206,11 +206,9 @@ $L ~/ml/img2mesh/logs/<job>-hy.log ~/ml/img2mesh/Hunyuan3D-2/.venv/bin/python \
 - **Compare the takes** under the same light and camera:
   `python3 $SD/scripts/img2mesh/versus_board.py <trellis_dir> <hunyuan_dir> <renders_dir> <out.jpg> name=<ref> …`
   (stills from `$SD/scripts/img2mesh/render_still.py`).
-- **The creature/NPC rig bakers** (`creature-rig-bake.mjs`,
-  `nalati-rig-bake.mjs`) were deleted in E357 F7: needed the dev labs. A
-  standalone rig is modelled on `$SD/scripts/practice/rig_dummy.py` and
-  gated by `$SD/scripts/practice/dummy_rig_gate.py`. Every rig gate
-  checks:
+- **A standalone creature or NPC rig** is modelled on
+  `$SD/scripts/practice/rig_dummy.py` and gated by
+  `$SD/scripts/practice/dummy_rig_gate.py`. Every rig gate checks:
   - weights sum to 1, within the storage's rounding (half a quantum per
     weight);
   - indices are in range;
@@ -266,8 +264,7 @@ Read `docs/design/blender-practice.md` first.
   - or a runtime simplified copy (Nine Dragon's `simplifiedCopy`,
     meshoptimizer).
   - Fade or dither the switch where it pops.
-  - Once M0 lands, the LODs go in the model's `lods`, and `place()`
-    applies them.
+  - The LODs go in the model's `lods`, and `place()` applies them.
 - **Textures:** every GPU texture gets a KTX2 twin
   (`node $SD/scripts/bake-ktx2.mjs`; add new files to
   `$SD/scripts/bake-ktx2.list.json`). Geometry is meshopt-compressed;
@@ -285,17 +282,16 @@ Read `docs/design/blender-practice.md` first.
 
 ## 6. Register it
 
-- **Today:**
-  `registry.add({ id, name, category, file, object, colliders, surface, floor?, solidFloor, model })`
-  (`src/client/engine/world/registry.ts`). One of a batch, built on
-  view, uses `registerModel({ …, live: false, object, buildAt })`
-  (`src/client/engine/explore/registry.ts`). Never register a built
-  thing twice, and don't push into `player.colliders`.
-- **Once M0 lands:** the model is a file that calls
-  `defineModel({ id, name, category, pipeline, file, source?, variants, build, lods?, colliders?, rig? })`,
-  and the world places it with `place(model, placements)`. Every
-  `defineModel` is in the Model Explorer, and nothing else is. A
-  `pipeline: 'blender'` model names its `source` script.
+- **A model is a file that calls**
+  `defineModel({ id, name, category, pipeline, file, defaults, build, variants?, lods?, colliders?, rig? })`,
+  and the world places it with
+  `place(model, placements, { ctx, draw, … })`. A thing whose copies a
+  live system makes (a creature, a person, held gear) is listed with
+  `listModel` instead. Every `defineModel` is in the Model Explorer,
+  and nothing else is. The contract, with the folder rule and the
+  `draw` modes, is the header of `src/client/engine/models/model.ts`.
+- `place` makes the registry entry. Never register a built thing
+  twice, and don't push into `player.colliders`.
 - **After any collider change:**
   - `node src/scripts/physics-baseline.mjs --no-build --mode=walk` (and
     `--trails`): 0 stuck is the bar;

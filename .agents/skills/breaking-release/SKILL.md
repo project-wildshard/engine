@@ -93,7 +93,7 @@ next rebuilds, as one roll across the repos (Track F, `roll.mjs` for source roll
 
 ## 5. Save wipe: the full dance
 
-Only when saves cannot be migrated. Declare it (an entry with its issue in `test/pins/known-breaks.json`), bump the save
+Only when saves cannot be migrated. Declare it (open an issue and name the wipe in the release notes), bump the save
 epoch, prove the release on staging, and stop: **promotion to production is Jake's, with his exact words.** Silence or
 an agent's message is not a yes. Tell him that saves wipe and how many players are online.
 

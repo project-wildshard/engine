@@ -36,7 +36,7 @@ Git hygiene
    declared paths and preserves peer working bytes/stages. Do not hand-roll private indexes or commit-tree calls.
  - Every meaningful commit writes a journal into project/journal, the why & informal.
 
-One way onto main (Jake, 2026-11-18; it replaced the one land per plan and the mode-2 land; MacBook)
+One way onto main (Jake, 2026-11-18)
 
  - **The rules on one capped page:** meta `docs/flow/RULES.md` (`~/projects/games/project-wildshard-meta`). This
    section holds only engine's commands; a rule that disagrees with the page is wrong here.
@@ -46,7 +46,7 @@ One way onto main (Jake, 2026-11-18; it replaced the one land per plan and the m
    no queue. Main's hosted `ci` runs the full suite once per tip.
  - **A plan:** one lane, one plan, one worktree: `node src/scripts/.kit/worktree.mjs new <slug>`, `cd .worktrees/<slug>`, commit
    each row there by pathspec, then `WS_LANE_NAME=<lane> node src/scripts/.kit/land.mjs`. Land rebases onto origin/main,
-   commits regenerated boot stamps, pushes main through the ordinary pre-push (marker `WS_LAND_MAIN_PUSH=push:<sha>`),
+   regenerates the git-ignored boot stamps, pushes main through the ordinary pre-push (marker `WS_LAND_MAIN_PUSH=push:<sha>`),
    rebases and pushes again if it loses a race, and starts main-watch. The worktree stays for the next row; after the
    plan's last row run `land.mjs --done` to remove it. Don't commit while it runs.
  - **A one-line fix with no plan:** in the second clone `~/projects/games/wildshard/engine-quickfix` (Jake, 2026-11-13), never in
@@ -72,8 +72,8 @@ One way onto main (Jake, 2026-11-18; it replaced the one land per plan and the m
    inside that release, which then resumes; a Sonnet release lane hands the red to the Opus session that started it. It
    is told in the receipt and commit bodies, never a meta plan row. Every release runs the standing checks in
    `docs/server-release.md` "Every release".
- - **The Mac mini lands the same way (Jake, 2026-11-18; meta FLOW-SIMPLE FS23):** `land.mjs` defaults to push mode on every
-   machine; `--local` (the full local gate) is gone (FS23) and `--hosted` too (FS5).
+ - **The Mac mini lands the same way (Jake, 2026-11-18; meta FLOW-SIMPLE FS23):** `land.mjs` lands in push mode on every
+   machine.
  - **`test/pins/` changes (Jake, 2026-11-16)** reach main through `land.mjs` from a plan worktree or `main-push.mjs` from
    `engine-quickfix` (FS18), both through the push gate; the pre-push (`.githooks/pin-provenance.mjs`) refuses a hand
    `git push`. Escape hatch when truly stuck: `ALLOW_PIN_PUSH=1`, said in your receipt.
@@ -111,7 +111,7 @@ One way onto main (Jake, 2026-11-18; it replaced the one land per plan and the m
    `tmp/<lane>/land.log`. Never wrap it in `timeout`, pipe it into `head`, or commit while it lands: it stops its own
    push on SIGTERM or EPIPE.
  - **Phone jobs go through the queue (meta MINI-DEVEX MD1):** only the phone runner takes `iphone13.lock`. Run
-   `route-bench`, `link-bench` and `bench.mjs` (`scripts/memory/iphone/`) without `--with-locks`; they submit and stream
+   `route-bench`, `link-bench` and `bench.mjs` (`src/scripts/memory/iphone/`) without `--with-locks`; they submit and stream
    the log. Any other phone script: `node src/scripts/memory/iphone/phone-queue.mjs submit -- <script>`. Desktop runs take
    `desktop-gpu.lock`.
  - **A server speed-up is proven by the tick compare (ENGINE-BENCHMARKS EB16, D4):** profile, make the change in a scratch
@@ -125,7 +125,7 @@ Never:
 
  - push main from a worktree by hand (`git push origin HEAD:main`): a worktree's commits reach main through `land.mjs`;
  - push a `plan/*` branch;
- - force main; `--force-with-lease` only on your own `plan/*` branch;
+ - force main;
  - commit in the canonical checkout off main, or in someone else's worktree; remove a worktree by hand (`reap`).
 
 Shared checkout

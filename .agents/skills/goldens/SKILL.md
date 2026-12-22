@@ -1,6 +1,6 @@
 ---
 name: goldens
-description: Re-capture a shard's 24 golden cameras on an engine build and compare them against that shard repo's known-good SHARDFILE goldens, as a labelled LEGACY golden · SHARDFILE golden · NOW board, reading every panel and marking red cameras. Use for "goldens", "golden images", "re-run the goldens", "regression check", "did this break the look", "before landing a render / look / shader / LOD / culling / perf change", "is shard X ready for QA", "does Nine have goldens", or any claim that an engine change is pixel-identical. Not for new mockups or memory / fps readings.
+description: Re-capture a shard's 24 golden cameras on an engine build and compare them against that shard repo's known-good SHARDFILE goldens, as a labelled LEGACY golden · SHARDFILE golden · NOW board, reading every panel and marking red cameras. Use when asked about a shard's goldens or whether a change broke the look, before landing a render / look / shader / LOD / culling / perf change, to judge whether a shard is ready for QA, or for any claim that an engine change is pixel-identical. Not for new mockups or memory / fps readings.
 ---
 
 # Goldens: re-capture and compare (engine)
