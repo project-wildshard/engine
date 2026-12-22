@@ -138,7 +138,7 @@ agent skills, not something built for how we work.
 | Build | One pipeline: a TS factory generated from the spec, pass by pass | **Five pipelines, picked per model:** hand-written TS builders (`LowPolyKit`, Nine Dragon `Kit`); TRELLIS.2 / Hunyuan3D-2 on MPS → Blender post (`scripts/img2mesh/`); Blender scripts (`scripts/blender/`); CC0 (Poly Haven, Kenney) |
 | Review | 4-view turntable gate, pixel metrics, one sheet, a self-typed score ≥ 0.7, capped loops | The Model Explorer turntable (SOLID · WIREFRAME · FACETS · TIERS, DAWN…NIGHT); 8-view turntable sheets (`art/nalati-grasslands/round-5-models/*-turntable.jpg`); `versus_board.py` (TRELLIS vs Hunyuan); **in-game A/B boards on the iPhone portrait frame** (`art/pine-hollow/round-15-rifle/board.jpg`); Jake picks; model-spin clips (M9) |
 | Rig | plugin-character: GLB skeleton, geodesic skinning, 12 gates | `scripts/creature-rig-bake.mjs` (deleted in E357 F7: needed the dev labs) / `nalati-rig-bake.mjs` (deleted in E357 F7: needed the dev labs) (a generated hull on the species' code skeleton), `scripts/practice/rig_dummy.py` + `dummy_rig_gate.py`, Nine Dragon's rig gate (`art/nine-dragon-stack/round-13-viewmodel-rig/`) |
-| Ship | A `THREE.Group` factory; colliders as metadata | A GLB + `.phone` / `-lod1` / `.far` copies + KTX2 twins, meshopt; `registry.add` (Rapier colliders, floors, an Explorer card), `defineModel` / `place()` once M0 lands; phone budgets; the walk test |
+| Ship | A `THREE.Group` factory; colliders as metadata | A GLB + `.phone` / `-lod1` / `.far` copies + KTX2 twins, meshopt; `defineModel` / `place()` (Rapier colliders, floors, an Explorer card); phone budgets; the walk test |
 
 ## 5. What it has that we lack
 
@@ -274,8 +274,7 @@ with this repo's real scripts:
 3. pick a pipeline: code / TRELLIS / Hunyuan / Blender / CC0;
 4. build;
 5. LODs and tiers;
-6. register (`registry.add` today, `defineModel` / `place()` once M0
-   lands);
+6. register (`defineModel` / `place()`);
 7. review (turntable, in-game board, spin clip);
 8. Jake's pick.
 

@@ -1,6 +1,7 @@
 # Plans
 
-Live plans for this repo, one file each: `<model>-<YYYY-MM-DD>-<slug>.md`
+Live plans for this repo, one file each:
+`<YYYY-MM-DD>-<model>-<slug>-PLAN.md`
 (the `write-plan` skill). Each opens with a State line that leads with
 its state, e.g. `> **State:** ready for review, 2026-11-07.` States:
 draft · ready for review · draft, parked · in progress · held · done.

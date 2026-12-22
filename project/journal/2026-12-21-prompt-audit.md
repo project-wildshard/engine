@@ -19,3 +19,8 @@ write-plan, look-loop, prepare-to-exit, plan-overview, codebase-design
 and grill-me come from repo-kit. They are fixed there and synced here
 after. Jake wants grilling to come only from his user-level skills, so
 the project grill-me goes.
+
+Exit: repo-kit's session had not committed its skill edits yet, so the
+sync is row SS1 of `docs/plans-jake/2026-12-21-opus-shared-skill-sync-PLAN.md`,
+with the agent-browser pin. Also fixed the old plan filename in the
+plans README and "once M0 lands" in the image-to-threejs review.
