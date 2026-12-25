@@ -10,7 +10,9 @@
 # Everything else is 404, /health included (it stays tailnet-only); a page outside the game's own hosts gets 403.
 # The client address is Cloudflare's CF-Connecting-IP, believed only from Cloudflare's ranges, and handed on as the one
 # X-Forwarded-For hop, which the server's TRUST_PROXY=caddy reads (VH10); CF-Connecting-IP itself never reaches the server.
-#   harden-caddy.sh --print <addresses>   print the Caddyfile for those bind addresses and stop (the engine's test reads it)
+#   rust-engine-test.wildshard.io  a demo beside the game (A23), 127.0.0.1:8793: rust_engine_test below, with its own certificate
+#   harden-caddy.sh --print <addresses> [rust-engine-test]   print the Caddyfile for those bind
+#                                         addresses, with the demo's site if asked, and stop (the engine's test reads it)
 # Run by harden-apply.sh as root. The certificate and key come from the lane that minted them (J264, opus-dns), copied to
 # /etc/caddy/origin/ by hand; until both are there, the file is written and Caddy stays off.
 set -euo pipefail
@@ -125,6 +127,82 @@ https://$host {
 }
 EOF
 }
+# RUST-ENGINE-TEST (Jake, 2026-12-24, A23): the demo's page, files and socket. harden-rust-engine-test.sh makes its key and takes its
+# certificate; the site is written only once the two fit each other, so the rooms never wait for it.
+DEMO_CERT=/etc/caddy/origin/rust-engine-test.pem DEMO_KEY=/etc/caddy/origin/rust-engine-test.key
+demo_ready() {
+  local public
+  [ -f "$DEMO_CERT" ] && [ -f "$DEMO_KEY" ] && public=$(openssl x509 -in "$DEMO_CERT" -noout -pubkey 2>/dev/null) \
+    && [ -n "$public" ] && [ "$public" = "$(openssl pkey -in "$DEMO_KEY" -pubout 2>/dev/null)" ]
+}
+rust_engine_test() {
+  cat <<EOF
+https://rust-engine-test.wildshard.io {
+	tls $DEMO_CERT $DEMO_KEY {
+		protocols tls1.2 tls1.3
+		client_auth {
+			mode require_and_verify
+			trust_pool file $PULL_CA
+		}
+	}
+	# No access log: nobody's address is written down.
+	log_skip
+	request_body {
+		max_size 1KB
+	}
+	# Whole files of the page are packed; a part of a file, and the zone and world files, go through as they are.
+	@packed {
+		not header Range *
+		not path /data/* *.wshard *.wsworld *.winds *.carries *.water
+	}
+	encode @packed zstd gzip
+	# Without these two the page starts its service worker, which keeps its files for the next visit.
+	@page path / /index.html
+	header @page {
+		-Cross-Origin-Opener-Policy
+		-Cross-Origin-Embedder-Policy
+	}
+	# The room: a socket, for this site's own page only.
+	handle /live {
+		@refused not {
+			method GET
+			header Connection *Upgrade*
+			header Upgrade websocket
+			header_regexp Origin ^https://rust-engine-test\.wildshard\.io$
+		}
+		respond @refused 403
+		reverse_proxy 127.0.0.1:8793 {
+			header_up Host 127.0.0.1:8793
+			header_up X-Real-IP {client_ip}
+			header_up -CF-Connecting-IP
+		}
+	}
+	# Its numbers (/live/stats) are for the box itself.
+	handle /live/* {
+		respond 404
+	}
+	# The page and its files. No limit on how long an answer takes, and nothing is held back: the largest file has 70 MB.
+	handle {
+		@upgrade header Upgrade *
+		respond @upgrade 404
+		@writes not method GET HEAD
+		respond @writes 405
+		reverse_proxy 127.0.0.1:8793 {
+			header_up Host 127.0.0.1:8793
+			header_up X-Real-IP {client_ip}
+			header_up -CF-Connecting-IP
+			transport http {
+				dial_timeout 5s
+				keepalive 30s
+			}
+		}
+	}
+	handle_errors {
+		respond {err.status_code}
+	}
+}
+EOF
+}
 render() {
   cat <<EOF
 # VPS-HARDENING VH9 (J264), written by harden.sh. Behind Cloudflare: Origin CA certificate, origin-pull mTLS, 443 only.
@@ -147,10 +225,11 @@ $(site rooms.wildshard.io 8790)
 
 $(site rooms-staging.wildshard.io 8791)
 EOF
+  if [ "${2:-}" = rust-engine-test ]; then printf '\n'; rust_engine_test; fi
 }
 if [ "${1:-}" = --print ]; then
-  if [ -z "${2:-}" ]; then say stop VH9 'usage: harden-caddy.sh --print <addresses>'; exit 1; fi
-  render "$2"; exit 0
+  if [ -z "${2:-}" ]; then say stop VH9 'usage: harden-caddy.sh --print <addresses> [rust-engine-test]'; exit 1; fi
+  render "$2" "${3:-}"; exit 0
 fi
 if ! dpkg-query -W -f='${Status}' caddy 2>/dev/null | matches 'ok installed'; then say stop VH9 'Caddy is not installed (rebuild.sh Phase 1)'; exit 1; fi
 
@@ -162,7 +241,7 @@ else
   if [ "$(sha256sum < "$temporary" | cut -d' ' -f1)" != "$PULL_CA_SHA256" ]; then rm -f "$temporary"; say stop VH9 'Cloudflare origin-pull CA does not match its pinned hash'; exit 1; fi
   install -m 644 -o root -g caddy "$temporary" "$PULL_CA"; rm -f "$temporary"; say doing VH9 "write $PULL_CA"
 fi
-for file in "$CERT" "$KEY"; do if [ -f "$file" ]; then chown root:caddy "$file"; chmod 640 "$file"; fi; done
+for file in "$CERT" "$KEY" "$DEMO_CERT" "$DEMO_KEY"; do if [ -f "$file" ]; then chown root:caddy "$file"; chmod 640 "$file"; fi; done
 install -d -m 750 -o caddy -g caddy /var/log/caddy
 # A log a root run of `caddy validate` opened would shut Caddy out of its own file.
 find /var/log/caddy -maxdepth 1 -type f ! -user caddy -exec chown caddy:caddy {} +
@@ -170,7 +249,9 @@ find /var/log/caddy -maxdepth 1 -type f ! -user caddy -exec chown caddy:caddy {}
 PUBLIC=$(ip -o addr show scope global | awk '$2 !~ /^tailscale/ {sub(/\/.*/, "", $4); print $4}' | tr '\n' ' ' | sed 's/ $//')
 if [ -z "$PUBLIC" ]; then say stop VH9 'cannot read the public addresses'; exit 1; fi
 
-caddyfile=$(render "$PUBLIC")
+demo=; loaded=("$CERT" "$KEY" "$PULL_CA")
+if demo_ready; then demo=rust-engine-test; loaded+=("$DEMO_CERT" "$DEMO_KEY"); fi
+caddyfile=$(render "$PUBLIC" "$demo")
 changed=0
 if [ -r /etc/caddy/Caddyfile ] && [ "$(cat /etc/caddy/Caddyfile)" = "$caddyfile" ]; then say ok VH9 /etc/caddy/Caddyfile
 else
@@ -244,7 +325,7 @@ else say ok VH9 'the 443 floors are live as written'; fi
 # Caddy starts only with its certificate. 443 is still shut by ufw until --open-443.
 # A new certificate or key restarts Caddy too: their hash is kept beside them.
 stamp=$ORIGIN/.loaded
-if [ -f "$CERT" ] && [ -f "$KEY" ] && [ "$(cat "$stamp" 2>/dev/null)" != "$(cat "$CERT" "$KEY" "$PULL_CA" | sha256sum | cut -d' ' -f1)" ]; then changed=1; fi
+if [ -f "$CERT" ] && [ -f "$KEY" ] && [ "$(cat "$stamp" 2>/dev/null)" != "$(cat "${loaded[@]}" | sha256sum | cut -d' ' -f1)" ]; then changed=1; fi
 if [ -f "$CERT" ] && [ -f "$KEY" ]; then
   systemctl enable --quiet caddy.service
   if [ "$changed" = 1 ] || ! systemctl is-active --quiet caddy.service; then
@@ -255,7 +336,7 @@ if [ -f "$CERT" ] && [ -f "$KEY" ]; then
       say stop VH9 'Caddy does not validate with this certificate and key; Caddy left as it is'; exit 1
     fi
     systemctl restart caddy.service; say doing VH9 'restart caddy'
-    (umask 077; cat "$CERT" "$KEY" "$PULL_CA" | sha256sum | cut -d' ' -f1 > "$stamp")
+    (umask 077; cat "${loaded[@]}" | sha256sum | cut -d' ' -f1 > "$stamp")
   else say ok VH9 'caddy running'; fi
 else
   say wait VH9 "copy the Origin CA certificate and key to $CERT and $KEY (root:caddy 640), then rerun harden.sh; Caddy stays off"

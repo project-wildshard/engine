@@ -204,7 +204,7 @@ else unknown VH6 "fail2ban-client status: $NEEDS_ROOT"; fi
 
 # --- VH7: systemd sandboxing. Exposure 3.0 or lower is systemd's "OK".
 if has systemctl && has systemd-analyze; then
-  for unit in wildshard-server@production.service wildshard-server@staging.service wildshard-cook.service caddy.service cloudflared.service; do
+  for unit in wildshard-server@production.service wildshard-server@staging.service wildshard-cook.service wildshard-rust-engine-test.service caddy.service cloudflared.service; do
     if ! systemctl cat "$unit" >/dev/null 2>&1; then info VH7 "$unit is not installed"; continue; fi
     score=$(systemd-analyze security --no-pager "$unit" 2>/dev/null | sed -n 's/.*Overall exposure level for [^:]*: \([0-9.]*\).*/\1/p' | tail -1)
     if [ -z "$score" ]; then unknown VH7 "$unit: no exposure score"
@@ -220,7 +220,7 @@ else unknown VH8 'ps is missing'; fi
 if [ "$LISTENERS_OK" = 1 ]; then
   tails=$( { tailscale ip -4; tailscale ip -6; } 2>/dev/null | tr '\n' '|' | sed 's/|$//' | sed 's/\./\\./g')
   # ss writes a device suffix (`%tailscale0`) inside or after the brackets; it is dropped before the address is judged.
-  exposed=$(printf '%s\n' "$LISTENERS" | grep -E ':(8790|8791|8792)$' | sed -E 's/%[^]:]+//' | grep -Ev "^(127\.0\.0\.1|\[::1\]${tails:+|\[?($tails)\]?}):" | tr '\n' ' ' | sed 's/ $//')
+  exposed=$(printf '%s\n' "$LISTENERS" | grep -E ':(8790|8791|8792|8793)$' | sed -E 's/%[^]:]+//' | grep -Ev "^(127\.0\.0\.1|\[::1\]${tails:+|\[?($tails)\]?}):" | tr '\n' ' ' | sed 's/ $//')
   if [ -z "$exposed" ]; then ok VH8 'game and cook ports listen on loopback or the tailnet only'; else bad VH8 "game or cook port on a public address: $exposed"; fi
   # SERVER-CELLS SC2: Prometheus, the node exporter and both channels' /metrics answer on loopback alone, not even the tailnet;
   # MMO-OBSERVABILITY OB2/OB3: so do the process exporter (9256) and Grafana (3000), which the tailnet reaches only through Serve.

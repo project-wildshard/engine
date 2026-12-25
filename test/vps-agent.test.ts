@@ -383,12 +383,12 @@ function sudoers(): { readonly raynos: string; readonly agent: string } {
   return { raynos, agent: agentLine };
 }
 
-test("the agent's allowlist is raynos's fixed commands, the two helpers and the root-owned scripts, and parses", () => {
+test("the agent's allowlist is raynos's fixed commands, the demo's three verbs (A23), the two helpers and the root-owned scripts, and parses", () => {
   const { raynos, agent } = sudoers();
   const commands = (line: string) => line.replace(/^\S+ ALL=\(root\) NOPASSWD: /u, '').split(', ');
   const extra = commands(agent).filter(command => !commands(raynos).includes(command));
   expect(commands(raynos)).toContain('/usr/local/sbin/wildshard-lynis ""');
-  expect(extra).toEqual(['/usr/local/sbin/wildshard-config', '/usr/local/sbin/wildshard-apply', '/usr/bin/bash /opt/wildshard-vps/rebuild.sh', '/usr/bin/bash /opt/wildshard-vps/harden.sh']);
+  expect(extra).toEqual([...['start', 'stop', 'restart'].map(verb => `/usr/bin/systemctl ${verb} wildshard-rust-engine-test`), '/usr/local/sbin/wildshard-config', '/usr/local/sbin/wildshard-apply', '/usr/bin/bash /opt/wildshard-vps/rebuild.sh', '/usr/bin/bash /opt/wildshard-vps/harden.sh']);
   expect(commands(raynos).every(command => commands(agent).includes(command))).toBe(true);
   for (const command of commands(agent)) {
     expect(command, command).toMatch(/^\/(?:usr\/(?:local\/)?s?bin)\//u);

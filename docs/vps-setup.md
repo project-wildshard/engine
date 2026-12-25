@@ -188,6 +188,28 @@ before Phase 2, and a rerun changes nothing. What it does:
   there. Port 443 opens only with `sudo bash harden.sh --open-443`
   (Cloudflare's ranges, nothing else) after the pre-open gate, and
   `--close-443` shuts it again.
+- **RUST-ENGINE-TEST (Jake, 2026-12-24, A23):** a demo of another engine
+  beside the game, `https://rust-engine-test.wildshard.io`, one program on
+  `127.0.0.1:8793`. `harden-rust-engine-test.sh` runs before Caddy's step
+  and never holds it back:
+  - Its key is made on the box and stays there. A lane signed in to
+    Cloudflare has the Origin CA sign `/etc/caddy/rust-engine-test.csr` for
+    that one name (ECC) and lays the certificate at
+    `/home/wildshard-agent/rust-engine-test.pem`. The next harden reads it
+    as that user, and takes it only for this key, this name alone and the
+    pinned signer. Until then the Caddyfile is the rooms' alone.
+  - Then `harden-caddy.sh` adds one site after the rooms' two, with the
+    same origin-pull lock and no access log, and restarts Caddy once: do it
+    only while both channels' `/health` say 0 players.
+  - `wildshard-rust-engine-test` runs `/var/lib/rust-engine-test/current`
+    as a user of its own: cores 11-12 at the lowest weight, one core's time,
+    1 GiB, no way out. The agents lay a release into `releases/`, point
+    `current` at it and restart the service (their sudo list has start,
+    stop and restart of it). Without a release the start is skipped.
+  - Off: stop the service and delete the name's DNS record. Gone: revert its
+    commit and harden again, which restarts Caddy once more; then root
+    deletes the unit, `/etc/caddy/origin/rust-engine-test.*`, the request
+    and `/var/lib/rust-engine-test`.
 - **VH11, VH12:** `rebuild.sh` gives each channel its own OS user
   (`wildshard-<channel>`) and database role (`wildshard_<channel>`),
   peer-mapped over the socket, each owning one database with `CONNECT`

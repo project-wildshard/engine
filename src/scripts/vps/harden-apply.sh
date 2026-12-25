@@ -341,7 +341,8 @@ if visudo -cqf "$sudoers"; then
 else rm -f "$sudoers"; say stop VH8 'the allowlist does not parse; nothing written'; exit 1; fi
 # J266: the agents' account gets the same list, the two helpers, and the root-owned scripts. raynos keeps its own password
 # for everything else.
-agent_rules="$rules, /usr/local/sbin/wildshard-config, /usr/local/sbin/wildshard-apply, /usr/bin/bash $OPT/rebuild.sh, /usr/bin/bash $OPT/harden.sh"
+# RUST-ENGINE-TEST (A23): and the demo's own service, start, stop and restart; its state and journal need no root.
+agent_rules="$rules, /usr/bin/systemctl start wildshard-rust-engine-test, /usr/bin/systemctl stop wildshard-rust-engine-test, /usr/bin/systemctl restart wildshard-rust-engine-test, /usr/local/sbin/wildshard-config, /usr/local/sbin/wildshard-apply, /usr/bin/bash $OPT/rebuild.sh, /usr/bin/bash $OPT/harden.sh"
 sudoers=$(umask 077; mktemp)
 printf '# MMO-SERVER-PLAN MS3.5 (J266): what the agents'"'"' account may run as root with no password; sudo reports each to Sentry.\n%s ALL=(root) NOPASSWD: %s\n' "$AGENT" "${agent_rules#, }" > "$sudoers"
 if visudo -cqf "$sudoers"; then
@@ -520,6 +521,10 @@ fi
 
 # --- SERVER-CELLS SC2: a box-local Prometheus on loopback, and each channel's METRICS_PORT (Jake, 2026-11-13, grill Q9).
 "$HERE/harden-prometheus.sh"
+
+# --- RUST-ENGINE-TEST (A23): the demo beside the game, its key and certificate before the proxy reads them. Never fatal: the rooms
+# don't wait for it.
+if ! "$HERE/harden-rust-engine-test.sh"; then say warn RET 'the rust-engine-test step failed; the rest goes on (rerun harden after fixing it)'; fi
 
 # --- VH9: the proxy (J264: Caddy behind Cloudflare, Full (strict) with an Origin CA certificate, mTLS from Cloudflare only).
 "$HERE/harden-caddy.sh"
