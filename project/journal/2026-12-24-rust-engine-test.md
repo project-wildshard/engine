@@ -25,3 +25,15 @@ Why it looks as it does:
 Known and left: the service may still talk to other loopback ports, as any
 local account can. Caddy packs the page's files in the same process
 that carries the rooms' sockets.
+
+## On since 12-26, 12:02
+
+- Jake ran harden by hand from `d44586416`, twice: at 05:54 it made the key
+  and the service, at 12:01 it took the certificate and added the site, and
+  Caddy restarted once, with no players on either server. 65 lines came to
+  the Caddyfile, none went.
+- A run by hand doesn't move the box's "applied" stamp. So the next release
+  hardens once more, and that should change nothing.
+- The name is in the DNS, proxied. Seen from outside: the page 200, its
+  numbers 404, a foreign origin 403. `/up` of the rooms took 0.31 s while a
+  demo page loaded, 0.29 s before the site was on.
